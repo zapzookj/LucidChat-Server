@@ -62,6 +62,22 @@ public class TheaterModelResolver {
      */
     public String resolveBatchModel(User user, Character speaker, TheaterState state,
                                     boolean justBranched, boolean isLastChapter) {
+        // 부스트는 캐릭터 모델 판정 뒤에만 읽는다(종전과 같은 평가 순서 — 캐릭터 모델이 있으면 User를 건드리지 않는다)
+        return resolveBatchModel(() -> user != null && Boolean.TRUE.equals(user.getBoostMode()), speaker, state,
+            justBranched, isLastChapter);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] 같은 규칙을 부스트 여부로 — 실험실 미리보기·시험이 칸(NORMAL/BOOST)으로 "그 칸이었다면"의 코드 모델을 구한다.
+     * 운영 호출은 위 오버로드(User.boostMode)를 쓴다.
+     */
+    public String resolveBatchModel(boolean boost, Character speaker, TheaterState state,
+                                    boolean justBranched, boolean isLastChapter) {
+        return resolveBatchModel(() -> boost, speaker, state, justBranched, isLastChapter);
+    }
+
+    private String resolveBatchModel(java.util.function.BooleanSupplier boost, Character speaker, TheaterState state,
+                                     boolean justBranched, boolean isLastChapter) {
         // 1. 캐릭터에 명시된 모델은 항상 최우선 (회귀 방지)
         if (speaker != null && speaker.getLlmModelName() != null
             && !speaker.getLlmModelName().isBlank()) {
@@ -69,7 +85,7 @@ public class TheaterModelResolver {
         }
 
         // 2. 유저 명시 Boost ON
-        if (user != null && Boolean.TRUE.equals(user.getBoostMode())) {
+        if (boost.getAsBoolean()) {
             return logChoice(props.proModel(), "user-boost", state);
         }
 

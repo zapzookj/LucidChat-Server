@@ -161,14 +161,58 @@ public class TheaterBatchCacheService {
         }
     }
 
+    /**
+     * [프롬프트 실험실 3단계 · docs/67 §4] 배치를 만든 실험실 버전을 캐시 본문에 함께 남긴다 — SceneBatch(API 응답)는 바꾸지 않고
+     * 캐시 JSON에만 {@value #LAB_VERSION_FIELD}(0 = 운영 코드 경로)·{@value #LAB_FALLBACK_FIELD}(실험실 → 코드 경로 재시도 사유) 필드를 더한다.
+     * 읽을 때는 이 필드를 떼고 SceneBatch로 읽는다 — 필드가 없는 옛 캐시 본문도 그대로 읽힌다. 캐시는 비우지 않는다(이미 과금된 배치).
+     */
+    public void putBatch(Long roomId, int batchId, SceneBatch batch, int labVersion, String labFallback) {
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode node = objectMapper.valueToTree(batch);
+            node.put(LAB_VERSION_FIELD, labVersion);
+            if (labFallback != null) node.put(LAB_FALLBACK_FIELD, labFallback);
+            redisTemplate.opsForValue().set(batchKey(roomId, batchId), objectMapper.writeValueAsString(node), BATCH_TTL);
+            log.debug("🎭 [CACHE] Batch stored | roomId={} | batchId={} | scenes={} | labVersion={}",
+                roomId, batchId, batch.scenes() == null ? 0 : batch.scenes().size(), labVersion);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            log.warn("🎭 [CACHE] Failed to serialize batch | roomId={} | batchId={}: {}",
+                roomId, batchId, e.getMessage());
+        }
+    }
+
+    /** 캐시 본문의 실험실 버전 필드(SceneBatch 밖). */
+    public static final String LAB_VERSION_FIELD = "labVersion";
+    public static final String LAB_FALLBACK_FIELD = "labFallback";
+
     public Optional<SceneBatch> getBatch(Long roomId, int batchId) {
         String json = redisTemplate.opsForValue().get(batchKey(roomId, batchId));
         if (json == null) return Optional.empty();
         try {
-            return Optional.of(objectMapper.readValue(json, SceneBatch.class));
-        } catch (JsonProcessingException e) {
+            com.fasterxml.jackson.databind.JsonNode tree = objectMapper.readTree(json);
+            if (tree instanceof com.fasterxml.jackson.databind.node.ObjectNode obj
+                && (obj.has(LAB_VERSION_FIELD) || obj.has(LAB_FALLBACK_FIELD))) {
+                log.debug("🎭 [CACHE] Batch served | roomId={} | batchId={} | labVersion={}",
+                    roomId, batchId, obj.path(LAB_VERSION_FIELD).asText("?"));
+                obj.remove(LAB_VERSION_FIELD);
+                obj.remove(LAB_FALLBACK_FIELD);
+                return Optional.of(objectMapper.treeToValue(obj, SceneBatch.class));
+            }
+            return Optional.of(objectMapper.readValue(json, SceneBatch.class));   // 옛 본문(필드 없음) — 종전 그대로
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             log.warn("🎭 [CACHE] Failed to deserialize batch | roomId={} | batchId={}: {}",
                 roomId, batchId, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** [프롬프트 실험실 3단계] 캐시된 배치를 만든 실험실 버전(0 = 운영 코드 경로). 배치가 없거나 옛 본문이면 비어 있다. 읽기 전용. */
+    public Optional<Integer> getBatchLabVersion(Long roomId, int batchId) {
+        String json = redisTemplate.opsForValue().get(batchKey(roomId, batchId));
+        if (json == null) return Optional.empty();
+        try {
+            com.fasterxml.jackson.databind.JsonNode v = objectMapper.readTree(json).get(LAB_VERSION_FIELD);
+            return v != null && v.canConvertToInt() ? Optional.of(v.intValue()) : Optional.empty();
+        } catch (JsonProcessingException e) {
             return Optional.empty();
         }
     }
@@ -232,6 +276,11 @@ public class TheaterBatchCacheService {
 
     public void putBranchContext(Long roomId, String token, String context) {
         redisTemplate.opsForValue().set(branchCtxKey(roomId, token), context, BRANCH_CTX_TTL);
+    }
+
+    /** [프롬프트 실험실 3단계] 분기 컨텍스트 <b>peek</b> — 지우지 않는다(미리보기·시험·게이트 전용. 실제 배치는 consume). */
+    public Optional<String> peekBranchContext(Long roomId, String token) {
+        return Optional.ofNullable(redisTemplate.opsForValue().get(branchCtxKey(roomId, token)));
     }
 
     public Optional<String> consumeBranchContext(Long roomId, String token) {
@@ -412,6 +461,19 @@ public class TheaterBatchCacheService {
     public void saveHeroineHint(Long roomId, Long heroineId) {
         if (heroineId == null) return;
         redisTemplate.opsForValue().set(heroineHintKey(roomId), String.valueOf(heroineId), HEROINE_HINT_TTL);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] 화자 hint <b>peek</b> — 지우지 않는다(미리보기·시험·게이트 전용).
+     */
+    public Optional<Long> peekHeroineHint(Long roomId) {
+        String v = redisTemplate.opsForValue().get(heroineHintKey(roomId));
+        if (v == null) return Optional.empty();
+        try {
+            return Optional.of(Long.parseLong(v));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     /**

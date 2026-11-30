@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영 어드민 프롬프트 실험실 — 목업 R2</title>
+<style id="tw">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.inset-x-0{left:0;right:0}.bottom-0{bottom:0}.left-0\.5{left:.125rem}.left-3\.5{left:.875rem}.top-0\.5{top:.125rem}.z-40{z-index:40}.z-50{z-index:50}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.ml-1{margin-left:.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.hidden{display:none}.h-11{height:2.75rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-px{height:1px}.max-h-64{max-height:16rem}.max-h-\[90vh\]{max-height:90vh}.min-h-11{min-height:2.75rem}.min-h-8{min-height:2rem}.min-h-9{min-height:2.25rem}.min-h-\[420px\]{min-height:420px}.min-h-\[calc\(100vh-34px\)\]{min-height:calc(100vh - 34px)}.min-h-screen{min-height:100vh}.w-11{width:2.75rem}.w-4{width:1rem}.w-52{width:13rem}.w-8{width:2rem}.w-full{width:100%}.min-w-0{min-width:0}.max-w-2xl{max-width:42rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.place-items-center{place-items:center}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.gap-0\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-x-3{-moz-column-gap:.75rem;column-gap:.75rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis}.truncate,.whitespace-nowrap{white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-l{border-left-width:1px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.border-amber-400\/50{border-color:rgba(251,191,36,.5)}.border-amber-400\/70{border-color:rgba(251,191,36,.7)}.border-amber-500\/30{border-color:rgba(245,158,11,.3)}.border-amber-500\/40{border-color:rgba(245,158,11,.4)}.border-emerald-400\/40{border-color:rgba(52,211,153,.4)}.border-emerald-500\/40{border-color:rgba(16,185,129,.4)}.border-pink-400\/40{border-color:rgba(244,114,182,.4)}.border-pink-500\/30{border-color:rgba(236,72,153,.3)}.border-rose-500\/40{border-color:rgba(244,63,94,.4)}.border-rose-500\/50{border-color:rgba(244,63,94,.5)}.border-sky-400\/40{border-color:rgba(56,189,248,.4)}.border-sky-400\/60{border-color:rgba(56,189,248,.6)}.border-slate-400{--tw-border-opacity:1;border-color:rgb(148 163 184/var(--tw-border-opacity,1))}.border-slate-500\/40{border-color:rgba(100,116,139,.4)}.border-slate-600{--tw-border-opacity:1;border-color:rgb(71 85 105/var(--tw-border-opacity,1))}.border-transparent{border-color:transparent}.border-violet-400\/40{border-color:rgba(167,139,250,.4)}.border-white\/10{border-color:hsla(0,0%,100%,.1)}.border-white\/15{border-color:hsla(0,0%,100%,.15)}.border-white\/20{border-color:hsla(0,0%,100%,.2)}.bg-amber-400\/10{background-color:rgba(251,191,36,.1)}.bg-amber-400\/15{background-color:rgba(251,191,36,.15)}.bg-amber-400\/5{background-color:rgba(251,191,36,.05)}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11/var(--tw-bg-opacity,1))}.bg-amber-500\/10{background-color:rgba(245,158,11,.1)}.bg-amber-500\/15{background-color:rgba(245,158,11,.15)}.bg-amber-500\/5{background-color:rgba(245,158,11,.05)}.bg-black\/70{background-color:rgba(0,0,0,.7)}.bg-emerald-500\/10{background-color:rgba(16,185,129,.1)}.bg-pink-500\/10{background-color:rgba(236,72,153,.1)}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94/var(--tw-bg-opacity,1))}.bg-rose-500\/10{background-color:rgba(244,63,94,.1)}.bg-sky-400\/10{background-color:rgba(56,189,248,.1)}.bg-slate-700{--tw-bg-opacity:1;background-color:rgb(51 65 85/var(--tw-bg-opacity,1))}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42/var(--tw-bg-opacity,1))}.bg-slate-900\/30{background-color:rgba(15,23,42,.3)}.bg-slate-900\/40{background-color:rgba(15,23,42,.4)}.bg-slate-900\/50{background-color:rgba(15,23,42,.5)}.bg-slate-900\/70{background-color:rgba(15,23,42,.7)}.bg-slate-950{--tw-bg-opacity:1;background-color:rgb(2 6 23/var(--tw-bg-opacity,1))}.bg-slate-950\/60{background-color:rgba(2,6,23,.6)}.bg-slate-950\/95{background-color:rgba(2,6,23,.95)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.bg-white\/10{background-color:hsla(0,0%,100%,.1)}.p-2{padding:.5rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-36{padding-bottom:9rem}.pl-1{padding-left:.25rem}.pr-2{padding-right:.5rem}.pt-1{padding-top:.25rem}.pt-3{padding-top:.75rem}.text-left{text-align:left}.text-center{text-align:center}.align-top{vertical-align:top}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12\.5px\]{font-size:12.5px}.text-\[12px\]{font-size:12px}.text-\[13px\]{font-size:13px}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-relaxed{line-height:1.625}.tracking-wide{letter-spacing:.025em}.text-amber-100{--tw-text-opacity:1;color:rgb(254 243 199/var(--tw-text-opacity,1))}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.text-emerald-100{--tw-text-opacity:1;color:rgb(209 250 229/var(--tw-text-opacity,1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.text-pink-100{--tw-text-opacity:1;color:rgb(252 231 243/var(--tw-text-opacity,1))}.text-pink-200{--tw-text-opacity:1;color:rgb(251 207 232/var(--tw-text-opacity,1))}.text-rose-100{--tw-text-opacity:1;color:rgb(255 228 230/var(--tw-text-opacity,1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175/var(--tw-text-opacity,1))}.text-sky-200{--tw-text-opacity:1;color:rgb(186 230 253/var(--tw-text-opacity,1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252/var(--tw-text-opacity,1))}.text-slate-100{--tw-text-opacity:1;color:rgb(241 245 249/var(--tw-text-opacity,1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240/var(--tw-text-opacity,1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225/var(--tw-text-opacity,1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105/var(--tw-text-opacity,1))}.text-slate-950{--tw-text-opacity:1;color:rgb(2 6 23/var(--tw-text-opacity,1))}.text-violet-300{--tw-text-opacity:1;color:rgb(196 181 253/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.underline{text-decoration-line:underline}.line-through{text-decoration-line:line-through}.accent-amber-400{accent-color:#fbbf24}.accent-pink-400{accent-color:#f472b6}.opacity-40{opacity:.4}.opacity-80{opacity:.8}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.first\:pt-0:first-child{padding-top:0}.hover\:border-white\/25:hover{border-color:hsla(0,0%,100%,.25)}.hover\:bg-amber-400\/10:hover{background-color:rgba(251,191,36,.1)}.hover\:bg-white\/5:hover{background-color:hsla(0,0%,100%,.05)}.hover\:text-slate-200:hover{--tw-text-opacity:1;color:rgb(226 232 240/var(--tw-text-opacity,1))}.hover\:underline:hover{text-decoration-line:underline}.disabled\:opacity-40:disabled{opacity:.4}.disabled\:opacity-50:disabled{opacity:.5}@media (min-width:640px){.sm\:col-span-2{grid-column:span 2/span 2}.sm\:w-40{width:10rem}.sm\:w-56{width:14rem}.sm\:w-60{width:15rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}}@media (min-width:768px){.md\:left-52{left:13rem}.md\:flex{display:flex}.md\:p-6{padding:1.5rem}.md\:px-6{padding-left:1.5rem;padding-right:1.5rem}}@media (min-width:1024px){.lg\:grid-cols-\[minmax\(0\2c 400px\)_1fr\]{grid-template-columns:minmax(0,400px) 1fr}}@media (min-width:1280px){.xl\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.xl\:grid-cols-\[1fr_340px\]{grid-template-columns:1fr 340px}}</style>
+<style>
+  body { background:#0b1120; color-scheme: dark; }
+  .mock-note { border:1px dashed rgba(244,114,182,.55); background:rgba(244,114,182,.06); color:#f9a8d4; font-size:11px; border-radius:8px; padding:6px 8px; }
+  .chip { font-size:10px; padding:1px 6px; border-radius:9999px; font-weight:600; white-space:nowrap; border:1px solid; }
+  textarea, pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  :focus-visible { outline:2px solid #fbbf24; outline-offset:2px; }
+  ::-webkit-scrollbar { width:8px; height:8px } ::-webkit-scrollbar-thumb { background:#334155; border-radius:8px }
+  .ic { width:13px; height:13px; display:inline-block; vertical-align:-2px; }
+</style>
+</head>
+<body class="text-slate-100 min-h-screen">
+<div class="bg-pink-500/10 border-b border-pink-500/30 text-pink-200 text-xs px-4 py-2 flex flex-wrap gap-x-4 gap-y-1 items-center">
+  <b>목업 R2 · 운영 어드민</b><span>경로 <code>/prompt-lab</code></span><span>분홍 점선 = 설계 메모</span>
+  <label class="flex items-center gap-1">상태 화면 미리보기
+    <select id="demoState" class="bg-slate-900 border border-pink-400/40 rounded px-1 py-0.5 text-pink-100">
+      <option value="">정상</option><option value="conflict">409 충돌</option><option value="degraded">코드 경로 자동 강등</option><option value="draft">초안 복원</option><option value="expiry">토큰 만료 임박</option><option value="mismatch">미리보기 대조 불일치</option><option value="alert">저장 후 감시 알림</option>
+    </select></label>
+  <label class="ml-auto flex items-center gap-1 min-h-8"><input type="checkbox" id="toggleNotes" checked class="accent-pink-400"> 설계 메모 표시</label>
+</div>
+
+<svg width="0" height="0" class="absolute"><defs>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+</defs></svg>
+
+<div class="flex min-h-[calc(100vh-34px)]">
+  <aside class="hidden md:flex w-52 shrink-0 flex-col border-r border-white/10 bg-slate-950/60 p-3 gap-0.5 text-sm" aria-label="어드민 메뉴"><div class="px-2 py-3 font-bold text-amber-300 tracking-wide">Lucid Admin</div><div id="nav"></div></aside>
+
+  <main class="flex-1 min-w-0 p-4 md:p-6 pb-36">
+    <div id="banners" class="space-y-2 mb-3" aria-live="polite"></div>
+    <header class="flex flex-wrap items-end gap-3 mb-4">
+      <div><h1 class="text-xl font-semibold">프롬프트 실험실</h1>
+        <p class="text-xs text-slate-400 mt-0.5">모드별 프롬프트 블록과 모델 체인을 바꿉니다. 저장 권한: 허용 목록 관리자(zapzook)</p></div>
+    </header>
+    <div role="tablist" aria-label="모드" class="flex flex-wrap gap-2 mb-3" id="modeTabs"></div>
+    <div id="statusLine" class="mb-4"></div>
+    <div role="tablist" aria-label="설정 영역" class="flex gap-1 border-b border-white/10 mb-5 overflow-x-auto" id="innerTabs"></div>
+    <section id="panel" role="tabpanel"></section>
+  </main>
+</div>
+
+<div class="fixed bottom-0 inset-x-0 md:left-52 z-40 border-t border-white/10 bg-slate-950/95 backdrop-blur">
+  <div class="px-4 md:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div class="min-w-0 text-sm" id="saveInfo" aria-live="polite"></div>
+    <div class="ml-auto flex gap-2">
+      <button id="discard" class="min-h-11 px-4 rounded-lg border border-white/15 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-40">이 모드 변경 취소</button>
+      <button id="save" class="min-h-11 px-5 rounded-lg bg-amber-500 text-slate-950 text-sm font-semibold disabled:opacity-40">저장 검토…</button>
+    </div>
+  </div>
+</div>
+
+<div id="dlg" class="hidden fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
+  <div role="dialog" aria-modal="true" aria-labelledby="dlgTitle" class="max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 p-5">
+    <h2 id="dlgTitle" class="font-semibold mb-1">저장 검토 — 저장하면 즉시 모든 유저에게 반영됩니다</h2>
+    <div id="dlgBody" class="text-sm text-slate-300 space-y-3"></div>
+    <label class="block text-xs text-slate-400 mt-4 mb-1" for="reason">사유 (감사 로그 · 5자 이상)</label>
+    <textarea id="reason" rows="2" class="w-full rounded-lg bg-slate-950 border border-white/15 p-2 text-sm" placeholder="예: 부스트 칸 온도 0.8→0.9 전후 비교"></textarea>
+    <div class="flex justify-end gap-2 mt-4">
+      <button id="dlgCancel" class="min-h-11 px-4 rounded-lg border border-white/15 text-sm">취소</button>
+      <button id="dlgOk" class="min-h-11 px-4 rounded-lg bg-amber-500 text-slate-950 text-sm font-semibold disabled:opacity-40" disabled>저장 — 즉시 전체 반영</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const IC = n => `<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const NAV=['대시보드','유저','결제','캐릭터','월드','채팅 로그','모더레이션','공지','FAQ','고객 문의','품질','프롬프트 실험실','감사 로그'];
+document.getElementById('nav').innerHTML = NAV.map(n=>`<div class="px-2 py-1.5 rounded-lg ${n==='프롬프트 실험실'?'bg-amber-500/15 text-amber-200':'text-slate-400'}">${n}</div>`).join('');
+
+// ───────── 데이터 ─────────
+const MODE_NAME={FREE:'자유 모드',STORY:'스토리 모드',THEATER:'극장 · 배치 생성'};
+const SLOTS = { FREE:['일반','부스트','시크릿','시크릿+부스트'], STORY:['일반','부스트','시크릿','시크릿+부스트'], THEATER:['일반','부스트','시크릿'] };
+const SLOT_DEF = {
+  '일반':'부스트·시크릿 둘 다 꺼진 턴', '부스트':'부스트를 켠 유저의 모든 방(유저 단위)',
+  '시크릿':'방에서 시크릿을 켠 성인 인증 유저(방 단위). 스토리는 월드가 허용할 때만', '시크릿+부스트':'둘 다 켠 턴 — 시크릿 프롬프트 + 부스트 모델',
+};
+// 상황 축: [키, 이름, 모드]
+const AXES = {
+  FREE:[['secret','시크릿'],['tts','TTS'],['event','이벤트 진행 중'],['director','디렉터 지시'],['lens','렌즈'],['diff','난이도≠보통']],
+  STORY:[['secret','시크릿'],['tts','TTS'],['opening','오프닝 턴'],['action','액션 턴'],['carry','이식 히로인'],['ending','엔딩 자격'],['promo','승급 자격'],['notif','미응답 알림'],['thread','열린 이야기 줄기']],
+  THEATER:[['multi','히로인 2명+'],['branch','분기 직후'],['cmd','감독 명령'],['hint','챕터 힌트'],['summary','롤링 요약'],['recent','이전 씬']],
+};
+const GROUPS = {
+  FREE:[['M1','system ① 고정 규칙','캐시: 대화 로그 3건 또는 20의 배수일 때(현행)'],['H','대화 기록','최근 로그 20건 · user/assistant/[NARRATION] system 여러 개'],['D','system ② 현재 상태',''],['O','system ③ 출력 형식','']],
+  STORY:[['M1','system ① 고정 규칙','캐시: 항상(현행)'],['M2','system ② 현재 장면',''],['H','대화 기록','최근 로그 20건'],['A','system ③ 이번 턴 액션 지시','액션·오프닝 턴만']],
+  THEATER:[['M1','system','블록마다 앞 구분자 원문 그대로'],['U','user 트리거','']],
+};
+// [id, kind, group, name, cond(축키 or !축키), lock, sep, perTurn, modified]
+const B = (id,k,g,n,c=[],l=false,sep='',pt=false,mod=false)=>({id,k,g,n,c,l,sep,pt,mod});
+const BLOCKS = {
+  FREE:[
+    B('v1.expr_catalog','slot','M1','표현 카탈로그',[],true),B('v1.identity','slot','M1','캐릭터 정체성 (시크릿이면 성격·말투 변형)'),
+    B('v1.soul_rules','text','M1','영혼 보존 규칙'),B('v1.behavior_guide','slot','M1','관계 단계 행동 가이드'),
+    B('v1.narration_rules','text','M1','나레이션·유저 행동 해석 규칙'),B('v1.emotion_guide','text','M1','감정 enum 가이드',[],true),
+    B('v1.stat_system','text','M1','스탯 시스템'),B('v1.stat_system_secret','text','M1','스탯 시스템 — 시크릿 3축',['secret'],false,'\\n'),
+    B('v1.world','slot','M1','세계관 (공식/UGC/없음은 블록 안에서 분기)'),B('v1.secret_mode','text','M1','SECRET MODE 블록',['secret']),
+    B('v1.scene_direction','slot','M1','장면 연출 — 허용 장소·복장·BGM',[],true,'',true),B('v1.illust_trigger','text','M1','일러 트리거',[],true),
+    B('v1.dynamic_location','slot','M1','동적 장소',[],true,'',true),B('v1.ugc_location_pool','slot','M1','UGC 장소 풀 (UGC 월드일 때만, 블록 안에서)',[],true),
+    B('v1.inner_thought','text','M1','속마음',['!event'],true),B('v1.topic_concluded','text','M1','화제 종료 신호',[],true),
+    B('v1.director_event','slot','M1','디렉터·이벤트 지시 (3분기, 블록 안에서)',[],true,'',true),B('v1.npc_director','slot','M1','NPC 디렉터 (이벤트 또는 디렉터 지시, 블록 안에서)',[],false,'',true),
+    B('v1.easter_egg','slot','M1','이스터에그',[],true),B('v1.history_guide','text','M1','대화 기록 화자 규칙',[],false,'',false,true),
+    B('v1.history','slot','H','대화 기록',[],false,'',true),
+    B('v1.memory','slot','D','장기 기억',[],false,'',true),B('v1.user_state','slot','D','유저 프로필·관계·스탯·말투 규칙',[],false,'',true),
+    B('v1.difficulty','slot','D','난이도',['diff']),B('v1.persona_lens','slot','D','페르소나 렌즈',['lens']),B('v1.scene_state','slot','D','현재 장면 상태',[],false,'',true),
+    B('v1.output_format','slot','O','출력 형식 (JSON 계약)',[],true),B('v1.output_guide','slot','O','출력 가이드'),B('v1.tts','text','O','보이스 지시',['tts'],true,'\\n'),
+  ],
+  STORY:[
+    B('v2.role','text','M1','역할 선언'),B('v2.role_secret','text','M1','역할 선언 — 시크릿 접미',['secret'],false,''),
+    B('v2.world','slot','M1','세계관·주요 장소 (location 허용값)',[],true,'\\n\\n'),B('v2.heroines','slot','M1','히로인 (ID 계약·카탈로그)',[],true,'\\n\\n'),
+    B('v2.persona','slot','M1','유저 페르소나·렌즈',[],false,'\\n\\n'),B('v2.principles','text','M1','연기 원칙·씬 분할·영혼 규칙',[],false,'\\n\\n'),
+    B('v2.principles_secret','text','M1','연기 원칙 — 시크릿 접미',['secret'],false,''),B('v2.output_format','slot','M1','출력 형식 (JSON 계약)',[],true,'\\n\\n'),
+    B('v2.present_scene','slot','M2','현재 장면',[],false,'',true),B('v2.speaker_marker','slot','M2','이번 화자 표시',[],false,'\\n\\n',true),
+    B('v2.others_present','slot','M2','함께 있는 인물',[],false,'\\n\\n',true),B('v2.offscreen','slot','M2','화면 밖 인물',[],false,'\\n\\n',true),
+    B('v2.memory','slot','M2','기억',[],false,'\\n\\n',true),B('v2.ending_signal','slot','M2','엔딩 신호',['ending'],true,'\\n\\n'),
+    B('v2.promotion_signal','slot','M2','승급 신호',['promo'],true,'\\n\\n'),B('v2.notifications','slot','M2','미응답 알림',['notif'],false,'\\n\\n',true),
+    B('v2.compass','slot','M2','이야기 나침반',['thread'],true,'\\n\\n'),B('v2.opening','text','M2','오프닝 지시',['opening'],false,'\\n\\n'),
+    B('v2.opening_reunion','slot','M2','재회 오프닝 (이식 히로인)',['opening','carry'],false,'\\n\\n'),B('v2.tts','text','M2','보이스 지시',['tts'],true,'\\n\\n'),
+    B('v2.history','slot','H','대화 기록',[],false,'',true),B('v2.action_cue','slot','A','액션 지시 (MOVE·시간 넘기기·다음 씬·오프닝)',['action'],false,'',true),
+  ],
+  THEATER:[
+    B('th.role_rules','text','M1','역할·기본 규칙'),B('th.world','slot','M1','세계관',[],false,'\\n\\n'),B('th.protagonist','slot','M1','주인공'),
+    B('th.avatar_stats','slot','M1','아바타 스탯'),B('th.expression_catalog','slot','M1','표현 카탈로그',[],true),
+    B('th.speaker_identity','slot','M1','화자 정체성'),B('th.inner_narration','text','M1','내면 나레이션 규칙'),
+    B('th.scene_composition','text','M1','씬 구성 규칙'),B('th.branch_point','slot','M1','분기 지점',[],true),
+    B('th.director_command','slot','M1','감독 명령',['cmd']),B('th.all_heroines','slot','M1','전체 히로인',['multi']),
+    B('th.progress','slot','M1','진행 상태'),B('th.chapter_direction','slot','M1','챕터 연출 힌트',['hint']),
+    B('th.prev_summary','slot','M1','이전 요약',['summary']),B('th.branch_choice','slot','M1','분기 선택 결과',['branch']),
+    B('th.batch_instruction','text','M1','배치 지시'),B('th.pacing','text','M1','페이싱'),
+    B('th.recent_scenes','slot','M1','최근 씬',['recent'],false,'\\n\\n'),B('th.output_format','text','M1','출력 형식 (JSON 계약)',[],true,'\\n\\n'),
+    B('th.trigger','text','U','트리거'),
+  ],
+};
+// 모델 체인 (서버 GET defaults가 실제 값·출처를 내려준다고 가정)
+const CHAIN = {
+  FREE:{ '일반':{claude:{model:'claude-sonnet-5-5',p:'사고 적응형 · effort low · max 6144(+4096)'},or:{model:'google/gemini-3-flash-preview',src:'.env OPENAI_MODEL',p:'온도 0.8 · 패널티 0.3/0.15 · max 6144 · json',route:'Google 서킷'},share:'61%',fb:'2.1%',state:'정상'},
+         '부스트':{inherit:'일반',override:{claude:null,or:{model:'google/gemini-3.1-pro-preview',src:'.env OPENAI_PRO-MODEL'}},share:'14%',fb:'—',state:'정상',mod:true},
+         '시크릿':{inherit:'일반',secret:true,share:'21%',fb:'—',state:'정상'},
+         '시크릿+부스트':{inherit:'부스트',secret:true,share:'4%',fb:'—',state:'정상'} },
+  STORY:{ '일반':{claude:{model:'claude-sonnet-5-5',p:'사고 적응형 · effort low · max 8192(+4096)'},or:{model:'google/gemini-3-flash-preview',src:'.env OPENAI_MODEL',p:'온도 0.8 · 패널티 0.3/0.15 · max 8192 · json',route:'Google 서킷'},share:'58%',fb:'1.7%',state:'정상'},
+          '부스트':{inherit:'일반',override:{claude:null,or:{model:'google/gemini-3.1-pro-preview',src:'.env OPENAI_PRO-MODEL'}},share:'19%',fb:'—',state:'Claude 쿨다운 없음 · 서킷 CLOSED'},
+          '시크릿':{inherit:'일반',secret:true,share:'18%',fb:'—',state:'정상'},
+          '시크릿+부스트':{inherit:'부스트',secret:true,share:'5%',fb:'—',state:'정상'} },
+  THEATER:{ '일반':{or:{model:'(캐릭터에 지정된 모델 — 현행)',p:'온도 0.9 · max 4000 · json · 잘림 1회 재시도',route:'라우팅 없음(극장은 provider를 보내지 않음)'},share:'—',fb:'—',state:'정상',charPriority:true},
+            '부스트':{inherit:'일반',share:'—',fb:'—',state:'정상',cost:'극장 부스트는 추가 과금이 없습니다(배치당 1E 고정). 비싼 모델로 올리면 수익 없이 비용만 늘어납니다.'},
+            '시크릿':{disabled:'극장은 시크릿이 연결돼 있지 않습니다(호출부 false 고정). 별도 제품 결정 전까지 비활성.'} },
+};
+function chainOf(mode, slot){
+  const c=CHAIN[mode][slot]; if(!c||c.disabled) return c||{};
+  let base = c.inherit ? chainOf(mode, c.inherit) : {};
+  let r = {claude:base.claude, or:{...(base.or||{})}};
+  if(c.claude!==undefined) r.claude=c.claude; if(c.or) r.or={...r.or,...c.or};
+  if(c.override){ if('claude' in c.override) r.claude=c.override.claude; if(c.override.or) r.or={...r.or,...c.override.or}; }
+  if(c.secret) r.claude=null; // 시크릿 계열은 상속 시 Claude 단계 제거
+  return {...c,...r};
+}
+const VERSIONS = {
+  FREE:[['v3','11-30 14:02','zapzook','부스트 칸 OR 모델 비교용 변경','부스트 칸 모델 1',{t:1284,f:'0.4%',fb:'2.1%',pf:'0.2%',lat:'6.1s',slot:'부스트',base:'3.0%'}],
+        ['v2','11-29 21:10','zapzook','대화 기록 화자 규칙 문구 정리','블록 1 (직접 쓰기 본문)',{t:3920,f:'0.5%',fb:'2.4%',pf:'0.3%',lat:'6.4s',slot:'전체',base:'2.8%'}],
+        ['v1','11-29 20:55','zapzook','서버 기본 구성으로 시작','—',{t:212,f:'0.5%',fb:'2.8%',pf:'0.5%',lat:'6.6s',slot:'전체',base:'—'}]],
+  STORY:[], THEATER:[],
+};
+const st = { mode:'FREE', tab:'model', card:'일반', sel:{FREE:'v1.history_guide',STORY:'v2.role',THEATER:'th.role_rules'},
+  sim:{toggle:'일반',on:new Set(['tts'])}, onlyMod:false, q:'', off:{FREE:new Set(),STORY:new Set(),THEATER:new Set()}, dirty:{FREE:2,STORY:0,THEATER:0}, demo:'' };
+
+// ───────── 배너 (상태 화면) ─────────
+function renderBanners(){
+  const b={
+    conflict:['rose','그사이 v4가 저장됐습니다(zapzook, 1분 전)','내 초안은 v3 기준입니다. 저장하면 v4의 변경이 덮어써지므로 저장이 막혔습니다.','v4와 내 변경 비교'],
+    degraded:['rose','자유 모드 — 라이브 설정 해석 실패, 운영 코드 경로로 운영 중','기동 시 v3 설정을 읽지 못했습니다(배포로 블록 id 변경). 유저 턴은 코드 경로로 정상 처리 중입니다.','오류 보기'],
+    draft:['amber','저장 안 한 초안이 있습니다 (기반 v3 · 12분 전 · 사유 입력 포함)','세션이 만료돼 다시 로그인했습니다. 초안을 복원할까요?','복원 · 비교 · 버리기'],
+    expiry:['amber','로그인이 5분 뒤 만료됩니다','만료되면 로그인 화면으로 이동합니다. 지금 저장하거나 초안을 내보내 두세요(초안은 브라우저에도 자동 보관 중).','초안 내보내기'],
+    alert:['rose','감시 알림 — 자유 · 부스트 칸 폴백률 2.1% → 9.8% (v3 저장 후 첫 200턴)','같은 요일·시간대 v2 기준선 3.0%. 원인 분해: 4xx 92% (모델 ID 오류 의심).','v2로 되돌리기'],
+  }[st.demo];
+  document.getElementById('banners').innerHTML = (b?`<div role="alert" class="rounded-xl border ${b[0]==='rose'?'border-rose-500/50 bg-rose-500/10 text-rose-100':'border-amber-500/40 bg-amber-500/10 text-amber-100'} px-4 py-3 text-sm flex flex-wrap items-center gap-2"><div class="min-w-0"><div class="font-semibold">${b[1]}</div><div class="text-xs opacity-80 mt-0.5">${b[2]}</div></div><button class="ml-auto min-h-9 px-3 rounded-lg border border-current/40 text-xs">${b[3]}</button></div>`:'')
+    + (st.mode==='FREE'?`<div class="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-200 flex flex-wrap items-center gap-2">코드 기본이 바뀐 블록 1개 — 라이브가 덮어쓰고 있습니다(대화 기록 화자 규칙, 12-02 배포). <button class="underline">검토</button></div>`:'');
+}
+
+// ───────── 모드·상태줄 ─────────
+function renderModes(){
+  document.getElementById('modeTabs').innerHTML = Object.keys(MODE_NAME).map(k=>{
+    const on=st.mode===k, v=VERSIONS[k];
+    return `<button role="tab" aria-selected="${on}" data-mode="${k}" class="min-h-11 px-4 rounded-xl border text-sm text-left ${on?'border-amber-400 bg-amber-400/10':'border-white/10 hover:bg-white/5'}">
+      <div class="font-semibold">${MODE_NAME[k]}${st.dirty[k]?' <span class="text-amber-300" aria-label="저장 안 한 변경 있음">●</span>':''}</div><div class="text-[11px] text-slate-400">${v.length?`라이브 ${v[0][0]}`:'운영 코드 경로'}</div></button>`;}).join('');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.mode; st.card='일반'; st.sim.toggle='일반'; render();});
+  const v=VERSIONS[st.mode], d=st.dirty[st.mode];
+  document.getElementById('statusLine').innerHTML = `<div class="flex flex-wrap items-center gap-2 text-xs rounded-xl border border-white/10 bg-slate-900/40 px-3 py-2">
+      ${v.length?`<span class="chip border-emerald-500/40 bg-emerald-500/10 text-emerald-300">라이브 ${v[0][0]}</span><span class="text-slate-400">${v[0][1]} · ${v[0][2]} · "${v[0][3]}"</span>`
+                :`<span class="chip border-slate-500/40 text-slate-300">운영 코드 경로</span><span class="text-slate-400">저장된 설정이 없어 지금 코드 그대로 나갑니다. 처음 저장하면 v1.</span>`}
+      <span class="text-slate-500">·</span>${d?`<span class="text-amber-300">편집 중 초안 — 기반 ${v.length?v[0][0]:'v0'} · 바뀐 곳 ${d}</span>`:'<span class="text-slate-400">편집 중인 변경 없음</span>'}
+      ${v.length?'<button id="killBtn" class="ml-auto min-h-9 px-3 rounded-lg border border-white/15 text-slate-300 hover:bg-white/5">설정 해제 — 운영 코드 경로로 복귀</button>':''}</div>
+    ${st.mode==='THEATER'?'<div class="mock-note mt-2">극장은 배치 생성 호출만(1차). 저장해도 이미 만든 배치는 최대 6시간 이전 설정으로 나갑니다 — 캐시를 비우면 이미 낸 배치에 다시 과금되므로 비우지 않습니다. 배치마다 생성 버전을 기록합니다.</div>':''}`;
+  const k=document.getElementById('killBtn'); if(k) k.onclick=()=>openDlg('kill');
+}
+const TABS=[['model','모델 (토글 칸)'],['prompt','프롬프트 블록'],['preview','미리보기·시험'],['versions','버전·기록']];
+function renderTabs(){
+  document.getElementById('innerTabs').innerHTML = TABS.map(([k,l],i)=>`<button role="tab" id="t-${k}" aria-controls="panel" aria-selected="${st.tab===k}" tabindex="${st.tab===k?0:-1}" data-tab="${k}" class="shrink-0 min-h-11 px-4 text-sm border-b-2 ${st.tab===k?'border-amber-400 text-amber-200':'border-transparent text-slate-400 hover:text-slate-200'}">${l}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach((b,i,all)=>{ b.onclick=()=>{st.tab=b.dataset.tab; render(); document.getElementById('t-'+st.tab).focus();};
+    b.onkeydown=e=>{ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ st.tab=TABS[(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length][0]; render(); document.getElementById('t-'+st.tab).focus(); } }; });
+  document.getElementById('panel').setAttribute('aria-labelledby','t-'+st.tab);
+}
+
+// ───────── 모델 탭 ─────────
+function chainHtml(r){
+  const steps=[]; if(r.claude) steps.push(`<span class="chip border-violet-400/40 text-violet-300">Claude</span> <span class="font-mono">${r.claude.model}</span>`);
+  if(r.or) steps.push(`<span class="chip border-sky-400/40 text-sky-300">OpenRouter</span> <span class="font-mono">${r.or.model}</span>${r.or.route&&r.or.route.startsWith('Google')?' <span class="text-slate-500">(AI Studio 지연 시 Vertex)</span>':''}`);
+  return steps.join(' <span class="text-slate-500">→ 실패 시</span> ');
+}
+function renderModel(){
+  const cards = SLOTS[st.mode].map(n=>{ const c=CHAIN[st.mode][n], r=chainOf(st.mode,n), on=st.card===n;
+    if(c.disabled) return `<div class="rounded-2xl border border-dashed border-white/15 bg-slate-900/30 p-4"><div class="font-semibold text-sm">${n}</div><div class="text-xs text-slate-400 mt-1">${c.disabled}</div></div>`;
+    return `<button data-card="${n}" aria-pressed="${on}" class="text-left rounded-2xl border p-4 ${on?'border-amber-400 bg-amber-400/5':'border-white/10 bg-slate-900/40 hover:border-white/25'}">
+      <div class="flex flex-wrap items-center gap-1.5"><span class="font-semibold text-sm">${n}</span>${c.inherit?`<span class="chip border-slate-500/40 text-slate-300">${c.inherit} 칸 상속${c.override?' + 변경':''}</span>`:''}${c.mod?'<span class="text-amber-300 text-xs" title="저장 안 한 변경">●</span>':''}</div>
+      <div class="text-[11px] text-slate-500 mt-0.5">${st.mode==='THEATER'&&n==='부스트'?'부스트를 켠 유저의 극장 배치':SLOT_DEF[n]}</div>
+      <div class="mt-2 text-xs leading-relaxed">${chainHtml(r)}</div>
+      <div class="mt-2 flex flex-wrap gap-x-3 text-[11px] text-slate-400"><span>24시간 턴 비중 ${c.share}</span><span>폴백률 ${c.fb}</span><span>${c.state}</span></div></button>`;}).join('');
+  const c=CHAIN[st.mode][st.card], r=chainOf(st.mode,st.card), secret=st.card.includes('시크릿');
+  if(!c || c.disabled) return `<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">${cards}</div>`;
+  const inp=(l,v,extra='')=>`<label class="block text-xs text-slate-300">${l}<input value="${v}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 ${extra}"></label>`;
+  const sel=(l,opts)=>`<label class="block text-xs text-slate-300">${l}<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2">${opts.map(o=>`<option>${o}</option>`).join('')}</select></label>`;
+  const editor = `<div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 space-y-4">
+    <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold">${st.card} 칸 — 실효 체인</h2>
+      ${c.inherit?`<span class="text-xs text-slate-400">${c.inherit} 칸을 바꾸면 이 칸도 따라 바뀝니다</span>`:''}</div>
+    <div class="text-sm">${chainHtml(r)}</div>
+    ${st.mode!=='THEATER'?`<fieldset class="rounded-xl border border-white/10 p-3"><legend class="px-1 text-xs text-slate-400">① Claude 단계</legend>
+      ${secret?'<p class="text-xs text-slate-400">시크릿 칸은 Claude 단계가 없습니다 — Anthropic 이용정책상 성인 수위는 거절 대상이라 서버가 막습니다.</p>'
+        :`<label class="flex items-center gap-2 text-sm mb-2"><input type="checkbox" ${r.claude?'checked':''} class="accent-amber-400"> Claude를 먼저 시도</label>
+          ${r.claude?`<div class="grid sm:grid-cols-4 gap-3">${inp('모델',r.claude.model,'font-mono')}${sel('사고',['적응형','끔 (between_tools)'])}${sel('effort',['low','모델 기본값','medium','high'])}${inp('최대 출력',st.mode==='STORY'?8192:6144)}</div>
+          <p class="text-[11px] text-slate-500 mt-1">자유 출력의 첫 키가 reasoning이라 Sonnet 5.5 사고 끔은 저장 오류입니다(거절 실측).</p>`:''}`}
+    </fieldset>`:''}
+    <fieldset class="rounded-xl border border-white/10 p-3"><legend class="px-1 text-xs text-slate-400">${st.mode==='THEATER'?'OpenRouter':'② OpenRouter 단계 (Claude 실패 시 또는 단독)'}</legend>
+      ${st.mode==='THEATER'?`<label class="flex items-start gap-2 text-sm mb-2"><input type="checkbox" class="mt-1 accent-amber-400"><span>캐릭터에 지정된 모델 대신 이 칸의 모델 사용<span class="block text-[11px] text-slate-500">끄면 현행처럼 캐릭터 모델이 이깁니다(지금 부스트가 배치에 안 먹는 이유).</span></span></label>`:''}
+      <div class="grid sm:grid-cols-3 gap-3">${inp('모델 ID',r.or.model.startsWith('(')?'':r.or.model,'font-mono')}${inp('온도',st.mode==='THEATER'?0.9:0.8)}${inp('최대 출력',st.mode==='THEATER'?4000:st.mode==='STORY'?8192:6144)}
+        ${st.mode!=='THEATER'?inp('패널티 frequency / presence','0.3 / 0.15'):''}${sel('JSON 강제',['json_object (현행)','지시문만'])}${sel('reasoning.effort',['보내지 않음 (현행)','low','medium','high'])}
+        ${st.mode!=='THEATER'?sel('provider 라우팅',['Google 서킷 — Gemini 모델 전용 (현행)','OpenRouter 자동 (Gemini 외 모델)']):''}</div>
+      ${r.or.src?`<p class="text-[11px] text-slate-500 mt-1">기본값 출처: ${r.or.src}</p>`:''}${r.or.model.startsWith('(')?'<p class="text-[11px] text-slate-500 mt-1">지금 값: 캐릭터에 지정된 모델(현행). 비워 두면 그대로입니다.</p>':''}
+    </fieldset>
+    ${c.cost?`<p class="text-xs text-amber-200">${c.cost}</p>`:''}
+    <p class="text-[11px] text-slate-500">키는 운영 서버 키(.env)만 씁니다. 저장할 때 바뀐 칸마다 실제 모델 핑을 보내 확인합니다. 칸 설정 오류(4xx)는 전역 서킷·쿨다운에 집계되지 않고 이 칸에만 표시됩니다.</p>
+  </div>`;
+  return `<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">${cards}</div>${editor}
+    <div class="mock-note mt-3">칸 = 체인 [Claude(선택) → OpenRouter]. 상속: 부스트·시크릿 ← 일반, 시크릿+부스트 ← 부스트. 시크릿 계열은 상속할 때 Claude 단계가 자동으로 빠져 현행 동작이 그대로 재현됩니다. 턴 비중·폴백률·서킷/쿨다운 상태는 실행 기록 메타에서 계산.</div>`;
+}
+
+// ───────── 프롬프트 탭 ─────────
+function blockState(b){
+  if(st.off[st.mode].has(b.id)) return 'off';
+  const on=new Set(st.sim.on); if(st.sim.toggle.includes('시크릿')) on.add('secret');
+  for(const c of b.c){ const neg=c.startsWith('!'), k=neg?c.slice(1):c; if(neg ? on.has(k) : !on.has(k)) return 'skip'; }
+  return 'in';
+}
+const CNAME = (mode,c)=>{ const neg=c.startsWith('!'), k=neg?c.slice(1):c; const a=(AXES[mode].find(x=>x[0]===k)||[k,k])[1]; return neg?`${a} 아닐 때`:`${a}일 때만`; };
+function renderPrompt(){
+  const blocks=BLOCKS[st.mode].filter(b=>(!st.onlyMod||b.mod)&&(!st.q||b.n.includes(st.q)||b.id.includes(st.q)));
+  const sel=BLOCKS[st.mode].find(b=>b.id===st.sel[st.mode])||BLOCKS[st.mode][0];
+  const toggles=SLOTS[st.mode].filter(t=>!(st.mode==='THEATER'&&t==='시크릿'));
+  const sim = `<div class="rounded-xl border border-white/10 bg-slate-900/40 p-3 mb-3">
+    <div class="flex flex-wrap items-center gap-2 text-xs"><span class="text-slate-400">상황 시뮬레이터</span>
+      ${toggles.map(t=>`<button data-simt="${t}" aria-pressed="${st.sim.toggle===t}" class="min-h-9 px-3 rounded-lg border ${st.sim.toggle===t?'border-amber-400 bg-amber-400/10 text-amber-200':'border-white/15 text-slate-300'}">${t}</button>`).join('')}
+      <span class="text-slate-600">|</span>
+      ${AXES[st.mode].filter(a=>a[0]!=='secret').map(([k,n])=>`<button data-sima="${k}" aria-pressed="${st.sim.on.has(k)}" class="min-h-9 px-2.5 rounded-lg border ${st.sim.on.has(k)?'border-sky-400/60 bg-sky-400/10 text-sky-200':'border-white/15 text-slate-400'}">${n}</button>`).join('')}</div>
+    ${st.sim.toggle.includes('부스트')&&st.mode!=='THEATER'?'<p class="text-[11px] text-slate-400 mt-2">부스트는 프롬프트가 같고 모델만 다릅니다 — 모델 탭의 부스트 칸을 보세요.</p>':''}
+    <p class="text-[11px] text-slate-500 mt-1">정확한 결과는 미리보기 탭(실제 방)에서 확인하세요.</p></div>`;
+  const legend = `<div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mb-2"><span>${IC('pen')} 직접 쓰기</span><span class="text-sky-300">${IC('layers')}</span><span>자동 채움(서버가 방마다 채움)</span><span class="text-amber-300">${IC('lock')}</span><span>잠금 — 파싱 계약</span>
+    <span class="ml-auto">상태: 들어감 · <span class="border-b border-dashed border-slate-400">이 상황에선 빠짐</span> · <s>꺼짐</s></span></div>`;
+  const list = GROUPS[st.mode].map(([g,label,cache])=>{
+    const items=blocks.filter(b=>b.g===g); if(!items.length) return '';
+    return `<li role="presentation" class="pt-3 first:pt-0"><div class="flex items-center gap-2 text-[10px] text-slate-500"><span class="h-px flex-1 bg-white/10"></span>${label}<span class="h-px flex-1 bg-white/10"></span></div>${cache?`<div class="text-center text-[10px] text-slate-600">${cache}</div>`:''}</li>`
+      + items.map(b=>{ const s=blockState(b), locked=b.l;
+        return `<li class="rounded-xl border flex items-stretch ${b.id===sel.id?'border-amber-400/70 bg-amber-400/5':s==='skip'?'border-dashed border-white/20 bg-slate-900/30':'border-white/10 bg-slate-900/50 hover:border-white/25'}">
+          <span class="grid place-items-center pl-1"><button role="switch" aria-checked="${s!=='off'}" aria-label="${b.n} 켜기${locked?' (잠금 — 끌 수 없음)':''}" data-tog="${b.id}" ${locked?'disabled':''} class="w-11 h-11 grid place-items-center"><span class="w-8 h-5 rounded-full relative ${s!=='off'?'bg-amber-500':'bg-slate-700'} ${locked?'opacity-40':''}"><span class="absolute top-0.5 ${s!=='off'?'left-3.5':'left-0.5'} w-4 h-4 rounded-full bg-white"></span></span></button></span>
+          <button data-sel="${b.id}" class="flex-1 min-w-0 text-left py-2 pr-2">
+            <span class="flex items-center gap-1.5 text-sm ${s==='off'?'line-through text-slate-500':s==='skip'?'text-slate-400':''}"><span class="${b.k==='slot'?'text-sky-300':'text-slate-400'}">${IC(b.k==='slot'?'layers':'pen')}</span><span class="truncate">${b.n}</span>${locked?`<span class="text-amber-300">${IC('lock')}</span>`:''}${b.mod?'<span class="text-amber-300 text-xs">●</span>':''}</span>
+            <span class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500">${b.c.map(c=>`<span class="chip border-slate-600 text-slate-300">${CNAME(st.mode,c)}</span>`).join('')}${b.pt?'<span>턴마다 바뀜</span>':''}${s==='off'?'<span class="text-slate-400">꺼짐</span>':s==='skip'?'<span class="text-slate-400">이 상황에선 빠짐</span>':''}</span>
+          </button></li>`;}).join('');
+  }).join('');
+  const condChips = AXES[st.mode].map(([k,n])=>{ const a=sel.c.includes(k), b=sel.c.includes('!'+k);
+    return `<span class="inline-flex rounded-lg border border-white/15 overflow-hidden text-[11px] ${sel.l?'opacity-40':''}"><span class="px-2 py-1 text-slate-400">${n}</span><button ${sel.l?'disabled':''} aria-pressed="${a}" class="px-2 py-1 border-l border-white/15 ${a?'bg-amber-400/15 text-amber-200':'text-slate-400'}">일 때</button><button ${sel.l?'disabled':''} aria-pressed="${b}" class="px-2 py-1 border-l border-white/15 ${b?'bg-amber-400/15 text-amber-200':'text-slate-400'}">아닐 때</button></span>`; }).join('');
+  const editor = `<div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 min-h-[420px]">
+      <div class="flex flex-wrap items-center gap-2 mb-3"><h2 class="font-semibold text-sm"><span class="${sel.k==='slot'?'text-sky-300':'text-slate-400'}">${IC(sel.k==='slot'?'layers':'pen')}</span> ${sel.n}</h2><span class="font-mono text-[11px] text-slate-500">${sel.id}</span>
+        ${sel.l?`<span class="chip border-amber-500/40 bg-amber-500/10 text-amber-300">${IC('lock')} 잠금 — 파싱 계약</span>`:''}${sel.mod?'<button class="ml-auto min-h-9 px-2 text-xs text-amber-300 hover:underline">이 블록만 서버 기본 구성으로</button>':''}</div>
+      <div class="grid sm:grid-cols-2 gap-3 mb-3 text-xs text-slate-300">
+        <label>메시지 위치<select ${sel.l?'disabled':''} class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 disabled:opacity-50">${GROUPS[st.mode].map(([g,l])=>`<option ${g===sel.g?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label>앞 구분자 (원문)<input value="${sel.sep||'(없음)'}" ${sel.l?'disabled':''} class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 font-mono disabled:opacity-50"></label>
+        <div class="sm:col-span-2">조건 <span class="text-slate-500">(모두 만족할 때만 들어감)</span><div class="mt-1 flex flex-wrap gap-1">${condChips}</div></div>
+      </div>
+      ${sel.l?'<div class="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">서버가 이 내용을 파싱합니다. 본문·조건·끄기·메시지 위치는 바꿀 수 없고, 같은 메시지 안의 순서만 바꿀 수 있습니다. 내용은 항상 배포된 코드에서 렌더됩니다.</div>':''}
+      ${sel.pt&&['M1'].includes(sel.g)?'<div class="mb-3 rounded-lg border border-white/15 px-3 py-2 text-xs text-slate-300">턴마다 바뀌는 블록이 캐시 대상 메시지에 있습니다 — 지금 코드도 그렇게 돼 있어 그대로 둡니다. 다른 블록을 이 메시지로 옮기면 Claude 캐시가 매 턴 깨집니다.</div>':''}
+      ${sel.k==='text'&&!sel.l
+        ? `<div class="flex flex-wrap items-center gap-1.5 mb-1.5 text-[11px] text-slate-400">변수 ${({FREE:['{{char}}','{{user}}','{{ooc}}'],STORY:['{{user}}'],THEATER:['{{avatar}}','{{char}}','{{batch_size}}','{{speaker_slug}}','{{heroine_slugs}}']})[st.mode].map(v=>`<button class="min-h-8 rounded bg-slate-800 border border-white/10 px-2 font-mono text-slate-200">${v}</button>`).join('')}<span class="text-slate-500">· 모르는 변수는 저장 오류</span></div>
+           <textarea rows="12" aria-label="블록 본문" class="w-full rounded-xl bg-slate-950 border border-white/15 p-3 text-[13px] leading-relaxed">${sel.mod?'# 💬 CONVERSATION HISTORY — Speaker Attribution Rules\n- role="user" 메시지는 언제나 유저가 실제로 한 말이다.\n…':'(서버 기본 구성 본문 — 센티넬 렌더 결과에서 가져옴)'}</textarea>
+           ${sel.mod?'<div class="mt-2 rounded-lg border border-white/10 bg-slate-950 p-2 text-[11px]"><div class="text-slate-400 mb-1">서버 기본 구성 대비</div><div class="text-rose-300 font-mono">- The following messages represent the ongoing conversation.</div><div class="text-emerald-300 font-mono">+ role="user" 메시지는 언제나 유저가 실제로 한 말이다.</div></div>':''}`
+        : `<p class="text-sm text-slate-300 mb-2">${sel.l?'':'서버가 방마다 채우는 블록입니다. 순서·위치·조건만 바꿀 수 있습니다.'}</p>
+           <div class="text-xs text-slate-400 mb-1">미리보기 탭의 방(#48213) 기준 실제 내용</div>
+           <pre class="whitespace-pre-wrap rounded-xl bg-slate-950 border border-white/10 p-3 text-[12.5px] text-slate-300 max-h-64 overflow-auto"># YOU ARE: 레베카\n## Identity\n- Name: 레베카 …</pre>`}
+      ${sel.id==='v1.history'?`<div class="mt-3 grid sm:grid-cols-2 gap-3 text-xs text-slate-300 rounded-xl border border-white/10 p-3">
+        <label>가져올 로그 수<input value="20" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+        <label>(입장) 합성 턴<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>현행 (로그 20건 넘으면 사실상 매 턴)</option><option>대화 시작 때만</option></select></label>
+        <div class="sm:col-span-2 text-[11px] text-slate-400">조사 중 발견: 지금은 로그가 20건을 넘으면 (입장)이 거의 매 턴 들어갑니다. 바꿔 보고 버전·기록 탭에서 전후 비교하세요.</div></div>`:''}
+    </div>`;
+  return `${sim}
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <label class="flex items-center gap-2 text-xs text-slate-300"><input id="onlyMod" type="checkbox" ${st.onlyMod?'checked':''} class="accent-amber-400"> 서버 기본 구성 대비 바뀐 것만</label>
+      <input id="q" value="${st.q}" placeholder="블록 이름·본문 검색" aria-label="블록 검색" class="min-h-9 w-full sm:w-56 rounded-lg bg-slate-950 border border-white/15 px-3 text-xs">
+      <div class="ml-auto flex flex-wrap gap-2"><button class="min-h-11 px-3 rounded-lg border border-white/15 text-sm hover:bg-white/5">＋ 직접 쓰기 블록</button>
+        <button class="min-h-11 px-3 rounded-lg border border-white/15 text-sm hover:bg-white/5">서버 기본 구성으로 되돌리기</button></div></div>
+    ${legend}
+    <div class="grid lg:grid-cols-[minmax(0,400px)_1fr] gap-4"><ol class="space-y-1.5" aria-label="블록 목록">${list||'<li class="text-sm text-slate-500 py-6 text-center">조건에 맞는 블록이 없습니다.</li>'}</ol>${editor}</div>
+    <div class="mock-note mt-3">저장본에는 바꾼 것만 들어갑니다. 자동 채움·잠금 블록은 항상 배포된 코드에서 렌더되므로, 이후 배포의 파서 계약·버그 수정이 라이브에 그대로 닿습니다. 상호 배타적인 변형(공식/UGC 월드, 디렉터·이벤트 분기, 시크릿 본문 변형)은 자동 채움 블록 안에서 처리하고 조건 칩에서 뺐습니다. 합치기는 모든 모드 공통 "블록마다 앞 구분자 원문". 좁은 화면에서는 블록을 누르면 편집기가 아래 시트로 열립니다.</div>`;
+}
+
+// ───────── 미리보기·시험 ─────────
+function renderPreview(){
+  const tg=SLOTS[st.mode].filter(t=>!(st.mode==='THEATER'&&t==='시크릿')), mismatch=st.demo==='mismatch';
+  return `<div class="grid xl:grid-cols-[1fr_340px] gap-4"><div>
+      <div class="flex flex-wrap items-end gap-3 mb-3">
+        <label class="text-xs text-slate-400 w-full sm:w-auto">방 ID<input value="48213" class="mt-1 block w-full sm:w-40 min-h-11 rounded-lg bg-slate-950 border border-white/15 px-3 text-sm text-slate-100"></label>
+        <label class="text-xs text-slate-400">토글 칸<select class="mt-1 block min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 text-sm text-slate-100">${tg.map(t=>`<option>${t}</option>`).join('')}</select></label>
+        <label class="text-xs text-slate-400 w-full sm:w-auto">보낼 메시지<input value="오늘은 같이 퇴근할래?" class="mt-1 block w-full sm:w-60 min-h-11 rounded-lg bg-slate-950 border border-white/15 px-3 text-sm text-slate-100"></label>
+        <button class="min-h-11 px-3 rounded-lg border border-white/15 text-sm">내 테스트 방</button>
+      </div>
+      <p class="text-[11px] text-slate-500 mb-3">방 ID로만 찾습니다. 유저 닉네임·페르소나는 가려서 보입니다. 열람은 감사 로그에 남습니다.</p>
+      ${mismatch
+        ? `<div role="alert" class="rounded-xl border border-rose-500/50 bg-rose-500/10 p-3 mb-3 text-sm text-rose-100"><div class="font-semibold">서버 기본 구성 블록인데 운영 코드 경로 요청과 다릅니다 — 저장이 막혔습니다</div>
+           <div class="text-xs mt-1">첫 차이: <span class="font-mono">v1.stat_system_secret</span> 앞 구분자 · system ① 8,214번째 바이트</div>
+           <pre class="text-[11px] mt-2 bg-slate-950 rounded p-2 whitespace-pre-wrap"><span class="text-slate-400">…## Stat System\\n</span><span class="text-rose-300">[코드] \\n## 🔒 Secret Stats</span>\n<span class="text-slate-400">…## Stat System\\n</span><span class="text-emerald-300">[블록] \\n\\n## 🔒 Secret Stats</span></pre></div>`
+        : `<div class="flex flex-wrap items-center gap-2 mb-3 text-xs"><span class="chip border-slate-500/40 text-slate-300">라이브 v3 대비: 블록 1 · 칸 0</span><span class="chip border-emerald-500/40 bg-emerald-500/10 text-emerald-300">바꾸지 않은 블록 = 운영 코드 경로와 바이트 동일 ✔</span><span class="text-slate-400">Claude · 메시지 22개 · 입력 약 9,840 토큰(추정)</span></div>`}
+      <div class="space-y-2">${[['system','최상위 system (캐시)','표현 카탈로그 + 캐릭터 정체성 + 영혼 보존 규칙 + …'],['user','대화 기록','(입장)'],['assistant','대화 기록','(계산대 너머로 힐끗 본다) …또 왔어요?'],['user','system → user (system_note)','[NARRATION] 비가 그쳤다'],['system','최상위 system (뒤쪽)','# User Profile — 닉네임 ●●● … # 출력 형식 …']].map(([r,s,c])=>`<div class="rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 px-3 py-2 border-b border-white/10"><span class="chip ${r==='user'?'border-emerald-400/40 text-emerald-300':r==='assistant'?'border-violet-400/40 text-violet-300':'border-sky-400/40 text-sky-300'}">${r}</span><span class="text-[11px] text-slate-500">← ${s}</span></div><pre class="whitespace-pre-wrap p-3 text-[12px] text-slate-300">${c}</pre></div>`).join('')}</div>
+      <div class="mock-note mt-3">미리보기는 턴 함수를 재사용하지 않는 "턴 입력 스냅샷 수집기"로 만듭니다(읽기 전용·쓰기 0·난수 시드 고정). 스토리 이동 턴의 위치 갱신, 극장 1회용 컨텍스트 같은 부수효과가 없습니다.</div>
+    </div>
+    <aside class="space-y-3"><div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4">
+      <div class="font-semibold text-sm mb-1">1턴 시험</div>
+      <div class="text-xs text-slate-400 mb-3">편집 중 설정으로 실제 LLM을 한 번 부릅니다. 유저 방에는 저장하지 않고, 실행 기록에 시험으로 남아 비용이 집계됩니다. 폴백 없이 결과를 그대로 보여 줍니다. 전역 서킷·쿨다운에는 집계하지 않습니다. 관리자당 분당 5회.</div>
+      <button class="w-full min-h-11 rounded-lg border border-amber-400/50 text-amber-200 text-sm hover:bg-amber-400/10">이 방·칸으로 1턴 시험</button>
+      <div class="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs text-rose-100"><div>✘ 실패 · 400 · google/gemini-3.1-pro-previw</div><div class="text-slate-300 mt-0.5">"is not a valid model ID" (프로바이더 원문) — 모델 ID를 확인하세요</div></div>
+      <div class="mt-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2 text-xs text-emerald-100"><div>✔ 성공 · 9.8초 · claude-sonnet-5-5</div><div class="text-slate-300">입력 9,912 · 출력 1,204 · JSON 파싱 ✔ · 씬 2개</div></div>
+    </div></aside></div>`;
+}
+
+// ───────── 버전·기록 ─────────
+function renderVersions(){
+  const v=VERSIONS[st.mode];
+  const rows = (v.length? v.map((x,i)=>`<tr class="border-t border-white/10 align-top">
+      <td class="px-3 py-2 whitespace-nowrap">${x[0]} ${i===0?'<span class="chip border-emerald-500/40 text-emerald-300 ml-1">라이브</span>':''}</td><td class="px-3 py-2 text-slate-400 whitespace-nowrap">${x[1]}<div class="text-[11px]">${x[2]}</div></td>
+      <td class="px-3 py-2">${x[3]}<div class="text-[11px] text-slate-500">${x[4]}</div></td>
+      <td class="px-3 py-2 text-xs text-slate-300">${x[5].slot}</td><td class="px-3 py-2 tabular-nums">${x[5].t.toLocaleString()}</td><td class="px-3 py-2 tabular-nums">${x[5].f}</td>
+      <td class="px-3 py-2 tabular-nums">${x[5].fb}<div class="text-[11px] text-slate-500">기준 ${x[5].base}</div></td><td class="px-3 py-2 tabular-nums">${x[5].pf}</td><td class="px-3 py-2 tabular-nums">${x[5].lat}</td>
+      <td class="px-3 py-2 whitespace-nowrap">${i===0?'':'<button class="min-h-9 px-2 rounded-lg border border-white/15 text-xs hover:bg-white/5">되돌리기</button> '}<button class="min-h-9 px-2 rounded-lg border border-white/15 text-xs hover:bg-white/5">차이</button></td></tr>`).join('') : '')
+    + `<tr class="border-t border-white/10 text-slate-400"><td class="px-3 py-2">v0</td><td class="px-3 py-2">—</td><td class="px-3 py-2" colspan="7">운영 코드 경로 (설정 없음)</td><td class="px-3 py-2">${v.length?'<button class="min-h-9 px-2 rounded-lg border border-white/15 text-xs hover:bg-white/5">이 경로로 복귀</button>':''}</td></tr>`;
+  return `<div class="flex flex-wrap items-center gap-2 mb-3 text-xs text-slate-300">
+      <span class="text-slate-400">보기</span><button class="min-h-9 px-3 rounded-lg border border-amber-400 bg-amber-400/10 text-amber-200">바뀐 칸만</button><button class="min-h-9 px-3 rounded-lg border border-white/15">모든 칸</button>
+      <span class="ml-auto text-slate-400">서킷 CLOSED · Claude 쿨다운 없음</span>
+      <button class="min-h-9 px-3 rounded-lg border border-white/15">설정 내보내기 (JSON)</button><button class="min-h-9 px-3 rounded-lg border border-white/15">가져오기</button></div>
+    <div class="rounded-2xl border border-white/10 overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-900/70 text-xs text-slate-400"><tr>
+      <th class="px-3 py-2 text-left">버전</th><th class="px-3 py-2 text-left">저장</th><th class="px-3 py-2 text-left">사유 · 바뀐 것</th><th class="px-3 py-2 text-left">칸</th><th class="px-3 py-2 text-left">턴</th><th class="px-3 py-2 text-left">실패율</th><th class="px-3 py-2 text-left">폴백률</th><th class="px-3 py-2 text-left">파싱 실패</th><th class="px-3 py-2 text-left">평균 지연</th><th class="px-3 py-2"></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="rounded-xl border border-white/10 bg-slate-900/40 p-3 mt-3 text-xs text-slate-300"><div class="font-semibold mb-1">폴백 사유 분해 — 자유 · 부스트 칸 · v3</div>Claude 거절 0 · 비 JSON 3 · 잘림 1 · 4xx 0 · 쿨다운 건너뜀 0 · OpenRouter 서킷 Vertex 전환 22</div>
+    <div class="mock-note mt-3">이것은 A/B가 아니라 전후 비교입니다(저장 = 전체 반영). 기준선은 직전 버전의 같은 요일·시간대. 저장 후 칸별 첫 N턴의 실패율·폴백률이 임계를 넘으면 상단 배너 + 로그로 알립니다. 라이브 턴은 메타만 비동기로 기록, 14일 보존.</div>`;
+}
+
+// ───────── 저장 대화상자 ─────────
+let lastFocus=null;
+function openDlg(kind){
+  lastFocus=document.activeElement; const d=document.getElementById('dlg'); d.classList.remove('hidden');
+  const conflict=st.demo==='conflict';
+  document.getElementById('dlgTitle').textContent = kind==='kill' ? `${MODE_NAME[st.mode]} — 설정 해제하고 운영 코드 경로로 복귀` : `저장 검토 — ${MODE_NAME[st.mode]} · 저장하면 즉시 모든 유저에게 반영됩니다`;
+  document.getElementById('dlgBody').innerHTML = kind==='kill'
+    ? `<p>저장된 설정을 쓰지 않고 지금 코드가 만드는 요청 그대로 내보냅니다. 버전 이력에 v0 복귀로 남고, 다시 v${VERSIONS[st.mode].length}로 되돌릴 수 있습니다.</p>`
+    : `<div><div class="text-xs text-slate-400 mb-1">라이브 v3 대비 바뀐 것</div>
+        <div class="rounded-lg border border-white/10 bg-slate-950 p-2 text-xs space-y-1">
+          <div>블록 <span class="font-mono">v1.history_guide</span> 본문 <span class="text-slate-500">(줄 2 · 직접 쓰기)</span></div>
+          <div class="font-mono text-rose-300">- The following messages represent the ongoing conversation.</div><div class="font-mono text-emerald-300">+ role="user" 메시지는 언제나 유저가 실제로 한 말이다.</div>
+          <div class="pt-1">부스트 칸 OpenRouter 온도 <span class="text-rose-300">0.8</span> → <span class="text-emerald-300">0.9</span></div>
+          <div class="text-slate-400">함께 바뀌는 칸: 시크릿+부스트 (부스트 칸 상속) · 두 칸 합계 최근 24시간 턴 비중 18%</div></div></div>
+       <div><div class="text-xs text-slate-400 mb-1">저장 게이트</div><ul class="text-xs space-y-0.5">
+          <li class="text-emerald-300">✔ 정적 검증 — 오류 0 · 경고 0</li><li class="text-emerald-300">✔ 바뀐 칸 핑 — 부스트·시크릿+부스트 (google/gemini-3.1-pro-preview 1.4초)</li>
+          <li class="text-emerald-300">✔ 표본 방 dry-run 14개 — 렌더 예외 0 (UGC·이벤트·TTS·렌즈·난이도 포함)</li><li class="text-emerald-300">✔ 출력 형식 블록 — 모든 칸 × 조건 조합에서 정확히 1회</li></ul></div>
+       ${conflict?'<div role="alert" class="rounded-lg border border-rose-500/50 bg-rose-500/10 p-2 text-xs text-rose-100">409 — 그사이 v4가 저장됐습니다. 저장할 수 없습니다. 비교 화면에서 v4 위에 내 변경을 다시 적용하세요.</div>':''}`;
+  document.getElementById('dlgOk').textContent = kind==='kill' ? '설정 해제 — 코드 경로로 복귀' : '저장 — 즉시 전체 반영';
+  document.getElementById('dlgOk').className = 'min-h-11 px-4 rounded-lg text-sm font-semibold disabled:opacity-40 ' + (kind==='kill'?'bg-rose-500 text-white':'bg-amber-500 text-slate-950');
+  document.getElementById('dlgOk').dataset.kind=kind; document.getElementById('dlgOk').dataset.block = conflict?'1':'';
+  document.getElementById('reason').value=''; document.getElementById('dlgOk').disabled=true; document.getElementById('reason').focus();
+}
+function closeDlg(force){ const r=document.getElementById('reason').value.trim(); if(!force && r && !confirm('입력한 사유를 버리고 닫을까요?')) return; document.getElementById('dlg').classList.add('hidden'); if(lastFocus) lastFocus.focus(); }
+document.getElementById('save').onclick=()=>openDlg('save');
+document.getElementById('reason').oninput=e=>{ const ok=document.getElementById('dlgOk'); ok.disabled = e.target.value.trim().length<5 || ok.dataset.block==='1'; };
+document.getElementById('dlgCancel').onclick=()=>closeDlg(false);
+document.getElementById('dlgOk').onclick=e=>{ const kind=e.currentTarget.dataset.kind; if(kind==='kill'){ VERSIONS[st.mode].unshift(['v'+(VERSIONS[st.mode].length+1),'방금','zapzook','설정 해제 — 코드 경로로 복귀','v0',{t:0,f:'-',fb:'-',pf:'-',lat:'-',slot:'전체',base:'-'}]); }
+  else { VERSIONS[st.mode].unshift(['v'+(VERSIONS[st.mode].length+1),'방금','zapzook',document.getElementById('reason').value,'블록 1 · 부스트 칸 1',{t:0,f:'-',fb:'-',pf:'-',lat:'-',slot:'부스트',base:'-'}]); st.dirty[st.mode]=0; }
+  closeDlg(true); render(); };
+document.getElementById('dlg').addEventListener('keydown',e=>{ if(e.key==='Escape') closeDlg(false); if(e.key==='Tab'){ const f=[...document.querySelectorAll('#dlg button:not([disabled]),#dlg textarea')]; if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus();} else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus();} } });
+document.getElementById('discard').onclick=()=>{ st.dirty[st.mode]=0; st.off[st.mode].clear(); render(); };
+
+function renderSave(){
+  const d=st.dirty[st.mode], others=Object.keys(st.dirty).filter(k=>k!==st.mode&&st.dirty[k]).map(k=>`${MODE_NAME[k]} ${st.dirty[k]}`);
+  document.getElementById('saveInfo').innerHTML = (d?`<span class="text-amber-300">● ${MODE_NAME[st.mode]} — 저장 안 한 변경 ${d}곳</span> <span class="text-slate-400">· 저장하면 즉시 모든 유저에게 반영됩니다</span>`:'<span class="text-slate-400">이 모드에 저장 안 한 변경 없음</span>')
+    + (others.length?`<div class="text-[11px] text-slate-400">다른 모드에도 저장 안 한 변경: ${others.join(' · ')}</div>`:'');
+  document.getElementById('save').disabled=!d; document.getElementById('discard').disabled=!d;
+}
+
+function render(){
+  renderBanners(); renderModes(); renderTabs();
+  const p=document.getElementById('panel');
+  p.innerHTML = st.tab==='model'?renderModel():st.tab==='prompt'?renderPrompt():st.tab==='preview'?renderPreview():renderVersions();
+  p.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{st.card=b.dataset.card; render();});
+  p.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{st.sel[st.mode]=b.dataset.sel; render();});
+  p.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{ const s=st.off[st.mode], id=b.dataset.tog; s.has(id)?s.delete(id):s.add(id); st.dirty[st.mode]++; render();});
+  p.querySelectorAll('[data-simt]').forEach(b=>b.onclick=()=>{st.sim.toggle=b.dataset.simt; render();});
+  p.querySelectorAll('[data-sima]').forEach(b=>b.onclick=()=>{ const k=b.dataset.sima; st.sim.on.has(k)?st.sim.on.delete(k):st.sim.on.add(k); render();});
+  const om=document.getElementById('onlyMod'); if(om) om.onchange=e=>{st.onlyMod=e.target.checked; render();};
+  const q=document.getElementById('q'); if(q) q.onchange=e=>{st.q=e.target.value.trim(); render();};
+  renderSave();
+  document.querySelectorAll('.mock-note').forEach(n=>n.classList.toggle('hidden',!document.getElementById('toggleNotes').checked));
+}
+document.getElementById('toggleNotes').onchange=render;
+document.getElementById('demoState').onchange=e=>{ st.demo=e.target.value; if(st.demo==='mismatch') st.tab='preview'; render(); };
+render();
+</script>
+</body>
+</html>

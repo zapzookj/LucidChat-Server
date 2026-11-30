@@ -82,6 +82,14 @@ public class TheaterDirectorEngine {
      * - Act 4: 확정된 메인 히로인 100%
      */
     public Character decideNextSpeakerHeroine(ChatRoom room, TheaterState state, Long hintedHeroineId) {
+        return decideNextSpeakerHeroine(room, state, hintedHeroineId, random);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] 같은 결정 규칙을 호출자가 준 난수원으로 — 미리보기·시험·게이트는 시드 고정 {@link Random}을 넘겨
+     * 실제 진행용 난수원을 건드리지 않고("지금 생성한다면" 화자를 1회 결정해 고정) 같은 입력에서 같은 화자를 얻는다. 읽기 전용.
+     */
+    public Character decideNextSpeakerHeroine(ChatRoom room, TheaterState state, Long hintedHeroineId, Random rng) {
         List<TheaterHeroineAffection> affections = heroineAffectionRepository
             .findByRoom_Id(room.getId());
 
@@ -113,15 +121,15 @@ public class TheaterDirectorEngine {
 
         TheaterAct act = state.getCurrentAct();
         return switch (act) {
-            case ACT_1_MEETING -> pickForAct1(affections);
-            case ACT_2_BONDING -> pickByAffectionProb(affections, 0.5);
-            case ACT_3_TURNING -> pickByAffectionProb(affections, 0.8);
+            case ACT_1_MEETING -> pickForAct1(affections, rng);
+            case ACT_2_BONDING -> pickByAffectionProb(affections, 0.5, rng);
+            case ACT_3_TURNING -> pickByAffectionProb(affections, 0.8, rng);
             case ACT_4_RESOLUTION -> pickMainHeroine(affections);
         };
     }
 
     /** Act 1: 등장 씬 적은 히로인 우선 + 약간의 랜덤 */
-    private Character pickForAct1(List<TheaterHeroineAffection> affections) {
+    private Character pickForAct1(List<TheaterHeroineAffection> affections, Random random) {
         // 가장 등장 횟수가 적은 히로인 찾기
         int minScenes = affections.stream()
             .mapToInt(TheaterHeroineAffection::getTotalScenes)
@@ -140,7 +148,7 @@ public class TheaterDirectorEngine {
      *
      * @param leadBias 최고 호감도 히로인에게 얼마나 더 자주 갈지 (0.0 = 균등, 1.0 = 항상 1위)
      */
-    private Character pickByAffectionProb(List<TheaterHeroineAffection> affections, double leadBias) {
+    private Character pickByAffectionProb(List<TheaterHeroineAffection> affections, double leadBias, Random random) {
         // 정규화된 호감도 (음수 → 0)
         double total = 0;
         double[] weights = new double[affections.size()];

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영 어드민 프롬프트 실험실 — 목업 R1</title>
+<style id="tw">*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.inset-x-0{left:0;right:0}.bottom-0{bottom:0}.left-0\.5{left:.125rem}.left-3\.5{left:.875rem}.top-0\.5{top:.125rem}.z-40{z-index:40}.z-50{z-index:50}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.ml-1{margin-left:.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:.125rem}.mt-1{margin-top:.25rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.table{display:table}.grid{display:grid}.hidden{display:none}.h-11{height:2.75rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-px{height:1px}.max-h-72{max-height:18rem}.min-h-11{min-height:2.75rem}.min-h-8{min-height:2rem}.min-h-9{min-height:2.25rem}.min-h-\[420px\]{min-height:420px}.min-h-\[calc\(100vh-34px\)\]{min-height:calc(100vh - 34px)}.min-h-screen{min-height:100vh}.w-11{width:2.75rem}.w-4{width:1rem}.w-52{width:13rem}.w-60{width:15rem}.w-72{width:18rem}.w-8{width:2rem}.w-full{width:100%}.min-w-0{min-width:0}.max-w-6xl{max-width:72rem}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.cursor-pointer{cursor:pointer}.list-disc{list-style-type:disc}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.place-items-center{place-items:center}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.gap-0\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.gap-x-3{-moz-column-gap:.75rem;column-gap:.75rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-y-1{row-gap:.25rem}.gap-y-2{row-gap:.5rem}.space-y-0\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.125rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-x-auto{overflow-x:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-r{border-right-width:1px}.border-t{border-top-width:1px}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36/var(--tw-border-opacity,1))}.border-amber-400\/50{border-color:rgba(251,191,36,.5)}.border-amber-400\/60{border-color:rgba(251,191,36,.6)}.border-amber-400\/70{border-color:rgba(251,191,36,.7)}.border-amber-500\/40{border-color:rgba(245,158,11,.4)}.border-emerald-400\/40{border-color:rgba(52,211,153,.4)}.border-emerald-500\/40{border-color:rgba(16,185,129,.4)}.border-pink-500\/30{border-color:rgba(236,72,153,.3)}.border-rose-500\/40{border-color:rgba(244,63,94,.4)}.border-sky-400\/40{border-color:rgba(56,189,248,.4)}.border-slate-500\/40{border-color:rgba(100,116,139,.4)}.border-slate-600{--tw-border-opacity:1;border-color:rgb(71 85 105/var(--tw-border-opacity,1))}.border-transparent{border-color:transparent}.border-violet-400\/40{border-color:rgba(167,139,250,.4)}.border-white\/10{border-color:hsla(0,0%,100%,.1)}.border-white\/15{border-color:hsla(0,0%,100%,.15)}.bg-amber-400\/10{background-color:rgba(251,191,36,.1)}.bg-amber-400\/5{background-color:rgba(251,191,36,.05)}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11/var(--tw-bg-opacity,1))}.bg-amber-500\/10{background-color:rgba(245,158,11,.1)}.bg-amber-500\/15{background-color:rgba(245,158,11,.15)}.bg-black\/70{background-color:rgba(0,0,0,.7)}.bg-emerald-500\/10{background-color:rgba(16,185,129,.1)}.bg-pink-500\/10{background-color:rgba(236,72,153,.1)}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94/var(--tw-bg-opacity,1))}.bg-slate-500\/10{background-color:rgba(100,116,139,.1)}.bg-slate-700{--tw-bg-opacity:1;background-color:rgb(51 65 85/var(--tw-bg-opacity,1))}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42/var(--tw-bg-opacity,1))}.bg-slate-900\/40{background-color:rgba(15,23,42,.4)}.bg-slate-900\/50{background-color:rgba(15,23,42,.5)}.bg-slate-900\/70{background-color:rgba(15,23,42,.7)}.bg-slate-950{--tw-bg-opacity:1;background-color:rgb(2 6 23/var(--tw-bg-opacity,1))}.bg-slate-950\/60{background-color:rgba(2,6,23,.6)}.bg-slate-950\/95{background-color:rgba(2,6,23,.95)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.bg-white\/10{background-color:hsla(0,0%,100%,.1)}.p-2{padding:.5rem}.p-3{padding:.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pb-32{padding-bottom:8rem}.pl-2{padding-left:.5rem}.pl-4{padding-left:1rem}.pr-2{padding-right:.5rem}.pt-3{padding-top:.75rem}.text-left{text-align:left}.text-center{text-align:center}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12\.5px\]{font-size:12.5px}.text-\[12px\]{font-size:12px}.text-\[13px\]{font-size:13px}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-normal{font-weight:400}.font-semibold{font-weight:600}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-relaxed{line-height:1.625}.tracking-wide{letter-spacing:.025em}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138/var(--tw-text-opacity,1))}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.text-emerald-100{--tw-text-opacity:1;color:rgb(209 250 229/var(--tw-text-opacity,1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183/var(--tw-text-opacity,1))}.text-pink-200{--tw-text-opacity:1;color:rgb(251 207 232/var(--tw-text-opacity,1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175/var(--tw-text-opacity,1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252/var(--tw-text-opacity,1))}.text-sky-300\/80{color:rgba(125,211,252,.8)}.text-slate-100{--tw-text-opacity:1;color:rgb(241 245 249/var(--tw-text-opacity,1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240/var(--tw-text-opacity,1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225/var(--tw-text-opacity,1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139/var(--tw-text-opacity,1))}.text-slate-950{--tw-text-opacity:1;color:rgb(2 6 23/var(--tw-text-opacity,1))}.text-violet-300{--tw-text-opacity:1;color:rgb(196 181 253/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.accent-amber-400{accent-color:#fbbf24}.accent-pink-400{accent-color:#f472b6}.opacity-40{opacity:.4}.opacity-60{opacity:.6}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.first\:pt-0:first-child{padding-top:0}.hover\:border-white\/25:hover{border-color:hsla(0,0%,100%,.25)}.hover\:bg-amber-400\/10:hover{background-color:rgba(251,191,36,.1)}.hover\:bg-rose-500\/10:hover{background-color:rgba(244,63,94,.1)}.hover\:bg-white\/5:hover{background-color:hsla(0,0%,100%,.05)}.hover\:text-slate-200:hover{--tw-text-opacity:1;color:rgb(226 232 240/var(--tw-text-opacity,1))}.disabled\:opacity-40:disabled{opacity:.4}@media (min-width:640px){.sm\:col-span-2{grid-column:span 2/span 2}.sm\:col-span-3{grid-column:span 3/span 3}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (min-width:768px){.md\:left-52{left:13rem}.md\:flex{display:flex}.md\:p-6{padding:1.5rem}.md\:px-6{padding-left:1.5rem;padding-right:1.5rem}}@media (min-width:1024px){.lg\:grid-cols-\[minmax\(0\2c 380px\)_1fr\]{grid-template-columns:minmax(0,380px) 1fr}}@media (min-width:1280px){.xl\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.xl\:grid-cols-\[1fr_340px\]{grid-template-columns:1fr 340px}}</style>
+<style>
+  body { background:#0b1120; color-scheme: dark; }
+  .mock-note { border:1px dashed rgba(244,114,182,.55); background:rgba(244,114,182,.06); color:#f9a8d4; font-size:11px; border-radius:8px; padding:6px 8px; }
+  .chip { font-size:10px; padding:1px 6px; border-radius:9999px; font-weight:600; white-space:nowrap; border:1px solid; }
+  textarea, pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  :focus-visible { outline:2px solid #fbbf24; outline-offset:2px; }
+  ::-webkit-scrollbar { width:8px; height:8px } ::-webkit-scrollbar-thumb { background:#334155; border-radius:8px }
+</style>
+</head>
+<body class="text-slate-100 min-h-screen">
+<div class="bg-pink-500/10 border-b border-pink-500/30 text-pink-200 text-xs px-4 py-2 flex flex-wrap gap-x-4 gap-y-1 items-center">
+  <b>목업 R1 · 운영 어드민</b><span>경로 제안 <code>/prompt-lab</code></span><span>분홍 점선 = 설계 메모</span>
+  <label class="ml-auto flex items-center gap-1 min-h-8"><input type="checkbox" id="toggleNotes" checked class="accent-pink-400"> 설계 메모 표시</label>
+</div>
+
+<div class="flex min-h-[calc(100vh-34px)]">
+  <!-- 어드민 왼쪽 메뉴 (기존 AdminLayout NAV) -->
+  <aside class="hidden md:flex w-52 shrink-0 flex-col border-r border-white/10 bg-slate-950/60 p-3 gap-0.5 text-sm">
+    <div class="px-2 py-3 font-bold text-amber-300 tracking-wide">Lucid Admin</div>
+    <div id="nav"></div>
+  </aside>
+
+  <main class="flex-1 min-w-0 p-4 md:p-6 pb-32">
+    <header class="flex flex-wrap items-end gap-3 mb-4">
+      <div>
+        <h1 class="text-xl font-semibold">프롬프트 실험실</h1>
+        <p class="text-xs text-slate-400 mt-0.5">모드별 프롬프트 블록과 모델을 바꿉니다. <b class="text-rose-300">저장하면 즉시 모든 유저의 채팅에 반영됩니다.</b></p>
+      </div>
+    </header>
+
+    <!-- 모드 탭 -->
+    <div role="tablist" aria-label="모드" class="flex flex-wrap gap-2 mb-4" id="modeTabs"></div>
+    <div id="modeStatus" class="mb-4"></div>
+
+    <!-- 안쪽 탭 -->
+    <div role="tablist" aria-label="설정 영역" class="flex gap-1 border-b border-white/10 mb-5 overflow-x-auto" id="innerTabs"></div>
+    <section id="panel"></section>
+  </main>
+</div>
+
+<!-- 저장 바 -->
+<div class="fixed bottom-0 inset-x-0 md:left-52 z-40 border-t border-white/10 bg-slate-950/95 backdrop-blur">
+  <div class="px-4 md:px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div class="min-w-0 text-sm" id="saveInfo" aria-live="polite"></div>
+    <div class="ml-auto flex gap-2">
+      <button id="discard" class="min-h-11 px-4 rounded-lg border border-white/15 text-sm text-slate-300 hover:bg-white/5 disabled:opacity-40">변경 취소</button>
+      <button id="save" class="min-h-11 px-5 rounded-lg bg-amber-500 text-slate-950 text-sm font-semibold disabled:opacity-40">저장 — 즉시 전체 반영</button>
+    </div>
+  </div>
+</div>
+
+<!-- 저장 확인 (ReasonModal 패턴) -->
+<div id="dlg" class="hidden fixed inset-0 z-50 bg-black/70 grid place-items-center p-4">
+  <div role="dialog" aria-modal="true" aria-labelledby="dlgTitle" class="max-w-lg w-full rounded-2xl border border-white/15 bg-slate-900 p-5">
+    <h2 id="dlgTitle" class="font-semibold mb-2"></h2>
+    <div id="dlgBody" class="text-sm text-slate-300 mb-3"></div>
+    <label class="block text-xs text-slate-400 mb-1" for="reason">사유 (감사 로그에 남습니다 · 필수)</label>
+    <textarea id="reason" rows="2" class="w-full rounded-lg bg-slate-950 border border-white/15 p-2 text-sm" placeholder="예: 시크릿 칸 모델을 3.1 Pro로 올려 품질 비교"></textarea>
+    <div class="flex justify-end gap-2 mt-4">
+      <button id="dlgCancel" class="min-h-11 px-4 rounded-lg border border-white/15 text-sm">취소</button>
+      <button id="dlgOk" class="min-h-11 px-4 rounded-lg bg-rose-500 text-white text-sm font-semibold disabled:opacity-40" disabled>저장하고 즉시 반영</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const NAV=['대시보드','유저','결제','캐릭터','월드','채팅 로그','모더레이션','공지','FAQ','고객 문의','품질','프롬프트 실험실','감사 로그'];
+document.getElementById('nav').innerHTML = NAV.map(n=>`<div class="px-2 py-1.5 rounded-lg ${n==='프롬프트 실험실'?'bg-amber-500/15 text-amber-200':'text-slate-400'}">${n}</div>`).join('')
+  + '<div class="mock-note mt-3">기존 NAV에서 "품질" 다음에 추가. 이 라우트만 지연 로딩하고, 본문 폭 제한(max-w-6xl)을 풉니다.</div>';
+
+// ───────── 데이터 ─────────
+const TOGGLES = { FREE:['일반','부스트','시크릿','시크릿+부스트'], STORY:['일반','부스트','시크릿','시크릿+부스트'], THEATER:['일반','부스트','시크릿'] };
+const COND = {
+  FREE:['시크릿일 때만','시크릿 아닐 때만','TTS 켬','이벤트 진행 중','디렉터 지시 있음','공식 월드','UGC 월드','렌즈 있음','난이도≠보통'],
+  STORY:['시크릿일 때만','시크릿 아닐 때만','TTS 켬','오프닝','이식 히로인 있음','엔딩 자격','승급 자격','미응답 알림','열린 이야기 줄기','액션 턴'],
+  THEATER:['히로인 2명 이상','분기 컨텍스트 있음','감독 명령 있음','챕터 힌트 있음','롤링 요약 있음','이전 씬 있음'],
+};
+const GROUPS = {
+  FREE:[['M1','system ① 고정 규칙 (캐시 대상)'],['H','대화 기록 (최근 로그 20건 → user/assistant/system 여러 개)'],['D','system ② 현재 상태'],['O','system ③ 출력 형식']],
+  STORY:[['M1','system ① 고정 규칙 (항상 캐시)'],['M2','system ② 현재 장면 상태'],['H','대화 기록 (최근 로그 20건)'],['A','system ③ 이번 턴 액션 지시 (액션·오프닝 턴만)']],
+  THEATER:[['M1','system (하나로 합침 · 블록마다 앞 구분자 원문 지정)'],['U','user 트리거']],
+};
+// [id, kind, group, name, cond[], lock]
+const BLOCKS = {
+  FREE: [
+    ['v1.expr_catalog','slot','M1','표현 카탈로그',['카탈로그 있음'],true],['v1.identity','slot','M1','캐릭터 정체성 (시크릿이면 성격·말투 변형)',[],false],
+    ['v1.soul_rules','text','M1','영혼 보존 규칙',[],false],['v1.behavior_guide','slot','M1','관계 단계 행동 가이드',[],false],
+    ['v1.narration_rules','text','M1','나레이션·유저 행동 해석 규칙',[],false],['v1.emotion_guide','text','M1','감정 enum 가이드',[],true],
+    ['v1.stat_system','text','M1','스탯 시스템',[],false],['v1.stat_system_secret','text','M1','스탯 시스템 — 시크릿 3축',['시크릿일 때만'],false],
+    ['v1.world','slot','M1','세계관',['공식 월드','UGC 월드'],false],['v1.secret_mode','text','M1','SECRET MODE 블록',['시크릿일 때만'],false],
+    ['v1.scene_direction','slot','M1','장면 연출 (허용 장소·복장·BGM)',[],true],['v1.illust_trigger','text','M1','일러 트리거',[],true],
+    ['v1.dynamic_location','slot','M1','동적 장소',[],true],['v1.ugc_location_pool','slot','M1','UGC 장소 풀',['UGC 월드'],true],
+    ['v1.inner_thought','text','M1','속마음',[],true],['v1.topic_concluded','text','M1','화제 종료 신호',[],true],
+    ['v1.director_event','slot','M1','디렉터·이벤트 지시',['디렉터 지시 있음','이벤트 진행 중'],true],['v1.npc_director','slot','M1','NPC 디렉터',['이벤트 진행 중'],false],
+    ['v1.easter_egg','slot','M1','이스터에그',[],true],['v1.history_guide','text','M1','대화 기록 화자 규칙',[],false],
+    ['v1.history','slot','H','대화 기록',[],false],
+    ['v1.memory','slot','D','장기 기억',[],false],['v1.user_state','slot','D','유저 프로필·관계·스탯·말투 규칙',[],false],
+    ['v1.difficulty','slot','D','난이도',['난이도≠보통'],false],['v1.persona_lens','slot','D','페르소나 렌즈',['렌즈 있음'],false],
+    ['v1.scene_state','slot','D','현재 장면 상태',[],false],
+    ['v1.output_format','slot','O','출력 형식 (JSON 계약)',[],true],['v1.output_guide','slot','O','출력 가이드',[],false],
+    ['v1.tts','text','O','보이스 지시',['TTS 켬'],true],
+  ],
+  STORY: [
+    ['v2.role','text','M1','역할 선언',[],false],['v2.role_secret','text','M1','역할 선언 — 시크릿 접미',['시크릿일 때만'],false],
+    ['v2.world','slot','M1','세계관·주요 장소 (location 허용값)',[],true],['v2.heroines','slot','M1','히로인 (ID 계약·카탈로그)',[],true],
+    ['v2.persona','slot','M1','유저 페르소나·렌즈',[],false],['v2.principles','text','M1','연기 원칙·씬 분할·영혼 규칙',[],false],
+    ['v2.output_format','slot','M1','출력 형식 (JSON 계약)',[],true],
+    ['v2.present_scene','slot','M2','현재 장면',[],false],['v2.speaker_marker','slot','M2','이번 화자 표시',[],false],
+    ['v2.others_present','slot','M2','함께 있는 인물',[],false],['v2.offscreen','slot','M2','화면 밖 인물',[],false],
+    ['v2.memory','slot','M2','기억',[],false],['v2.ending_signal','slot','M2','엔딩 신호',['엔딩 자격'],true],
+    ['v2.promotion_signal','slot','M2','승급 신호',['승급 자격'],true],['v2.notifications','slot','M2','미응답 알림',['미응답 알림'],false],
+    ['v2.compass','slot','M2','이야기 나침반',['열린 이야기 줄기'],true],['v2.opening','text','M2','오프닝 지시',['오프닝'],false],
+    ['v2.tts','text','M2','보이스 지시',['TTS 켬'],true],
+    ['v2.history','slot','H','대화 기록',[],false],['v2.action_cue','slot','A','액션 지시 (MOVE·시간 넘기기·다음 씬·오프닝)',['액션 턴'],false],
+  ],
+  THEATER: [
+    ['th.role_rules','text','M1','역할·기본 규칙',[],false],['th.world','slot','M1','세계관',[],false],['th.protagonist','slot','M1','주인공',[],false],
+    ['th.avatar_stats','slot','M1','아바타 스탯',[],false],['th.expression_catalog','slot','M1','표현 카탈로그',['카탈로그 있음'],false],
+    ['th.speaker_identity','slot','M1','화자 정체성',[],false],['th.inner_narration','text','M1','내면 나레이션 규칙',[],false],
+    ['th.scene_composition','text','M1','씬 구성 규칙',[],false],['th.branch_point','slot','M1','분기 지점',[],true],
+    ['th.director_command','slot','M1','감독 명령',['감독 명령 있음'],false],['th.all_heroines','slot','M1','전체 히로인',['히로인 2명 이상'],false],
+    ['th.progress','slot','M1','진행 상태',[],false],['th.chapter_direction','slot','M1','챕터 연출 힌트',['챕터 힌트 있음'],false],
+    ['th.prev_summary','slot','M1','이전 요약',['롤링 요약 있음'],false],['th.branch_choice','slot','M1','분기 선택 결과',['분기 컨텍스트 있음'],false],
+    ['th.batch_instruction','text','M1','배치 지시',[],false],['th.pacing','text','M1','페이싱',[],false],
+    ['th.recent_scenes','slot','M1','최근 씬',['이전 씬 있음'],false],['th.output_format','text','M1','출력 형식 (JSON 계약)',[],true],
+    ['th.trigger','text','U','트리거',[],false],
+  ],
+};
+const MODEL_DEF = {
+  FREE:{ '일반':{prov:'claude',model:'claude-sonnet-5-5',p:'사고 적응형 · effort low · max 6144(+4096)',fb:'google/gemini-3-flash-preview'},
+         '부스트':{prov:'openrouter',model:'google/gemini-3.1-pro-preview',p:'온도 0.8 · 패널티 0.3/0.15 · max 6144 · json',fb:null},
+         '시크릿':{prov:'openrouter',model:'google/gemini-3-flash-preview',p:'온도 0.8 · 패널티 0.3/0.15 · max 6144 · json',fb:null},
+         '시크릿+부스트':{inherit:'부스트'} },
+  STORY:{ '일반':{prov:'claude',model:'claude-sonnet-5-5',p:'사고 적응형 · effort low · max 8192(+4096)',fb:'google/gemini-3-flash-preview'},
+          '부스트':{prov:'openrouter',model:'google/gemini-3.1-pro-preview',p:'온도 0.8 · 패널티 0.3/0.15 · max 8192 · json',fb:null},
+          '시크릿':{prov:'openrouter',model:'google/gemini-3-flash-preview',p:'온도 0.8 · 패널티 0.3/0.15 · max 8192 · json',fb:null},
+          '시크릿+부스트':{inherit:'부스트'} },
+  THEATER:{ '일반':{prov:'openrouter',model:'(캐릭터 지정 모델)',p:'온도 0.9 · max 4000 · json · 잘림 1회 재시도',fb:null},
+            '부스트':{inherit:'일반'}, '시크릿':{disabled:'극장은 시크릿이 연결돼 있지 않습니다(호출부 false 고정). 별도 제품 결정 전까지 비활성.'} },
+};
+const VERSIONS = {
+  FREE:[['v3','11-30 14:02','zapzook','부스트 칸 temperature 0.8→0.9 비교','블록 0 · 모델 1(부스트)',{t:1284,f:'0.4%',fb:'2.1%',pf:'0.2%',lat:'6.1s'}],
+        ['v2','11-29 21:10','zapzook','(입장) 상시 삽입 제거 실험','블록 1(대화 기록 옵션)',{t:3920,f:'0.5%',fb:'2.4%',pf:'0.3%',lat:'6.4s'}],
+        ['v1','11-29 20:55','zapzook','서버 기본 구성으로 시작','—',{t:212,f:'0.5%',fb:'2.8%',pf:'0.5%',lat:'6.6s'}]],
+  STORY:[], THEATER:[],
+};
+const st = { mode:'FREE', tab:'model', sel:{FREE:'v1.identity',STORY:'v2.role',THEATER:'th.role_rules'}, card:'일반', filt:'전체', dirty:{FREE:0,STORY:0,THEATER:0}, off:new Set() };
+
+// ───────── 모드 탭 ─────────
+function renderModes(){
+  const M=[['FREE','자유 모드'],['STORY','스토리 모드'],['THEATER','극장 · 배치 생성']];
+  document.getElementById('modeTabs').innerHTML = M.map(([k,l])=>{
+    const on=st.mode===k; const live = VERSIONS[k].length ? `v${VERSIONS[k].length} 라이브` : '코드 기본값';
+    return `<button role="tab" aria-selected="${on}" data-mode="${k}" class="min-h-11 px-4 rounded-xl border text-sm text-left ${on?'border-amber-400 bg-amber-400/10':'border-white/10 hover:bg-white/5'}">
+      <div class="font-semibold">${l}${st.dirty[k]?' <span class="text-amber-300">●</span>':''}</div><div class="text-[11px] text-slate-400">${live}</div></button>`;}).join('');
+  document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{st.mode=b.dataset.mode; st.card='일반'; st.filt='전체'; render();});
+  const v=VERSIONS[st.mode];
+  document.getElementById('modeStatus').innerHTML = v.length
+    ? `<div class="flex flex-wrap items-center gap-2 text-xs"><span class="chip border-emerald-500/40 bg-emerald-500/10 text-emerald-300">라이브 ${v[0][0]}</span><span class="text-slate-400">${v[0][1]} · ${v[0][2]} · "${v[0][3]}"</span>
+       <span class="text-slate-500">· 서버 기본 구성 해시 a91f2c와 같은 기반</span></div>`
+    : `<div class="flex flex-wrap items-center gap-2 text-xs"><span class="chip border-slate-500/40 bg-slate-500/10 text-slate-300">저장된 설정 없음</span><span class="text-slate-400">지금은 운영 코드가 만드는 요청 그대로 나갑니다. 처음 저장하면 v1이 됩니다.</span></div>`
+    + (st.mode==='THEATER' ? '<div class="mock-note mt-2">극장은 1차에 배치 생성 호출만 엽니다. 분기 옵션·엔딩은 2차, 명령 분류는 보안 게이트라 고정. 극장 배치는 6시간 캐시가 있어 저장해도 이미 만든 배치는 그대로 나갑니다 → 저장 대화상자에 "극장 배치 캐시 비우기" 선택지.</div>' : '');
+}
+
+// ───────── 안쪽 탭 ─────────
+const TABS=[['model','모델 (토글 칸)'],['prompt','프롬프트 블록'],['preview','미리보기·시험'],['versions','버전·실행 기록']];
+function renderTabs(){
+  document.getElementById('innerTabs').innerHTML = TABS.map(([k,l])=>`<button role="tab" aria-selected="${st.tab===k}" data-tab="${k}" class="shrink-0 min-h-11 px-4 text-sm border-b-2 ${st.tab===k?'border-amber-400 text-amber-200':'border-transparent text-slate-400 hover:text-slate-200'}">${l}</button>`).join('');
+  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab; render();});
+}
+
+// ───────── 모델 탭 ─────────
+function resolveCard(name){ const c=MODEL_DEF[st.mode][name]; if(c && c.inherit) return {...resolveCard(c.inherit), inheritFrom:c.inherit}; return c||{}; }
+function renderModel(){
+  const names=TOGGLES[st.mode];
+  const cards = names.map(n=>{ const c=MODEL_DEF[st.mode][n], r=resolveCard(n), on=st.card===n;
+    if(c.disabled) return `<div class="rounded-2xl border border-white/10 bg-slate-900/40 p-4 opacity-60"><div class="font-semibold text-sm">${n}</div><div class="text-xs text-slate-400 mt-1">${c.disabled}</div></div>`;
+    return `<button data-card="${n}" class="text-left rounded-2xl border p-4 ${on?'border-amber-400 bg-amber-400/5':'border-white/10 bg-slate-900/40 hover:border-white/25'}">
+      <div class="flex items-center gap-2"><span class="font-semibold text-sm">${n}</span>${c.inherit?`<span class="chip border-slate-500/40 text-slate-300">${c.inherit} 칸 따름</span>`:''}${n.includes('시크릿')?'<span class="chip border-rose-500/40 text-rose-300">Claude 불가</span>':''}</div>
+      <div class="mt-2 text-xs"><span class="chip ${r.prov==='claude'?'border-violet-400/40 text-violet-300':'border-sky-400/40 text-sky-300'}">${r.prov==='claude'?'Claude':'OpenRouter'}</span> <span class="font-mono text-slate-200">${r.model}</span></div>
+      <div class="text-[11px] text-slate-400 mt-1">${r.p}</div>
+      ${r.fb?`<div class="text-[11px] text-slate-400 mt-1">실패 시 → OpenRouter <span class="font-mono">${r.fb}</span></div>`:''}</button>`;}).join('');
+  const c=MODEL_DEF[st.mode][st.card], r=resolveCard(st.card), secret=st.card.includes('시크릿');
+  const editor = c && !c.disabled ? `
+    <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 space-y-4">
+      <div class="flex flex-wrap items-center gap-2"><h2 class="font-semibold">${st.card} 칸</h2>
+        ${st.card!=='일반'?`<label class="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" ${c.inherit?'checked':''} class="accent-amber-400"> ${MODEL_DEF[st.mode][st.card].inherit||'상위'} 칸 따르기</label>`:''}</div>
+      <div class="grid sm:grid-cols-2 gap-3" role="radiogroup" aria-label="프로바이더">
+        <button role="radio" aria-checked="${r.prov==='openrouter'}" class="rounded-xl border px-3 py-3 text-left min-h-11 ${r.prov==='openrouter'?'border-amber-400 bg-amber-400/10':'border-white/15'}"><div class="font-semibold text-sm">OpenRouter</div><div class="text-xs text-slate-400">Gemini 등 · Gemini면 AI Studio→Vertex 서킷 유지</div></button>
+        <button role="radio" aria-checked="${r.prov==='claude'}" ${secret||st.mode==='THEATER'?'disabled':''} class="rounded-xl border px-3 py-3 text-left min-h-11 disabled:opacity-40 ${r.prov==='claude'?'border-amber-400 bg-amber-400/10':'border-white/15'}"><div class="font-semibold text-sm">Claude API</div><div class="text-xs text-slate-400">${secret?'시크릿 칸은 선택 불가 (이용정책)':st.mode==='THEATER'?'극장은 1차에 OpenRouter만':'실패 시 아래 폴백 모델로 넘어감'}</div></button>
+      </div>
+      <label class="block text-sm font-semibold">모델 ID<input value="${r.model}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-3 font-mono text-sm font-normal"></label>
+      ${st.mode==='THEATER'?'<label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1 accent-amber-400"><span>캐릭터에 지정된 모델보다 이 모델을 우선<span class="block text-[11px] text-slate-500">끄면 지금처럼 캐릭터 모델이 이깁니다(현재 부스트가 배치에 안 먹는 원인).</span></span></label>':''}
+      <div class="grid sm:grid-cols-3 gap-3 text-xs text-slate-300">
+        ${r.prov==='claude'
+          ? `<label>사고<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>적응형</option><option>끔 (between_tools)</option></select></label>
+             <label>effort<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>low</option><option>모델 기본값</option><option>medium</option><option>high</option></select></label>
+             <label>최대 출력<input value="${st.mode==='STORY'?8192:6144}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+             <label class="sm:col-span-3">실패 시 폴백 (OpenRouter)<input value="${r.fb}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 font-mono"></label>`
+          : `<label>온도<input value="${st.mode==='THEATER'?0.9:0.8}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+             <label>패널티 (frequency / presence)<input value="${st.mode==='THEATER'?'없음':'0.3 / 0.15'}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+             <label>최대 출력<input value="${st.mode==='THEATER'?4000:st.mode==='STORY'?8192:6144}" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+             <label>JSON 강제<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>json_object (현행)</option><option>지시문만</option></select></label>
+             <label>reasoning.effort<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>보내지 않음 (현행)</option><option>low</option><option>medium</option><option>high</option></select></label>
+             <label>provider 라우팅<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>Google 서킷 (AI Studio→Vertex)</option><option>OpenRouter 자동</option></select></label>`}
+      </div>
+      <div class="text-[11px] text-slate-500">키는 운영 서버 키(.env)만 씁니다 — 이 화면에서 키를 입력하지 않습니다.</div>
+    </div>` : '';
+  return `<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">${cards}</div>${editor}
+    <div class="mock-note mt-3">칸 규칙: 부스트·시크릿 ← 일반, 시크릿+부스트 ← 부스트(+시크릿 제약). 비워 둔 칸은 따르는 칸 값을 씁니다. 기본값은 지금 운영과 같습니다(일반=Claude Sonnet 5.5 → 실패 시 Gemini 3 Flash / 부스트=Gemini 3.1 Pro / 시크릿=Gemini 3 Flash). 운영 폴백(Claude→OpenRouter, AI Studio→Vertex)은 그대로 유지합니다.</div>`;
+}
+
+// ───────── 프롬프트 탭 ─────────
+function activeIn(b, filt){
+  if(filt==='전체') return true;
+  const c=b[4]; const secret=filt.includes('시크릿');
+  if(c.includes('시크릿일 때만') && !secret) return false;
+  if(c.includes('시크릿 아닐 때만') && secret) return false;
+  return true;
+}
+function renderPrompt(){
+  const blocks=BLOCKS[st.mode], groups=GROUPS[st.mode], sel=blocks.find(b=>b[0]===st.sel[st.mode])||blocks[0];
+  const filt=['전체',...TOGGLES[st.mode].filter(t=>!(st.mode==='THEATER'&&t==='시크릿'))];
+  const list = groups.map(([g,label])=>{
+    const items=blocks.filter(b=>b[2]===g);
+    return `<li role="presentation" class="pt-3 first:pt-0 text-[10px] text-slate-500 flex items-center gap-2"><span class="h-px flex-1 bg-white/10"></span>${label}<span class="h-px flex-1 bg-white/10"></span></li>`
+      + items.map(b=>{ const on=!st.off.has(b[0]); const act=activeIn(b,st.filt);
+        return `<li class="rounded-xl border flex items-stretch ${b[0]===sel[0]?'border-amber-400/70 bg-amber-400/5':'border-white/10 bg-slate-900/50 hover:border-white/25'} ${on&&act?'':'opacity-40'}">
+          <span class="grid place-items-center pl-2"><button role="switch" aria-checked="${on}" aria-label="${b[3]} 켜기" data-tog="${b[0]}" ${b[5]?'disabled title="파싱 계약 블록은 끌 수 없습니다"':''} class="w-11 h-11 grid place-items-center"><span class="w-8 h-5 rounded-full relative ${on?'bg-amber-500':'bg-slate-700'} ${b[5]?'opacity-40':''}"><span class="absolute top-0.5 ${on?'left-3.5':'left-0.5'} w-4 h-4 rounded-full bg-white"></span></span></button></span>
+          <button data-sel="${b[0]}" class="flex-1 min-w-0 text-left py-2 pr-2">
+            <span class="flex items-center gap-1.5 text-sm"><span class="truncate">${b[1]==='slot'?'<span class="text-sky-300/80">⧉</span> ':''}${b[3]}</span>${b[5]?'<span title="파싱 계약 — 본문 편집 불가">🔒</span>':''}</span>
+            <span class="flex flex-wrap gap-1 mt-1 text-[10px] text-slate-500"><span>${b[1]==='slot'?'자동 채움':'직접 쓰기'}</span>${b[4].map(c=>`<span class="chip border-slate-600 text-slate-300">${c}</span>`).join('')}${!act?'<span class="text-slate-400">· 이 토글에선 빠짐</span>':''}</span>
+          </button></li>`;}).join('');
+  }).join('');
+  const editor = `<div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 min-h-[420px]">
+      <div class="flex flex-wrap items-center gap-2 mb-3"><h2 class="font-semibold text-sm">${sel[1]==='slot'?'<span class="text-sky-300/80">⧉</span> ':''}${sel[3]}</h2><span class="font-mono text-[11px] text-slate-500">${sel[0]}</span>
+        ${sel[5]?'<span class="chip border-amber-500/40 bg-amber-500/10 text-amber-300">🔒 파싱 계약</span>':''}</div>
+      <div class="grid sm:grid-cols-2 gap-3 mb-3 text-xs text-slate-300">
+        <label>메시지 위치<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2">${GROUPS[st.mode].map(([g,l])=>`<option ${g===sel[2]?'selected':''}>${l}</option>`).join('')}</select></label>
+        <div>조건 <span class="text-slate-500">(모두 만족할 때만 들어감)</span><div class="mt-1 flex flex-wrap gap-1">${COND[st.mode].map(c=>`<button class="min-h-8 px-2 rounded-lg border text-[11px] ${sel[4].includes(c)?'border-amber-400/60 bg-amber-400/10 text-amber-200':'border-white/15 text-slate-400'}">${c}</button>`).join('')}</div></div>
+      </div>
+      ${sel[5] ? '<div class="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">서버가 이 내용을 파싱합니다. 본문은 편집할 수 없고 순서·위치만 바꿀 수 있습니다. 추가 지시가 필요하면 이 블록 뒤에 직접 쓰기 블록을 새로 넣으세요.</div>':''}
+      ${sel[1]==='text' && !sel[5]
+        ? `<div class="flex items-center gap-1.5 mb-1.5 text-[11px] text-slate-400">변수 ${['{{user}}','{{char}}','{{ooc}}'].map(v=>`<button class="min-h-8 rounded bg-slate-800 border border-white/10 px-2 font-mono text-slate-200">${v}</button>`).join('')}</div>
+           <textarea rows="14" class="w-full rounded-xl bg-slate-950 border border-white/15 p-3 text-[13px] leading-relaxed"># 🚫 Soul Preservation Rules (Priority: Highest)
+1. **You are not here to please the user.** You are {{char}} — a person with your own beliefs…
+(본문은 실제 조립기 렌더링 결과에서 가져옵니다)</textarea>`
+        : `<p class="text-sm text-slate-300 mb-2">서버가 방마다 채우는 블록입니다. 순서·위치·조건만 바꿀 수 있습니다.</p>
+           <div class="text-xs text-slate-400 mb-1">선택한 방 기준 실제 내용 (미리보기·시험 탭의 방)</div>
+           <pre class="whitespace-pre-wrap rounded-xl bg-slate-950 border border-white/10 p-3 text-[12.5px] text-slate-300 max-h-72 overflow-auto"># YOU ARE: 레베카
+## Identity
+- Name: 레베카 …</pre>`}
+      ${sel[0]==='v1.history'?`<div class="mt-3 grid sm:grid-cols-2 gap-3 text-xs text-slate-300 rounded-xl border border-white/10 p-3">
+        <label>가져올 로그 수<input value="20" class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"></label>
+        <label>(입장) 합성 턴<select class="mt-1 w-full min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2"><option>현행 (20건 넘으면 사실상 매 턴)</option><option>대화 시작 때만</option></select></label>
+        <div class="sm:col-span-2 text-[11px] text-amber-300">조사 중 발견: 지금은 로그가 20건을 넘으면 (입장)이 거의 매 턴 들어갑니다. 여기서 바로 A/B 할 수 있습니다.</div></div>`:''}
+    </div>`;
+  return `<div class="flex flex-wrap items-center gap-2 mb-3">
+      <span class="text-xs text-slate-400">토글별로 보기</span>
+      ${filt.map(f=>`<button data-filt="${f}" class="min-h-9 px-3 rounded-lg border text-xs ${st.filt===f?'border-amber-400 bg-amber-400/10 text-amber-200':'border-white/15 text-slate-300'}">${f}</button>`).join('')}
+      <div class="ml-auto flex flex-wrap gap-2">
+        <button class="min-h-11 px-3 rounded-lg border border-white/15 text-sm hover:bg-white/5">＋ 직접 쓰기 블록</button>
+        <button class="min-h-11 px-3 rounded-lg border border-rose-500/40 text-rose-300 text-sm hover:bg-rose-500/10">서버 기본 구성으로 되돌리기</button>
+      </div></div>
+    <div class="mock-note mb-3">블록 한 세트에 조건을 붙입니다(RisuAI 토글처럼). "토글별로 보기"를 누르면 그 토글에서 실제로 들어가는 블록만 진하게 보입니다. 시크릿 때문에 본문 일부만 바뀌는 것(성격·말투 변형, 스탯 3축, 허용 목록)은 자동 채움 블록이 알아서 렌더합니다. 합치기 규칙은 모드별(자유=그대로 이어 붙이기 / 스토리=빈 줄 결합 / 극장=블록마다 구분자 원문).</div>
+    <div class="grid lg:grid-cols-[minmax(0,380px)_1fr] gap-4"><ol class="space-y-1.5">${list}</ol>${editor}</div>`;
+}
+
+// ───────── 미리보기·시험 탭 ─────────
+function renderPreview(){
+  const tg=TOGGLES[st.mode].filter(t=>!(st.mode==='THEATER'&&t==='시크릿'));
+  return `<div class="grid xl:grid-cols-[1fr_340px] gap-4">
+    <div>
+      <div class="flex flex-wrap items-end gap-3 mb-3">
+        <label class="text-xs text-slate-400">방 (ID 또는 유저 닉네임)<input value="#48213 · 레베카 · 유저 하루" class="mt-1 block w-72 min-h-11 rounded-lg bg-slate-950 border border-white/15 px-3 text-sm text-slate-100"></label>
+        <label class="text-xs text-slate-400">토글<select class="mt-1 block min-h-11 rounded-lg bg-slate-950 border border-white/15 px-2 text-sm text-slate-100">${tg.map(t=>`<option>${t}</option>`).join('')}</select></label>
+        <label class="text-xs text-slate-400">보낼 메시지<input value="오늘은 같이 퇴근할래?" class="mt-1 block w-60 min-h-11 rounded-lg bg-slate-950 border border-white/15 px-3 text-sm text-slate-100"></label>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mb-3 text-xs"><span class="chip border-emerald-500/40 bg-emerald-500/10 text-emerald-300">라이브 v3와 비교: 바뀐 블록 0 · 모델 1</span><span class="chip border-emerald-500/40 bg-emerald-500/10 text-emerald-300">서버 기본 구성 블록 = 운영 코드 요청과 바이트 동일 ✔</span><span class="text-slate-400">Claude · 메시지 22개 · 입력 약 9,840 토큰(추정)</span></div>
+      <div class="space-y-2">
+        ${[['system','최상위 system (캐시)','표현 카탈로그 + 캐릭터 정체성 + 영혼 보존 규칙 + …'],['user','대화 기록','(입장)'],['assistant','대화 기록','(계산대 너머로 힐끗 본다) …또 왔어요?'],['user','system → user (<system_note>)','<system_note> [NARRATION] 비가 그쳤다 </system_note>'],['system','최상위 system (뒤쪽)','# User Profile … # 출력 형식 …']].map(([r,s,c])=>`<div class="rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 px-3 py-2 border-b border-white/10"><span class="chip ${r==='user'?'border-emerald-400/40 text-emerald-300':r==='assistant'?'border-violet-400/40 text-violet-300':'border-sky-400/40 text-sky-300'}">${r}</span><span class="text-[11px] text-slate-500">← ${s.replace(/</g,'&lt;')}</span></div><pre class="whitespace-pre-wrap p-3 text-[12px] text-slate-300">${c.replace(/</g,'&lt;')}</pre></div>`).join('')}
+      </div>
+      <div class="mock-note mt-3">미리보기는 서버가 실제 조립기·변환기로 만든 요청을 그대로 보여 줍니다(LLM 호출 없음, 저장 안 한 편집 반영). 대화 기록·알림처럼 "읽으면 사라지는" 값은 들여다보기만 하고 소비하지 않습니다.</div>
+    </div>
+    <aside class="space-y-3">
+      <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4">
+        <div class="font-semibold text-sm mb-1">1턴 시험</div>
+        <div class="text-xs text-slate-400 mb-3">편집 중인 설정으로 실제 LLM을 한 번 부릅니다. 유저 방에는 아무것도 저장하지 않습니다. 폴백 없이 결과를 그대로 보여 줍니다. 관리자당 분당 5회.</div>
+        <button class="w-full min-h-11 rounded-lg border border-amber-400/50 text-amber-200 text-sm hover:bg-amber-400/10">이 방·토글로 1턴 시험</button>
+        <div class="mt-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2 text-xs text-emerald-100 space-y-0.5"><div>✔ 성공 · 9.8초 · claude-sonnet-5-5</div><div class="text-slate-300">입력 9,912 · 출력 1,204 · JSON 파싱 ✔ · 씬 2개</div><details><summary class="cursor-pointer text-slate-400">응답 보기</summary><pre class="whitespace-pre-wrap text-slate-300 mt-1">{"reasoning": "…", "scenes": [ … ]}</pre></details></div>
+      </div>
+    </aside></div>`;
+}
+
+// ───────── 버전·기록 탭 ─────────
+function renderVersions(){
+  const v=VERSIONS[st.mode];
+  const rows = v.length ? v.map((x,i)=>`<tr class="border-t border-white/10">
+      <td class="px-3 py-2">${x[0]} ${i===0?'<span class="chip border-emerald-500/40 text-emerald-300 ml-1">라이브</span>':''}</td><td class="px-3 py-2 text-slate-400">${x[1]}</td><td class="px-3 py-2 text-slate-400">${x[2]}</td>
+      <td class="px-3 py-2">${x[3]}<div class="text-[11px] text-slate-500">${x[4]}</div></td>
+      <td class="px-3 py-2 tabular-nums text-slate-300">${x[5].t.toLocaleString()}</td><td class="px-3 py-2 tabular-nums">${x[5].f}</td><td class="px-3 py-2 tabular-nums">${x[5].fb}</td><td class="px-3 py-2 tabular-nums">${x[5].pf}</td><td class="px-3 py-2 tabular-nums">${x[5].lat}</td>
+      <td class="px-3 py-2">${i===0?'':'<button class="min-h-9 px-2 rounded-lg border border-white/15 text-xs hover:bg-white/5">이 버전으로 되돌리기</button>'} <button class="min-h-9 px-2 rounded-lg border border-white/15 text-xs hover:bg-white/5">차이 보기</button></td></tr>`).join('')
+    : `<tr><td colspan="10" class="px-3 py-8 text-center text-slate-500">아직 저장한 버전이 없습니다. 지금은 운영 코드 기본값으로 나갑니다.</td></tr>`;
+  return `<div class="rounded-2xl border border-white/10 overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-900/70 text-xs text-slate-400"><tr>
+      <th class="px-3 py-2 text-left">버전</th><th class="px-3 py-2 text-left">저장</th><th class="px-3 py-2 text-left">저장자</th><th class="px-3 py-2 text-left">사유 · 바뀐 것</th>
+      <th class="px-3 py-2 text-left">턴</th><th class="px-3 py-2 text-left">실패율</th><th class="px-3 py-2 text-left">폴백률</th><th class="px-3 py-2 text-left">파싱 실패</th><th class="px-3 py-2 text-left">평균 지연</th><th class="px-3 py-2"></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="mock-note mt-3">저장 = 새 버전(불변 스냅샷). 되돌리기 = 옛 버전을 새 버전으로 다시 저장(사유 필수, 감사 로그). 라이브 턴은 메타만 기록합니다(모드·칸·버전·응답 모델·폴백 여부·토큰·지연·종료 사유) — 전 유저 턴이라 본문까지 담으면 용량이 큽니다. 버전별 실패율·폴백률·파싱 실패율이 나빠지면 바로 되돌리기. 칸별(일반/부스트/시크릿…) 내역은 행을 펼쳐 봅니다.</div>`;
+}
+
+// ───────── 저장 ─────────
+function renderSave(){
+  const d=st.dirty[st.mode];
+  document.getElementById('saveInfo').innerHTML = d ? `<span class="text-amber-300">● ${({FREE:'자유',STORY:'스토리',THEATER:'극장'})[st.mode]} 모드 변경 ${d}건</span> <span class="text-slate-400">· 저장하면 즉시 모든 유저에게 반영됩니다</span>` : '<span class="text-slate-400">변경 없음</span>';
+  document.getElementById('save').disabled=!d; document.getElementById('discard').disabled=!d;
+}
+document.getElementById('save').onclick=()=>{
+  const d=document.getElementById('dlg'); d.classList.remove('hidden');
+  document.getElementById('dlgTitle').textContent='저장하면 즉시 모든 유저에게 반영됩니다';
+  document.getElementById('dlgBody').innerHTML=`<ul class="list-disc pl-4 space-y-0.5"><li>${({FREE:'자유',STORY:'스토리',THEATER:'극장 배치'})[st.mode]} 모드 · 변경 ${st.dirty[st.mode]}건 (블록 켜기 1 · 부스트 칸 모델 1)</li><li>새 버전 v${VERSIONS[st.mode].length+1}로 저장 · 언제든 이전 버전으로 되돌릴 수 있습니다</li><li class="text-emerald-300">미리보기 대조 통과 · 검증 오류 없음</li>${st.mode==='THEATER'?'<li><label class="flex items-center gap-2"><input type="checkbox" class="accent-amber-400"> 극장 배치 캐시 비우기 (안 비우면 최대 6시간 이전 프롬프트 배치가 나감)</label></li>':''}</ul>`;
+  document.getElementById('reason').value=''; document.getElementById('dlgOk').disabled=true; document.getElementById('reason').focus();
+};
+document.getElementById('reason').oninput=e=>document.getElementById('dlgOk').disabled=e.target.value.trim().length<2;
+document.getElementById('dlgCancel').onclick=()=>document.getElementById('dlg').classList.add('hidden');
+document.getElementById('dlgOk').onclick=()=>{ document.getElementById('dlg').classList.add('hidden'); VERSIONS[st.mode].unshift([`v${VERSIONS[st.mode].length+1}`,'방금','zapzook',document.getElementById('reason').value,'블록 1 · 모델 1',{t:0,f:'-',fb:'-',pf:'-',lat:'-'}]); st.dirty[st.mode]=0; render(); };
+document.getElementById('discard').onclick=()=>{ st.dirty[st.mode]=0; st.off.clear(); render(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') document.getElementById('dlg').classList.add('hidden'); });
+
+// ───────── 렌더 ─────────
+function render(){
+  renderModes(); renderTabs();
+  const p=document.getElementById('panel');
+  p.innerHTML = st.tab==='model'?renderModel():st.tab==='prompt'?renderPrompt():st.tab==='preview'?renderPreview():renderVersions();
+  p.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>{st.card=b.dataset.card; render();});
+  p.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{st.sel[st.mode]=b.dataset.sel; render();});
+  p.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{ const id=b.dataset.tog; st.off.has(id)?st.off.delete(id):st.off.add(id); st.dirty[st.mode]++; render();});
+  p.querySelectorAll('[data-filt]').forEach(b=>b.onclick=()=>{st.filt=b.dataset.filt; render();});
+  p.querySelectorAll('input,select,textarea').forEach(el=>el.addEventListener('change',()=>{st.dirty[st.mode]++; renderSave(); renderModes();}));
+  renderSave();
+  document.querySelectorAll('.mock-note').forEach(n=>n.classList.toggle('hidden',!document.getElementById('toggleNotes').checked));
+}
+document.getElementById('toggleNotes').onchange=render;
+render();
+</script>
+</body>
+</html>

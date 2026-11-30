@@ -44,6 +44,11 @@ public class GlobalExceptionHandler {
             case STALE_CLIENT_STATE -> 409;       // [H-22] 클라 세션 상태가 서버 기준과 어긋남
             case UNPAID_BATCH -> 409;             // [B-5.2] 미과금 배치 소비 시도 — FE가 loadNextBatch로 자기 치유
             case UNAUTHORIZED -> 401;             // [INT-5] 세션 만료·RT 불일치 — FE axios가 401에 재로그인 유도
+            case PROMPT_LAB_VERSION_CONFLICT -> 409; // [프롬프트 실험실 1a] baseVersion ≠ 라이브 — 화면이 비교를 띄운다
+            // [프롬프트 실험실 1c] 본문(details)은 AdminPromptLabExceptionHandler가 싣는다 — 여기는 그 핸들러를 못 탔을 때의 상태 코드 보증
+            case PROMPT_LAB_INVALID_CONFIG -> 400;
+            case PROMPT_LAB_GATE_REQUIRED -> 400;
+            case PROMPT_LAB_NOT_PUBLISHER -> 403;
             default -> 500;
         };
 

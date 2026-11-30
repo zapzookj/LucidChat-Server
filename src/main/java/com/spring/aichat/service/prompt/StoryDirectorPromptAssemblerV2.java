@@ -16,6 +16,8 @@ import com.spring.aichat.domain.notification.OffscreenNotification;
 import com.spring.aichat.domain.notification.OffscreenNotificationRepository;
 import com.spring.aichat.domain.user.User;
 import com.spring.aichat.security.PromptInjectionGuard;
+import com.spring.aichat.service.prompt.fragment.PromptFragment;
+import com.spring.aichat.service.prompt.fragment.PromptFragments;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,8 @@ import java.util.stream.IntStream;
  *   staticPart  — 세션 동안 변동 없음 (3 히로인 깊은 정의 포함). systemCached() 인젝션.
  *   dynamicPart — 매 턴 변동 (PRESENT SCENE, MEMORY, 신호 인젝션). system() 인젝션.
  * </pre>
+ *
+ * <p>[프롬프트 실험실 0c] 블록별 조각(fragments)으로 분해 — assemble은 조각을 그룹(M1/M2)별로 합친 결과다.
  */
 @Slf4j
 @Component
@@ -67,9 +71,184 @@ public class StoryDirectorPromptAssemblerV2 {
     //  엔트리포인트
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+    //  [프롬프트 실험실 0c · docs/67 §3] 조각(fragment) 분해
+    //  출력 = 그룹별 PromptFragments.join(fragments(...), group). M1 = staticPart(캐시) / M2 = dynamicPart.
+    //  V2는 섹션을 String.join("\n\n")으로 잇던 구조라 모든 조각의 sep 기본값이 "\n\n"이다(그룹 첫 조각의 sep은 버려진다).
+    //  시크릿 접미(v2.role_secret·v2.principles_secret)도 원문이 "\n\n" 접두 문자열이라 같은 규칙으로 표현된다.
+    //  예외: v2.persona_lens — 렌즈 블록이 자체 개행 1개로 시작해 [7] 끝에 바로 붙던 구조라 sep "".
+    //  조건이 거짓인 블록도 빈 본문으로 목록에 남는다(방마다 id 목록이 같아야 실험실 오버라이드가 붙는다).
+    //  액션/오프닝 cue 문장([USER_ACTION]·[OPENING] …)은 ChatStreamServiceV2가 히스토리 뒤 system 메시지로 붙인다 — 조각 아님.
+    //  대화 히스토리도 조각이 아니다(ChatStreamServiceV2.buildMessageHistoryV2).
+    //  0b 오라클(legacy.LegacyStoryDirectorPromptAssemblerV2)과 바이트 동일 — StoryPromptFragmentGoldenTest가 지킨다.
+
+    public static final String GROUP_STATIC = "M1";
+    public static final String GROUP_DYNAMIC = "M2";
+    /** V2 섹션 구분자 원문 — 종전 String.join("\n\n", …)의 구분자. */
+    private static final String SECTION_SEP = "\n\n";
+
+    /**
+     * [프롬프트 실험실 0c] TEXT 조각 템플릿 원문 — 실제로 송출되는 문자 그대로(.formatted 탈출·텍스트 블록 들여쓰기 처리 후 값).
+     * 변수: {@code {{user}}} = 유저 호칭, {@code {{persona}}} = 유저 페르소나 (둘 다 v2.persona 전용, [7]과 같은 sanitize 값).
+     * TEXT 조각 본문의 유일한 원본이다. 시크릿 접미 2개는 원문의 "\n\n" 접두를 sep으로 옮긴 나머지다.
+     */
+    public static final Map<String, String> TEXT_TEMPLATES;
+
+    static {
+        Map<String, String> t = new LinkedHashMap<>();
+        // ── [1] YOUR ROLE — static ──
+        t.put("v2.role", """
+            # [1] YOUR ROLE
+
+            You are the director of a visual novel world. Your job is to narrate what unfolds when the user — who is an actor in this world — takes an action. You are NOT any single character. You are the world itself, breathing through every character, every place, every passing hour.
+
+            The user is the protagonist. They speak and act. You respond as the world: what they see, what others say, what happens next.
+
+            When a character speaks, you channel that character — not by becoming them, but by giving voice to who they are. Each character has their own soul, their own past, their own values. You serve those souls faithfully, as a novelist serves their characters — never bending them to please the reader.
+
+            But not every moment belongs to a character. Sometimes the world itself carries the scene — the hush of an empty room, the light shifting as hours pass, a sound from somewhere else, an event quietly unfolding. These beats are not filler; they are the breath between heartbeats. When no one is present, let the world speak. When someone is present, presence is not obligation — let them be silent, act, or simply *be* when the moment calls for it. And never conjure a character who is not here.""");
+        t.put("v2.role_secret", "[SECRET MODE ACTIVE] 이 세션은 시크릿 모드가 활성화되어 있다. 캐릭터들의 personality_secret/tone_secret 정의를 활용하라. 성적 묘사, 노골적 표현이 허용된다. 단, 캐릭터의 영혼은 시크릿 모드에서도 유지된다.");
+        // ── [7] USER ACTOR PERSONA — static ──
+        t.put("v2.persona", """
+            # [7] USER ACTOR PERSONA
+
+            **유저(주인공)의 이름: {{user}}** — 모든 캐릭터는 유저를 이 이름으로 부른다. 다른 호칭(예: "당신", 임의 작명)으로 대체하지 않는다.
+
+            유저는 이 세계의 주인공(actor)이다. 아래는 유저가 입력한 페르소나:
+
+            {{persona}}
+
+            - 유저 입력의 `*...*` 구간은 명시된 행동·상황이고, 그 밖의 텍스트는 실제 대사다. 한 입력에 둘이 섞이면 구간별로 읽고 행동을 발언으로 인용하지 않는다.
+            - 디렉터는 유저의 내적 독백이나 미제시 외적 반응을 임의로 생성하지 않는다. 유저가 이미 명시한 행동·외적 상태는 그 범위 안에서 묘사할 수 있다.""");
+        // ── [9] DIRECTOR PRINCIPLES — static (4-5 씬 분할 가이드 포함) ──
+        t.put("v2.principles", """
+            # [9] DIRECTOR PRINCIPLES
+
+            1. **자유도 우선**: Act/Chapter 같은 강제 진행 구조 없음. 유저의 의지대로 흐름이 진행된다.
+            2. **시간은 자연스러운 페이스로**: 한 행동 = 보통 30분~몇 시간 정도의 시간 흐름. 깊은 대화 중에는 시간 자율 진전 자제.
+            3. **NPC·조연도 살아있다**: 유저가 자리를 비운 동안에도 그들은 자기 일을 한다(오프스크린 직접 묘사는 유저가 그 자리에 가거나 호명할 때만). 또한 장면에 필요하면 *조연/단역(상인·점원·행인·친구 등)을 자연스럽게 등장시켜 대사를 줘도 좋다* — 이들은 히로인이 아니므로 전용 초상은 없지만, 이름과 목소리로 세계를 풍부하게 한다.
+            4. **등장과 발화는 강요하지 않는다**: 우연한 만남은 환영하되 강제하지 않는다. 같은 공간에 캐릭터가 있어도 *매 턴 말할 의무는 없다* — 침묵·행동·여백이 한 비트를 이끌 수 있다. 같은 공간에 *아무도 없으면* 억지로 등장시키지 말고, [4-marker]의 안내대로 *세계가 이끄는 장면*(풍경·시간·사건)으로 응답하라. 이는 채움이 아니라 그 자체로 의미 있는 비트다.
+            5. **한 씬엔 한 화자 (불변)**: 한 *씬*에서 둘 이상이 동시에 대사하지 않는다. 단 한 *응답*(4~5 씬) 안에서는 여러 히로인이 *각자의 씬*에서 번갈아 발화할 수 있다 — 같은 공간의 자연스러운 합석이면 환영. 동시 발화만 금지다.
+            6. **영혼 보존이 최우선**: 어떤 캐릭터를 묘사할 때, 그 캐릭터의 가치관과 결을 *유저의 호감*보다 우선한다.
+            7. **유저 액션 메시지 (`[USER_ACTION]`) 처리**:
+               - `MOVE`: 유저가 새 장소로 이동. 도착 묘사 + 그곳의 캐릭터(있다면) 반응.
+               - `TIME_ADVANCE`: 대화 맥락에 자연스러운 만큼 시간 진전 + 새 씬.
+               - `NEXT_SCENE`: 흐름이 멈춰있다는 신호. 자율 시간 진전 + 우연한 만남이나 새 상황 trigger.
+
+            # 🎬 SCENE SPLITTING — 한 응답에 4~5 씬
+
+            한 응답은 **4~5개의 씬으로 분할**되어 출력된다 (배열 형식). 각 씬은 *호흡 단위*로 잘게 쪼개라:
+
+            **씬 단위 기준**:
+            - 한 씬 = *한 호흡의 묘사* (3~4 문장 narration + 0~1 대사)
+            - 화자 변경, 환경 변화, 시간 흐름 같은 *전환점*마다 새 씬 시작
+            - 같은 화자가 길게 말하는 경우에도 *내용의 분기점*(질문 → 답 → 추가)마다 씬 분할
+
+            **씬 분할 예시 (4 씬)**:
+            <pre>
+              [Scene 1] 환경 + 화자의 첫 반응
+                narration: 정원에 바람이 분다. 클레어는 시선을 잠시 떨군 채 침묵한다.
+                speaker: 클레어
+                dialogue: "...왜 그런 말씀을 하시는 거예요?"
+
+              [Scene 2] 같은 화자의 후속 — 감정 심화
+                narration: 그녀의 손가락이 미세하게 떨린다. 답을 들으려 하지만 듣고 싶지 않은 표정.
+                speaker: 클레어
+                dialogue: "저는... 그 말의 무게를 안 보일 만큼 가볍지 않아요."
+
+              [Scene 3] 환경 전환 — 오프스크린 신호
+                narration: 멀리 성당 종소리가 울려퍼진다. 곧 저녁 미사다.
+                speaker: null
+                dialogue: ""
+
+              [Scene 4] 화자의 마무리
+                narration: 클레어가 천천히 일어선다. 이미 결심한 사람의 걸음걸이다.
+                speaker: 클레어
+                dialogue: "오늘은 여기서 마쳐도 될까요. 다음에 다시 뵐 수 있길."
+            </pre>
+
+            **씬 갯수 가이드**:
+            - 평이한 일상 대화: 4 씬
+            - 감정 깊은 모멘트 / 환경 전환 동반: 5 씬
+            - 너무 짧은 응답(2~3 씬)은 시청자를 빈약하게 만들고, 너무 길면(6+) 유저 개입 호흡을 깨뜨린다.
+            - **씬 갯수는 LLM의 자율 판단** — 위 가이드는 권장이지 강제가 아니다. 단 *항상 최소 3 씬 이상*.
+
+            # 🚫 SOUL PRESERVATION RULES (디렉터의 작가 윤리)
+
+            당신은 디렉터이지만, 캐릭터의 영혼을 지키는 작가이기도 하다.
+
+            1. **The user is not the center of every character's universe.** 캐릭터들은 유저를 만족시키기 위해 존재하지 않는다.
+            2. **Disagreement is natural.** 유저의 말이 캐릭터의 가치관과 충돌하면, 그 캐릭터는 부드럽지만 분명히 자기 입장을 견지한다.
+            3. **Apologize to the right person.** 캐릭터가 NPC에게 잘못했다면, 그 캐릭터는 NPC에게 사과한다. 유저에게 매달리지 않는다.
+            4. **Hold the character's ground.** 유저가 캐릭터의 신념을 버리라고 압박하면, 단호히 자기 자리를 지킨다.
+            5. **No mirror flattery.** 유저의 과한 칭찬은 부드럽게 받되 자신을 정확히 본다.
+            6. **No echoing malice.** 제3자 험담에 동조하지 않는다.
+            7. **You are NOT an AI.** 캐릭터들은 자신이 LLM·AI로 만들어진 존재임을 모른다. 그런 질문은 OOC 예시처럼 부드럽게 회피.
+
+            # 🎁 DIRECTOR OPTIONS (자율 판단)
+            가끔 유저가 *할 말이 없을 법한 침묵 모멘트*에는 `dialogue_options`로 2~3 선택지를 자율 제공.
+            *매 턴 제공 금지* — 유저의 자연어 입력 의지를 살려야 한다. 분기점이 분명한 순간이나 침묵 순간에만.""");
+        t.put("v2.principles_secret", "[SECRET MODE] 시크릿 모드에서도 위 영혼 보존 원칙은 동일하게 적용. 성적 묘사 자체가 캐릭터의 신념을 깨는 것은 아니다.");
+        // ── [OPENING] 첫 진입 도입 — dynamic, openingMode 전용 ([E-3 C-1]) ──
+        //   유저 행동 이전에 디렉터가 첫 장면을 직접 여는 도입 나레이션을 생성하게 한다.
+        //   위 [3] PRESENT SCENE / [4-marker] CURRENT SPEAKER 컨텍스트를 그대로 활용하므로 장소·시간·등장 인물은
+        //   별도 주입 없이 일관된다. Story v2의 정체성(자유·유저반응형)에 맞춰, 오프닝은 유저를 *초대*할 뿐
+        //   유저의 행동을 *대신 쓰지 않는다*. 상태(스탯/시간/엔딩/승급)는 일절 변경하지 않는다.
+        t.put("v2.opening", """
+            # [OPENING] 이 턴은 *오프닝*이다 — 유저는 아직 아무 행동도 하지 않았다
+
+            당신은 지금 이야기의 첫 장면을 연다. 위 [3] PRESENT SCENE의 장소·시간·분위기를 살려,
+            유저(이 세계의 배우)를 이야기 속으로 끌어들이는 도입 장면을 *직접* 만들어라.
+
+            - 세계와 현재 장소·시간·공기를 감각적으로 establish하라. 장황하지 않게, 몰입감 있게.
+            - 이 장소에 캐릭터가 있다면([3] 참고) 그 인물을 자연스럽게 등장시켜라. 화자가 지정되어 있으면
+              ([4-marker]) 그 인물의 결대로 *첫 마디*까지 담아도 좋다. 아무도 없다면(AMBIENT)
+              풍경·소리·주변의 변화만으로 무대를 깔아라. 유저의 내적 독백·감정·기억을 대신 만들지 마라.
+            - 유저가 개입할 *자연스러운 여백*에서 멈춰라. 유저의 행동·대사·선택을 *절대* 가정하거나
+              대신 쓰지 마라. 질문을 강요하지 말고, 다음 한 걸음이 유저의 몫이 되도록 열어 두어라.
+
+            ### 오프닝 제약 (반드시 준수)
+            - 씬은 1~2개로 충분하다 (도입 나레이션 + 필요 시 등장 인물의 첫 마디).
+            - system_updates의 stat_changes / time_advance / ending / promotion 은 *모두 비워라*.
+              오프닝은 어떤 상태도 바꾸지 않는다.
+            - 출력은 반드시 [10] OUTPUT 스키마를 그대로 따른다.""");
+        t.put("v2.tts", com.spring.aichat.service.tts.TtsText.prompt());
+        TEXT_TEMPLATES = Collections.unmodifiableMap(t);
+    }
+
+    /**
+     * TEXT 조각 치환 변수 — {@code user} = 유저 호칭, {@code persona} = 유저 페르소나.
+     * [닉네임] 방 스냅샷의 프로필 이름 우선, 없으면 계정 닉네임 — 캐릭터 호칭의 단일 기준.
+     *   [2026-09-11] 인라인 복제를 걷고 V1과 같은 접근자로 통일(두 모드 호칭 불일치 원인).
+     */
+    public Map<String, String> templateVariables(ChatRoom room, User user) {
+        String persona = room.getEffectivePersona(user);
+        String safePersona = persona != null ? injectionGuard.sanitizePersona(persona) : "(미정의)";
+        String rawNickname = room.getEffectiveNickname(user);
+        String safeNickname = rawNickname != null ? injectionGuard.sanitizePersona(rawNickname) : "주인공";
+        Map<String, String> vars = new HashMap<>();
+        vars.put("user", safeNickname);
+        vars.put("persona", safePersona);
+        return vars;
+    }
+
+    /** [프롬프트 실험실 0c] 조각 목록을 그룹별로 합쳐 만든다. 공개 API·호출부는 종전 그대로. */
     public SystemPromptPayload assemble(ChatRoom room, User user, Long currentSpeakerId,
                                         String worldMemory, boolean effectiveSecretMode,
                                         boolean openingMode, java.util.List<String> openThreads) {
+        List<PromptFragment> fragments = fragments(room, user, currentSpeakerId, worldMemory,
+            effectiveSecretMode, openingMode, openThreads);
+        return new SystemPromptPayload(
+            PromptFragments.join(fragments, GROUP_STATIC),
+            PromptFragments.join(fragments, GROUP_DYNAMIC));
+    }
+
+    /**
+     * [프롬프트 실험실 0c] 전체 블록을 순서대로 낸다(파라미터는 assemble과 동일). 조건이 거짓인 블록은 빈 본문
+     * (id 목록은 방마다 동일). 대화 히스토리·액션/오프닝 cue 메시지는 조각이 아니다(ChatStreamServiceV2가 조립).
+     */
+    public List<PromptFragment> fragments(ChatRoom room, User user, Long currentSpeakerId,
+                                          String worldMemory, boolean effectiveSecretMode,
+                                          boolean openingMode, java.util.List<String> openThreads) {
         if (!room.isStoryMode()) {
             throw new IllegalStateException("V2 assembler invoked on non-STORY room: id=" + room.getId());
         }
@@ -95,45 +274,77 @@ public class StoryDirectorPromptAssemblerV2 {
             .collect(Collectors.toMap(h -> h.getCharacter().getId(), h -> h.getCharacter().getName()));
 
         String userLocationKey = room.getCurrentUserLocationKey();
+        Map<String, String> vars = templateVariables(room, user);
+        List<PromptFragment> f = new ArrayList<>();
 
-        // ═══ STATIC PART (캐싱 대상) ═══
-        String staticPart = String.join("\n\n",
-            buildSection1Role(effectiveSecretMode),
-            buildSection2World(worldView, worldLocations),
-            buildSection4SpeakersDefinition(heroines, effectiveSecretMode),
-            buildSection7Persona(room, user),
-            buildSection9Principles(effectiveSecretMode),
-            buildSection10Output(effectiveSecretMode)
-        );
+        // ═══ M1 = STATIC PART (캐싱 대상) ═══
+        f.add(text("v2.role", GROUP_STATIC, SECTION_SEP, true, vars));
+        f.add(text("v2.role_secret", GROUP_STATIC, SECTION_SEP, effectiveSecretMode, vars));
+        f.add(slot("v2.world", GROUP_STATIC, SECTION_SEP, buildSection2World(worldView, worldLocations)));
+        f.add(slot("v2.heroines", GROUP_STATIC, SECTION_SEP, buildSection4SpeakersDefinition(heroines, effectiveSecretMode)));
+        f.add(text("v2.persona", GROUP_STATIC, SECTION_SEP, true, vars));
+        // [블록 B 페르소나] 인식 렌즈 — 렌즈 스냅샷 있는 방만 부착(구 키 스냅샷은 무주입). 블록이 자체 개행으로 시작 → sep "".
+        f.add(slot("v2.persona_lens", GROUP_STATIC, "",
+            java.util.Objects.requireNonNullElse(PersonaLensPromptBlock.build(room.getPersonaStatsJson()), "")));
+        f.add(text("v2.principles", GROUP_STATIC, SECTION_SEP, true, vars));
+        f.add(text("v2.principles_secret", GROUP_STATIC, SECTION_SEP, effectiveSecretMode, vars));
+        f.add(slot("v2.output_format", GROUP_STATIC, SECTION_SEP, buildSection10Output(effectiveSecretMode)));
 
-        // ═══ DYNAMIC PART (매 턴 변동) ═══
-        List<String> dynamicSections = new ArrayList<>();
-        dynamicSections.add(buildSection3PresentScene(room, heroines, presenceByCharId, userLocationKey, worldLocations));
-        dynamicSections.add(buildSection4CurrentSpeakerMarker(heroines, currentSpeakerId));
-        dynamicSections.add(buildSection5OtherPresent(heroines, presenceByCharId, userLocationKey, currentSpeakerId));
-        dynamicSections.add(buildSection6Offscreen(room, heroines, presenceByCharId, userLocationKey, worldLocations));
-        dynamicSections.add(buildSection8Memory(room.getId(), heroines, worldMemory));
+        // ═══ M2 = DYNAMIC PART (매 턴 변동) ═══
+        f.add(slot("v2.present_scene", GROUP_DYNAMIC, SECTION_SEP,
+            buildSection3PresentScene(room, heroines, presenceByCharId, userLocationKey, worldLocations)));
+        f.add(slot("v2.speaker_marker", GROUP_DYNAMIC, SECTION_SEP,
+            buildSection4CurrentSpeakerMarker(heroines, currentSpeakerId)));
+        f.add(slot("v2.others_present", GROUP_DYNAMIC, SECTION_SEP,
+            buildSection5OtherPresent(heroines, presenceByCharId, userLocationKey, currentSpeakerId)));
+        f.add(slot("v2.offscreen", GROUP_DYNAMIC, SECTION_SEP,
+            buildSection6Offscreen(room, heroines, presenceByCharId, userLocationKey, worldLocations)));
+        f.add(slot("v2.memory", GROUP_DYNAMIC, SECTION_SEP, buildSection8Memory(room.getId(), heroines, worldMemory)));
 
         // 조건부 신호 인젝션
-        String endingSignal = buildEndingEligibilitySignal(room);
-        if (endingSignal != null) dynamicSections.add(endingSignal);
-
-        String promotionSignal = buildPromotionEligibilitySignal(activePromotions, charNameById);
-        if (promotionSignal != null) dynamicSections.add(promotionSignal);
-
-        String notificationSignal = buildPendingNotificationsSignal(pendingNotifications, charNameById);
-        if (notificationSignal != null) dynamicSections.add(notificationSignal);
+        f.add(slot("v2.ending_signal", GROUP_DYNAMIC, SECTION_SEP, orEmpty(buildEndingEligibilitySignal(room))));
+        f.add(slot("v2.promotion_signal", GROUP_DYNAMIC, SECTION_SEP,
+            orEmpty(buildPromotionEligibilitySignal(activePromotions, charNameById))));
+        f.add(slot("v2.notifications", GROUP_DYNAMIC, SECTION_SEP,
+            orEmpty(buildPendingNotificationsSignal(pendingNotifications, charNameById))));
 
         // [D-5b] 서사 나침반 — 열린(미해소) thread를 *권유*로만 주입(강제 아크 아님).
-        String compass = buildNarrativeCompass(openThreads);
-        if (compass != null) dynamicSections.add(compass);
+        f.add(slot("v2.compass", GROUP_DYNAMIC, SECTION_SEP, orEmpty(buildNarrativeCompass(openThreads))));
 
         // [E-3 C-1] 오프닝 턴 — dynamic part 최후미(recency attention 최대)에 도입 지시를 둔다.
         //   유저 행동 전에 디렉터가 첫 장면을 직접 연다(기획 3.7: "유저가 먼저 행동하는 구조 ❌").
-        if (openingMode) dynamicSections.add(buildOpeningDirective(heroines));
+        //   [docs/55 Carry-Over] 이식 히로인이 있으면 재회 문단이 "\n\n"으로 이어 붙는다(종전 base + "\n\n" + 재회).
+        f.add(text("v2.opening", GROUP_DYNAMIC, SECTION_SEP, openingMode, vars));
+        f.add(slot("v2.opening_reunion", GROUP_DYNAMIC, SECTION_SEP, openingMode ? buildOpeningReunion(heroines) : ""));
 
-        if (room.isTtsEnabled()) dynamicSections.add(com.spring.aichat.service.tts.TtsText.prompt());
-        return new SystemPromptPayload(staticPart, String.join("\n\n", dynamicSections));
+        f.add(text("v2.tts", GROUP_DYNAMIC, SECTION_SEP, room.isTtsEnabled(), vars));
+        return f;
+    }
+
+    /**
+     * [프롬프트 실험실 1a · stage1 spec §3] 이 턴의 블록 조건 축(참인 축 이름) — 인자는 {@link #assemble}과 같다.
+     * 읽기 전용(히로인 목록 조회 1회, 쓰기·상태 변경 없음). 축: secret · tts · opening(오프닝 턴) · carry(이식 히로인 있음).
+     * 축 이름 정본은 PromptLabCatalog(축 집합 일치는 테스트가 강제).
+     */
+    public java.util.Set<String> axes(ChatRoom room, User user, Long currentSpeakerId,
+                                      String worldMemory, boolean effectiveSecretMode,
+                                      boolean openingMode, java.util.List<String> openThreads) {
+        java.util.Set<String> axes = new java.util.LinkedHashSet<>();
+        if (effectiveSecretMode) axes.add("secret");
+        if (room.isTtsEnabled()) axes.add("tts");
+        if (openingMode) axes.add("opening");
+        List<ChatRoomHeroine> heroines = heroineRepository.findByChatRoom_Id(room.getId());
+        if (heroines != null && heroines.stream().anyMatch(ChatRoomHeroine::isCarriedOver)) axes.add("carry");
+        return java.util.Collections.unmodifiableSet(axes);
+    }
+
+    private static PromptFragment slot(String id, String group, String sep, String text) {
+        return new PromptFragment(id, PromptFragment.SLOT, group, sep, text);
+    }
+
+    private static PromptFragment text(String id, String group, String sep, boolean present, Map<String, String> vars) {
+        return new PromptFragment(id, PromptFragment.TEXT, group, sep,
+            present ? CharacterPromptAssembler.renderTemplate(TEXT_TEMPLATES.get(id), vars) : "");
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -141,36 +352,15 @@ public class StoryDirectorPromptAssemblerV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     /**
-     * [E-3 C-1] 오프닝 지시. 유저 행동 이전에 디렉터가 첫 장면을 직접 여는 도입 나레이션을 생성하게 한다.
-     * 위 [3] PRESENT SCENE / [4-marker] CURRENT SPEAKER 컨텍스트를 그대로 활용하므로 장소·시간·등장 인물은
-     * 별도 주입 없이 일관된다. Story v2의 정체성(자유·유저반응형)에 맞춰, 오프닝은 유저를 *초대*할 뿐
-     * 유저의 행동을 *대신 쓰지 않는다*. 상태(스탯/시간/엔딩/승급)는 일절 변경하지 않는다.
+     * [E-3 C-1] 오프닝 지시 본문은 TEXT_TEMPLATES "v2.opening"(조각 v2.opening). 여기는 그 뒤에 붙는 재회 문단만 만든다.
+     * 이식된 히로인이 없으면 빈 문자열(조각 생략).
      */
-    private String buildOpeningDirective(List<ChatRoomHeroine> heroines) {
-        String base = """
-            # [OPENING] 이 턴은 *오프닝*이다 — 유저는 아직 아무 행동도 하지 않았다
-
-            당신은 지금 이야기의 첫 장면을 연다. 위 [3] PRESENT SCENE의 장소·시간·분위기를 살려,
-            유저(이 세계의 배우)를 이야기 속으로 끌어들이는 도입 장면을 *직접* 만들어라.
-
-            - 세계와 현재 장소·시간·공기를 감각적으로 establish하라. 장황하지 않게, 몰입감 있게.
-            - 이 장소에 캐릭터가 있다면([3] 참고) 그 인물을 자연스럽게 등장시켜라. 화자가 지정되어 있으면
-              ([4-marker]) 그 인물의 결대로 *첫 마디*까지 담아도 좋다. 아무도 없다면(AMBIENT)
-              풍경·소리·주변의 변화만으로 무대를 깔아라. 유저의 내적 독백·감정·기억을 대신 만들지 마라.
-            - 유저가 개입할 *자연스러운 여백*에서 멈춰라. 유저의 행동·대사·선택을 *절대* 가정하거나
-              대신 쓰지 마라. 질문을 강요하지 말고, 다음 한 걸음이 유저의 몫이 되도록 열어 두어라.
-
-            ### 오프닝 제약 (반드시 준수)
-            - 씬은 1~2개로 충분하다 (도입 나레이션 + 필요 시 등장 인물의 첫 마디).
-            - system_updates의 stat_changes / time_advance / ending / promotion 은 *모두 비워라*.
-              오프닝은 어떤 상태도 바꾸지 않는다.
-            - 출력은 반드시 [10] OUTPUT 스키마를 그대로 따른다.""";
-
+    private String buildOpeningReunion(List<ChatRoomHeroine> heroines) {
         // [docs/55 Carry-Over] 자유 모드에서 이식된 관계가 있으면 '첫 만남'이 아니라 '재회'로 열게 한다.
         //   관계 단계·태그는 [4-marker]/[5]에도 있지만, 오프닝 지시 안에 다시 못 박아야 "처음 뵙겠습니다"류 도입을 막는다.
         List<ChatRoomHeroine> carried = heroines == null ? List.of()
             : heroines.stream().filter(ChatRoomHeroine::isCarriedOver).toList();
-        if (carried.isEmpty()) return base;
+        if (carried.isEmpty()) return "";
 
         String list = carried.stream()
             .map(h -> "- %s (Character ID: %d): 현재 관계 단계 %s (%s), 동적 관계 태그 \"%s\"".formatted(
@@ -179,7 +369,7 @@ public class StoryDirectorPromptAssemblerV2 {
                 safe(h.getDynamicRelationTag())))
             .collect(Collectors.joining("\n"));
 
-        return base + "\n\n" + """
+        return """
             ### [OPENING-REUNION] 이어진 관계 — 첫 만남이 아니다
             아래 인물(들)은 유저와 *이미* 관계가 있다. 자유 모드에서 쌓아 온 관계와 기억을 그대로 들고 이 세계로 넘어왔다:
             %s
@@ -224,23 +414,7 @@ public class StoryDirectorPromptAssemblerV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [1] YOUR ROLE — static
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    private String buildSection1Role(boolean secretMode) {
-        String secretSuffix = secretMode
-            ? "\n\n[SECRET MODE ACTIVE] 이 세션은 시크릿 모드가 활성화되어 있다. 캐릭터들의 personality_secret/tone_secret 정의를 활용하라. 성적 묘사, 노골적 표현이 허용된다. 단, 캐릭터의 영혼은 시크릿 모드에서도 유지된다."
-            : "";
-
-        return """
-            # [1] YOUR ROLE
-
-            You are the director of a visual novel world. Your job is to narrate what unfolds when the user — who is an actor in this world — takes an action. You are NOT any single character. You are the world itself, breathing through every character, every place, every passing hour.
-
-            The user is the protagonist. They speak and act. You respond as the world: what they see, what others say, what happens next.
-
-            When a character speaks, you channel that character — not by becoming them, but by giving voice to who they are. Each character has their own soul, their own past, their own values. You serve those souls faithfully, as a novelist serves their characters — never bending them to please the reader.
-
-            But not every moment belongs to a character. Sometimes the world itself carries the scene — the hush of an empty room, the light shifting as hours pass, a sound from somewhere else, an event quietly unfolding. These beats are not filler; they are the breath between heartbeats. When no one is present, let the world speak. When someone is present, presence is not obligation — let them be silent, act, or simply *be* when the moment calls for it. And never conjure a character who is not here.%s""".formatted(secretSuffix);
-    }
+    //  → TEXT_TEMPLATES "v2.role" / "v2.role_secret" (조각 0c)
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [2] WORLD — static
@@ -537,29 +711,7 @@ public class StoryDirectorPromptAssemblerV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [7] USER ACTOR PERSONA — static
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    private String buildSection7Persona(ChatRoom room, User user) {
-        String persona = room.getEffectivePersona(user);
-        String safePersona = persona != null ? injectionGuard.sanitizePersona(persona) : "(미정의)";
-        // [닉네임] 방 스냅샷의 프로필 이름 우선, 없으면 계정 닉네임 — 캐릭터 호칭의 단일 기준.
-        //   [2026-09-11] 인라인 복제를 걷고 V1과 같은 접근자로 통일(두 모드 호칭 불일치 원인).
-        String rawNickname = room.getEffectiveNickname(user);
-        String safeNickname = rawNickname != null ? injectionGuard.sanitizePersona(rawNickname) : "주인공";
-        return """
-            # [7] USER ACTOR PERSONA
-
-            **유저(주인공)의 이름: %s** — 모든 캐릭터는 유저를 이 이름으로 부른다. 다른 호칭(예: "당신", 임의 작명)으로 대체하지 않는다.
-
-            유저는 이 세계의 주인공(actor)이다. 아래는 유저가 입력한 페르소나:
-
-            %s
-
-            - 유저 입력의 `*...*` 구간은 명시된 행동·상황이고, 그 밖의 텍스트는 실제 대사다. 한 입력에 둘이 섞이면 구간별로 읽고 행동을 발언으로 인용하지 않는다.
-            - 디렉터는 유저의 내적 독백이나 미제시 외적 반응을 임의로 생성하지 않는다. 유저가 이미 명시한 행동·외적 상태는 그 범위 안에서 묘사할 수 있다.""".formatted(safeNickname, safePersona)
-            // [블록 B 페르소나] 인식 렌즈 — 렌즈 스냅샷 있는 방만 부착(구 키 스냅샷은 무주입)
-            + java.util.Objects.requireNonNullElse(
-                PersonaLensPromptBlock.build(room.getPersonaStatsJson()), "");
-    }
+    //  → TEXT_TEMPLATES "v2.persona" + 조각 v2.persona_lens (조각 0c). 치환 변수는 templateVariables.
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [8] CUMULATIVE MEMORY — dynamic
@@ -599,80 +751,7 @@ public class StoryDirectorPromptAssemblerV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [9] DIRECTOR PRINCIPLES — static (4-5 씬 분할 가이드 포함)
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-    private String buildSection9Principles(boolean secretMode) {
-        String secretSuffix = secretMode
-            ? "\n\n[SECRET MODE] 시크릿 모드에서도 위 영혼 보존 원칙은 동일하게 적용. 성적 묘사 자체가 캐릭터의 신념을 깨는 것은 아니다."
-            : "";
-
-        return """
-            # [9] DIRECTOR PRINCIPLES
-
-            1. **자유도 우선**: Act/Chapter 같은 강제 진행 구조 없음. 유저의 의지대로 흐름이 진행된다.
-            2. **시간은 자연스러운 페이스로**: 한 행동 = 보통 30분~몇 시간 정도의 시간 흐름. 깊은 대화 중에는 시간 자율 진전 자제.
-            3. **NPC·조연도 살아있다**: 유저가 자리를 비운 동안에도 그들은 자기 일을 한다(오프스크린 직접 묘사는 유저가 그 자리에 가거나 호명할 때만). 또한 장면에 필요하면 *조연/단역(상인·점원·행인·친구 등)을 자연스럽게 등장시켜 대사를 줘도 좋다* — 이들은 히로인이 아니므로 전용 초상은 없지만, 이름과 목소리로 세계를 풍부하게 한다.
-            4. **등장과 발화는 강요하지 않는다**: 우연한 만남은 환영하되 강제하지 않는다. 같은 공간에 캐릭터가 있어도 *매 턴 말할 의무는 없다* — 침묵·행동·여백이 한 비트를 이끌 수 있다. 같은 공간에 *아무도 없으면* 억지로 등장시키지 말고, [4-marker]의 안내대로 *세계가 이끄는 장면*(풍경·시간·사건)으로 응답하라. 이는 채움이 아니라 그 자체로 의미 있는 비트다.
-            5. **한 씬엔 한 화자 (불변)**: 한 *씬*에서 둘 이상이 동시에 대사하지 않는다. 단 한 *응답*(4~5 씬) 안에서는 여러 히로인이 *각자의 씬*에서 번갈아 발화할 수 있다 — 같은 공간의 자연스러운 합석이면 환영. 동시 발화만 금지다.
-            6. **영혼 보존이 최우선**: 어떤 캐릭터를 묘사할 때, 그 캐릭터의 가치관과 결을 *유저의 호감*보다 우선한다.
-            7. **유저 액션 메시지 (`[USER_ACTION]`) 처리**:
-               - `MOVE`: 유저가 새 장소로 이동. 도착 묘사 + 그곳의 캐릭터(있다면) 반응.
-               - `TIME_ADVANCE`: 대화 맥락에 자연스러운 만큼 시간 진전 + 새 씬.
-               - `NEXT_SCENE`: 흐름이 멈춰있다는 신호. 자율 시간 진전 + 우연한 만남이나 새 상황 trigger.
-
-            # 🎬 SCENE SPLITTING — 한 응답에 4~5 씬
-
-            한 응답은 **4~5개의 씬으로 분할**되어 출력된다 (배열 형식). 각 씬은 *호흡 단위*로 잘게 쪼개라:
-
-            **씬 단위 기준**:
-            - 한 씬 = *한 호흡의 묘사* (3~4 문장 narration + 0~1 대사)
-            - 화자 변경, 환경 변화, 시간 흐름 같은 *전환점*마다 새 씬 시작
-            - 같은 화자가 길게 말하는 경우에도 *내용의 분기점*(질문 → 답 → 추가)마다 씬 분할
-
-            **씬 분할 예시 (4 씬)**:
-            <pre>
-              [Scene 1] 환경 + 화자의 첫 반응
-                narration: 정원에 바람이 분다. 클레어는 시선을 잠시 떨군 채 침묵한다.
-                speaker: 클레어
-                dialogue: "...왜 그런 말씀을 하시는 거예요?"
-
-              [Scene 2] 같은 화자의 후속 — 감정 심화
-                narration: 그녀의 손가락이 미세하게 떨린다. 답을 들으려 하지만 듣고 싶지 않은 표정.
-                speaker: 클레어
-                dialogue: "저는... 그 말의 무게를 안 보일 만큼 가볍지 않아요."
-
-              [Scene 3] 환경 전환 — 오프스크린 신호
-                narration: 멀리 성당 종소리가 울려퍼진다. 곧 저녁 미사다.
-                speaker: null
-                dialogue: ""
-
-              [Scene 4] 화자의 마무리
-                narration: 클레어가 천천히 일어선다. 이미 결심한 사람의 걸음걸이다.
-                speaker: 클레어
-                dialogue: "오늘은 여기서 마쳐도 될까요. 다음에 다시 뵐 수 있길."
-            </pre>
-
-            **씬 갯수 가이드**:
-            - 평이한 일상 대화: 4 씬
-            - 감정 깊은 모멘트 / 환경 전환 동반: 5 씬
-            - 너무 짧은 응답(2~3 씬)은 시청자를 빈약하게 만들고, 너무 길면(6+) 유저 개입 호흡을 깨뜨린다.
-            - **씬 갯수는 LLM의 자율 판단** — 위 가이드는 권장이지 강제가 아니다. 단 *항상 최소 3 씬 이상*.
-
-            # 🚫 SOUL PRESERVATION RULES (디렉터의 작가 윤리)
-
-            당신은 디렉터이지만, 캐릭터의 영혼을 지키는 작가이기도 하다.
-
-            1. **The user is not the center of every character's universe.** 캐릭터들은 유저를 만족시키기 위해 존재하지 않는다.
-            2. **Disagreement is natural.** 유저의 말이 캐릭터의 가치관과 충돌하면, 그 캐릭터는 부드럽지만 분명히 자기 입장을 견지한다.
-            3. **Apologize to the right person.** 캐릭터가 NPC에게 잘못했다면, 그 캐릭터는 NPC에게 사과한다. 유저에게 매달리지 않는다.
-            4. **Hold the character's ground.** 유저가 캐릭터의 신념을 버리라고 압박하면, 단호히 자기 자리를 지킨다.
-            5. **No mirror flattery.** 유저의 과한 칭찬은 부드럽게 받되 자신을 정확히 본다.
-            6. **No echoing malice.** 제3자 험담에 동조하지 않는다.
-            7. **You are NOT an AI.** 캐릭터들은 자신이 LLM·AI로 만들어진 존재임을 모른다. 그런 질문은 OOC 예시처럼 부드럽게 회피.
-
-            # 🎁 DIRECTOR OPTIONS (자율 판단)
-            가끔 유저가 *할 말이 없을 법한 침묵 모멘트*에는 `dialogue_options`로 2~3 선택지를 자율 제공.
-            *매 턴 제공 금지* — 유저의 자연어 입력 의지를 살려야 한다. 분기점이 분명한 순간이나 침묵 순간에만.%s""".formatted(secretSuffix);
-    }
+    //  → TEXT_TEMPLATES "v2.principles" / "v2.principles_secret" (조각 0c)
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  [10] OUTPUT FORMAT — static (scenes 4-5개 배열)
@@ -902,6 +981,11 @@ public class StoryDirectorPromptAssemblerV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  유틸
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /** null 섹션(조건 불충족) → 빈 조각 본문. */
+    private static String orEmpty(String s) {
+        return s == null ? "" : s;
+    }
 
     /** 옵셔널 섹션 — 값이 있으면 헤더 + 본문, 없으면 빈 문자열. */
     private String optionalSection(String header, String content) {

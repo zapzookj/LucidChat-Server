@@ -88,6 +88,18 @@ public class LlmCircuitBreaker {
     public static final String PROVIDER_AI_STUDIO = "google-ai-studio";
     public static final String PROVIDER_VERTEX = "google-vertex";
 
+    /**
+     * OpenRouter provider 라우팅 객체 — {"order":[provider], "allow_fallbacks":false}.
+     * [프롬프트 실험실 0a · docs/67 §5] 예전 {@code Map.of}는 JVM 기동마다 키 순서가 달라져 요청 본문이
+     * 재시작마다 바뀌었다. 순서를 고정한다(order → allow_fallbacks).
+     */
+    public static java.util.Map<String, Object> providerRouting(String provider) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("order", java.util.List.of(provider));
+        m.put("allow_fallbacks", false);
+        return m;
+    }
+
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  Thread-safe 상태 변수
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -219,6 +231,53 @@ public class LlmCircuitBreaker {
                     failures, FAILURE_THRESHOLD, ttftMs);
             }
         }
+    }
+
+    /**
+     * [프롬프트 실험실 1b · docs/67 §2-4] 서킷 실패로 세지 않는 실패(요청 자체의 4xx)를 AI Studio 시도에서 받았을 때.
+     * 상태·연속 실패 수는 그대로 두고, HALF_OPEN 프로브였다면 프로브 슬롯만 풀어 다음 요청이 다시 프로브하게 한다
+     * (안 풀면 30초 교착 타임아웃까지 모든 요청이 Vertex로 간다).
+     */
+    public void recordIgnored() {
+        if (state.get() == State.HALF_OPEN && halfOpenProbeActive.compareAndSet(true, false)) {
+            probeStartedAt.set(0);
+            log.info("🔍 [CIRCUIT] HALF_OPEN 프로브가 요청 오류(4xx)로 끝남 — 서킷 판정 없이 프로브 슬롯 반환");
+        }
+    }
+
+    /**
+     * 실패 분류 — 이 실패가 provider(AI Studio) 건강 신호인가.
+     * <ul>
+     *   <li>센다: TTFT 초과, HTTP 5xx, 404·408·429(provider 쪽 신호 — 404는 provider를 AI Studio로 고정했을 때 "그 provider에
+     *       엔드포인트 없음"으로 온다 [확인필요: 실응답 미관측, 예전처럼 세는 쪽을 택함]), 연결·IO 오류, 그 밖의 알 수 없는 예외(예전과 같게)</li>
+     *   <li>안 센다: 그 밖의 HTTP 4xx(400·401·402·403·413·422 등) — 잘못된 모델 ID·파라미터 같은 <b>요청 자체</b> 문제.
+     *       예전엔 이것도 세서 칸 하나의 오타가 모든 모드의 OpenRouter 트래픽을 5분간 Vertex로 돌렸다.</li>
+     * </ul>
+     * 실험실이 바꾼 단계의 실패는 이 분류와 무관하게 세지 않는다({@code ChatModelChain}).
+     */
+    public static boolean countsAsCircuitFailure(Throwable t) {
+        Integer status = httpStatus(t);
+        if (status == null) return true;
+        if (status == 404 || status == 408 || status == 429) return true;
+        return status < 400 || status >= 500;
+    }
+
+    /** 실행 기록용 실패 종류: ttft | 4xx | 5xx | network. */
+    public static String failureKind(Throwable t) {
+        if (t instanceof TtftTimeoutException) return "ttft";
+        Integer status = httpStatus(t);
+        if (status == null) return "network";
+        if (status >= 400 && status < 500) return "4xx";
+        if (status >= 500) return "5xx";
+        return "network";
+    }
+
+    private static Integer httpStatus(Throwable t) {
+        Throwable c = t;
+        for (int depth = 0; c != null && depth < 10; depth++, c = c.getCause()) {   // 원인 순환 방어
+            if (c instanceof OpenRouterStreamClient.HttpStatusException h) return h.statusCode();
+        }
+        return null;
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

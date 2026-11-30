@@ -36,10 +36,12 @@ public class BoostModeResolver {
      * 사용할 LLM 모델 결정
      */
     public String resolveModel(User user) {
-        if (Boolean.TRUE.equals(user.getBoostMode())) {
-            return props.proModel();
-        }
-        return props.model();
+        return resolveModel(Boolean.TRUE.equals(user.getBoostMode()));
+    }
+
+    /** [프롬프트 실험실 1b] 토글 칸 코드 기본값용 — 부스트 여부만으로 OpenRouter 모델을 정한다(위와 같은 규칙). */
+    public String resolveModel(boolean boost) {
+        return boost ? props.proModel() : props.model();
     }
 
     /**

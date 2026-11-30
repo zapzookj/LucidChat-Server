@@ -173,6 +173,8 @@ public class SecurityConfig {
             "Cache-Control",
             "ngrok-skip-browser-warning"
         ));
+        // [프롬프트 실험실 2단계] 429의 Retry-After를 교차 출처(admin SPA)에서도 읽게 노출만 추가 — 허용 헤더·출처는 그대로
+        configuration.setExposedHeaders(List.of("Retry-After"));
         configuration.setAllowCredentials(true); // 쿠키 및 Authorization 헤더 주고받기 허용
         configuration.setMaxAge(3600L); // Preflight 요청 캐싱
 

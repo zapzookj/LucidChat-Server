@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -59,7 +60,7 @@ public class ClaudeChatStreamClient {
     /** 첫 토큰 이후 토큰 간 최대 무응답 시간. */
     private static final long IDLE_TIMEOUT_MS = 30_000;
 
-    private static final String JSON_ONLY_RULE =
+    static final String JSON_ONLY_RULE =
         "Output exactly one JSON object and nothing else: no markdown code fences, no text before or after the JSON.";
 
     private final ClaudeConsoleProperties props;
@@ -79,9 +80,48 @@ public class ClaudeChatStreamClient {
 
     /** 키 단위 차단(크레딧 소진·인증 실패) — 모델과 무관하게 전체. */
     private final AtomicLong keySkipUntil = new AtomicLong(0);
-    /** 모델 단위 차단(과부하·레이트리밋·지연) — [0]=일반, [1]=부스트. 한쪽 문제가 다른 쪽을 끄지 않는다. */
-    private final AtomicLong[] modelSkipUntil = {new AtomicLong(0), new AtomicLong(0)};
-    private final AtomicInteger[] badRequestStreak = {new AtomicInteger(0), new AtomicInteger(0)};
+    /**
+     * 모델 단위 차단(과부하·레이트리밋·지연)과 요청 오류 연속 횟수 — [프롬프트 실험실 1b · docs/67 §2-4] 키는 예전 슬롯 번호(0=일반/1=부스트)가
+     * 아니라 {@link CooldownKey}(모델 + 사고·effort). 실험실 칸의 잘못된 모델·설정이 쌓은 쿨다운은 그 키에만 걸려 코드 기본 키를 끄지 않고,
+     * 저장·되돌리기 때 1c가 바뀐 칸의 키를 {@link #resetCooldowns}로 지운다.
+     * 운영 기본값에서 일반 칸은 V1·V2가 같은 키를 공유한다(예전 슬롯 0 공유와 같다 — maxTokens는 키에 넣지 않는다).
+     * 예전과 다른 점 하나: 일반·부스트가 같은 모델·사고·effort면 키를 공유한다(예전엔 슬롯이 달라 따로) — 운영 현행(부스트 공란)에선 해당 없음.
+     */
+    private final ConcurrentHashMap<CooldownKey, AtomicLong> modelSkipUntil = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<CooldownKey, AtomicInteger> badRequestStreak = new ConcurrentHashMap<>();
+
+    /** 쿨다운 키 = 모델 + 파라미터 서명(사고·effort). 사람이 읽을 수 있게 서명을 문자열로 둔다(어드민 지표 표시용). */
+    public record CooldownKey(String model, String params) {
+        @Override
+        public String toString() {
+            return model + "#" + params;
+        }
+    }
+
+    /**
+     * Claude 단계 1회 호출 파라미터. {@code maxTokens}는 호출부 값(사고 여유분 전) — 사고가 켜져 있으면 +{@value #THINKING_TOKEN_HEADROOM}.
+     * {@code thinking}이 null이면 모델명 규칙(Haiku만 disabled)을 따른다.
+     */
+    public record ClaudeCall(String model, String thinking, String effort, int maxTokens) {
+        public ClaudeCall {
+            if (thinking == null && model != null) thinking = defaultThinking(model);
+        }
+
+        public boolean thinkingDisabled() {
+            return THINKING_DISABLED.equals(thinking);
+        }
+
+        public CooldownKey cooldownKey() {
+            return new CooldownKey(model, "thinking=" + thinking + ",effort=" + effort);
+        }
+    }
+
+    public static final String THINKING_ADAPTIVE = "adaptive";
+    public static final String THINKING_DISABLED = "disabled";
+
+    /** 어드민 지표용 쿨다운 상태 한 줄. {@code remainingMs} 0 = 차단 아님. */
+    public record CooldownStatus(String key, String model, String params, long skipUntilEpochMs, long remainingMs,
+                                 int badRequestStreak) {}
 
     public ClaudeChatStreamClient(ClaudeConsoleProperties props) {
         this.props = props;
@@ -111,11 +151,43 @@ public class ClaudeChatStreamClient {
      * @param firstSceneEmitted 실패했지만 first_scene은 이미 클라이언트로 나갔는지 —
      *                          true면 폴백 경로는 first_scene을 다시 쏘면 안 된다(중복 표시)
      */
-    public record Attempt(StreamResult result, boolean firstSceneEmitted, boolean eventStatusEmitted) {
+    public record Attempt(StreamResult result, boolean firstSceneEmitted, boolean eventStatusEmitted, String failureReason) {
+        public Attempt(StreamResult result, boolean firstSceneEmitted, boolean eventStatusEmitted) {
+            this(result, firstSceneEmitted, eventStatusEmitted, null);
+        }
+
         public boolean succeeded() { return result != null; }
     }
 
-    private static final Attempt SKIPPED = new Attempt(null, false, false);
+    // [프롬프트 실험실 1c] 실패 사유 코드(실행 기록 fallback_reason 분해용) — 동작에는 쓰지 않는다.
+    public static final String FAIL_SKIPPED = "skipped";
+    public static final String FAIL_COOLDOWN = "cooldown";
+    public static final String FAIL_KEY_COOLDOWN = "key_cooldown";
+    public static final String FAIL_TIMEOUT_CONNECT = "timeout_connect";
+    public static final String FAIL_TIMEOUT_THINKING = "timeout_thinking";
+    public static final String FAIL_TIMEOUT_IDLE = "timeout_idle";
+    public static final String FAIL_REFUSAL = "refusal";
+    public static final String FAIL_PARTIAL = "partial";
+    public static final String FAIL_MAX_TOKENS = "max_tokens";
+    public static final String FAIL_EMPTY = "empty";
+    public static final String FAIL_NON_JSON = "non_json";
+    public static final String FAIL_CREDIT = "credit";
+    public static final String FAIL_AUTH = "auth";
+    public static final String FAIL_OVERLOADED = "overloaded";
+    public static final String FAIL_4XX = "4xx";
+    public static final String FAIL_STREAM = "stream_error";
+    public static final String FAIL_INTERRUPTED = "interrupted";
+    public static final String FAIL_ERROR = "error";
+
+    private static final Attempt SKIPPED = new Attempt(null, false, false, FAIL_SKIPPED);
+    /** 쿨다운 때문에 건너뜀 — 시도는 안 했지만 칸 입장에선 폴백이다(실행 기록 사유 "cooldown"). */
+    private static final Attempt SKIPPED_COOLDOWN = new Attempt(null, false, false, FAIL_COOLDOWN);
+    private static final Attempt SKIPPED_KEY_COOLDOWN = new Attempt(null, false, false, FAIL_KEY_COOLDOWN);
+
+    /** 시도조차 하지 않았는지(키 없음·시크릿·칸에 Claude 없음·쿨다운·요청 조립 실패) — 실행 기록의 폴백 판정용. */
+    public static boolean wasSkipped(Attempt a) {
+        return a == SKIPPED || a == SKIPPED_COOLDOWN || a == SKIPPED_KEY_COOLDOWN;
+    }
 
     /**
      * Claude로 스트리밍을 시도한다.
@@ -127,17 +199,37 @@ public class ClaudeChatStreamClient {
      */
     public Attempt tryStream(boolean boost, boolean secretMode, List<OpenAiMessage> messages, int maxTokens,
                              Consumer<String> onFirstScene, Consumer<String> onEventStatus) {
-        if (client == null || secretMode) return SKIPPED;
+        return tryStream(codeCall(boost, maxTokens), secretMode, messages, onFirstScene, onEventStatus);
+    }
+
+    /**
+     * 운영 코드 경로의 Claude 호출 파라미터 — properties 그대로(모델·effort는 일반/부스트 별, 사고는 모델명 규칙).
+     * 모델이 공란이면 null = 이 토글은 Claude를 쓰지 않는다(2026-11-14~ 부스트는 OpenRouter pro-model 직행).
+     */
+    public ClaudeCall codeCall(boolean boost, int maxTokens) {
         String model = boost ? props.boostModel() : props.model();
-        // 모델 공란 = 이 모드는 Claude를 쓰지 않는다(2026-11-14~ 부스트는 OpenRouter pro-model 직행).
+        if (model == null || model.isBlank()) return null;
+        return new ClaudeCall(model, defaultThinking(model), boost ? props.boostEffort() : props.effort(), maxTokens);
+    }
+
+    /**
+     * [프롬프트 실험실 1b] 명시 파라미터 버전 — 토글 칸의 Claude 단계가 정한 모델·사고·effort·maxTokens로 시도한다.
+     * {@code call}이 null(칸에 Claude 단계 없음)이거나 모델이 비었으면, 또 시크릿이면 설정과 무관하게 건너뛴다(이중 방어).
+     */
+    public Attempt tryStream(ClaudeCall call, boolean secretMode, List<OpenAiMessage> messages,
+                             Consumer<String> onFirstScene, Consumer<String> onEventStatus) {
+        if (client == null || secretMode || call == null) return SKIPPED;
+        String model = call.model();
         if (model == null || model.isBlank()) return SKIPPED;
+        int maxTokens = call.maxTokens();
         long now = System.currentTimeMillis();
-        int slot = boost ? 1 : 0;
-        if (now < keySkipUntil.get() || now < modelSkipUntil[slot].get()) return SKIPPED;
+        CooldownKey slot = call.cooldownKey();
+        if (now < keySkipUntil.get()) return SKIPPED_KEY_COOLDOWN;
+        if (isCoolingDown(slot, now)) return SKIPPED_COOLDOWN;
 
         MessageCreateParams params;
         try {
-            params = buildParams(model, boost, messages, maxTokens);
+            params = buildParams(call, messages);
         } catch (Exception e) {
             log.error("🟣 [CLAUDE] 요청 조립 실패 — OpenRouter로 폴백", e);
             return SKIPPED;
@@ -166,28 +258,30 @@ public class ClaudeChatStreamClient {
                     modelCooldown(slot, props.errorCooldownSec());
                     log.warn("🟣 [CLAUDE] {} ({}ms) — OpenRouter로 폴백 | model={}",
                         ttft >= 0 ? "토큰 간 무응답" : connected ? "첫 텍스트 지연(사고 구간)" : "연결 데드라인 초과", wait, model);
-                    return new Attempt(null, firstSceneEmitted, eventStatusEmitted);
+                    return new Attempt(null, firstSceneEmitted, eventStatusEmitted,
+                        ttft >= 0 ? FAIL_TIMEOUT_IDLE : connected ? FAIL_TIMEOUT_THINKING : FAIL_TIMEOUT_CONNECT);
                 }
                 if (item == HEARTBEAT) {
                     connected = true;
                     continue;
                 }
                 if (item instanceof Throwable t) {
-                    classifyFailure(t, model, slot);
-                    return new Attempt(null, firstSceneEmitted, eventStatusEmitted);
+                    String code = classifyFailure(t, model, slot);
+                    return new Attempt(null, firstSceneEmitted, eventStatusEmitted, code);
                 }
                 if (item instanceof End end) {
-                    badRequestStreak[slot].set(0);
+                    AtomicInteger streak = badRequestStreak.get(slot);
+                    if (streak != null) streak.set(0);
                     String problem = unusableReason(end, buffer.toString());
                     if (problem != null) {
                         // "끝까지 받았지만 못 쓰는 응답"도 실패다 — 성공으로 돌려주면 하류 파싱 실패로 턴이 통째로 날아간다.
                         log.warn("🟣 [CLAUDE] {} — OpenRouter로 폴백 | model={} | max_tokens={} | chars={}",
                             problem, model, maxTokens, buffer.length());
-                        return new Attempt(null, firstSceneEmitted, eventStatusEmitted);
+                        return new Attempt(null, firstSceneEmitted, eventStatusEmitted, unusableCode(end, buffer.toString()));
                     }
                     log.info("🟣 [CLAUDE] Complete | ttft={}ms | ttfs={}ms | chars={} | model={}",
                         ttft, ttfs, buffer.length(), model);
-                    return new Attempt(new StreamResult(buffer.toString(), null, ttft, ttfs),
+                    return new Attempt(end.toResult(buffer.toString(), ttft, ttfs),
                         firstSceneEmitted, eventStatusEmitted);
                 }
 
@@ -224,12 +318,117 @@ public class ClaudeChatStreamClient {
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
             abandon(abandoned, streamRef);
-            return new Attempt(null, firstSceneEmitted, eventStatusEmitted);
+            return new Attempt(null, firstSceneEmitted, eventStatusEmitted, FAIL_INTERRUPTED);
         } catch (RuntimeException e) {
             abandon(abandoned, streamRef);
             log.error("🟣 [CLAUDE] 예기치 못한 오류 — OpenRouter로 폴백 | model={}", model, e);
-            return new Attempt(null, firstSceneEmitted, eventStatusEmitted);
+            return new Attempt(null, firstSceneEmitted, eventStatusEmitted, FAIL_ERROR);
         }
+    }
+
+    /** {@link #unusableReason}의 기계용 코드(실행 기록). 쓸 수 있으면 null. */
+    static String unusableCode(End end, String text) {
+        StopReason stop = end.stopReason();
+        if (StopReason.REFUSAL.equals(stop)) return FAIL_REFUSAL;
+        if (stop == null) return FAIL_PARTIAL;
+        if (StopReason.MAX_TOKENS.equals(stop)) return FAIL_MAX_TOKENS;
+        if (text.isBlank()) return FAIL_EMPTY;
+        return isChatJson(text) ? null : FAIL_NON_JSON;
+    }
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    //  [프롬프트 실험실 1c] 어드민 시험 호출 — 쿨다운을 읽지도 쓰지도 않는 별도 경로
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /**
+     * 시험 호출 결과. {@code completed}는 종료 신호까지 받았는지(거절·잘림이어도 true — 판정은 호출부가 {@code stopReason}으로),
+     * {@code failureReason}은 연결·HTTP·시간 초과 실패 코드(완료면 null). 토큰: {@code inputTokens}는 캐시 포함 입력 전체.
+     */
+    public record TestResult(boolean completed, String text, String stopReason, String responseModel,
+                             Integer inputTokens, Integer outputTokens, Integer cachedTokens,
+                             long latencyMs, long ttftMs, String failureReason, String error) {}
+
+    /**
+     * [프롬프트 실험실 1c · docs/67 §2-7] 어드민 시험 호출 1회 — <b>운영 상태를 건드리지 않는다</b>:
+     * 쿨다운(키·모델)을 확인하지도 기록하지도 않고, 요청 오류 연속 횟수도 바꾸지 않으며, 폴백도 없다.
+     * 응답을 못 쓰는 경우(거절·잘림·비 JSON)도 그대로 돌려준다. 절대 던지지 않는다.
+     *
+     * @param totalTimeoutMs 전체 상한(연결~종료)
+     */
+    public TestResult testStream(ClaudeCall call, List<OpenAiMessage> messages, long totalTimeoutMs) {
+        long start = System.currentTimeMillis();
+        if (client == null) return new TestResult(false, "", null, null, null, null, null, 0, -1, "disabled", "CLAUDE_API_KEY 없음");
+        if (call == null || call.model() == null || call.model().isBlank())
+            return new TestResult(false, "", null, null, null, null, null, 0, -1, "no_claude_stage", "칸에 Claude 단계 없음");
+        MessageCreateParams params;
+        try {
+            params = buildParams(call, messages);
+        } catch (Exception e) {
+            return new TestResult(false, "", null, null, null, null, null, 0, -1, "build_error", e.toString());
+        }
+        BlockingQueue<Object> queue = new LinkedBlockingQueue<>();
+        AtomicBoolean abandoned = new AtomicBoolean(false);
+        AtomicReference<StreamResponse<RawMessageStreamEvent>> streamRef = new AtomicReference<>();
+        io.execute(() -> pump(params, queue, abandoned, streamRef));
+        StringBuilder buffer = new StringBuilder(4096);
+        long ttft = -1;
+        try {
+            while (true) {
+                long left = totalTimeoutMs - (System.currentTimeMillis() - start);
+                Object item = left <= 0 ? null : queue.poll(left, TimeUnit.MILLISECONDS);
+                long elapsed = System.currentTimeMillis() - start;
+                if (item == null) {
+                    abandon(abandoned, streamRef);
+                    return new TestResult(false, buffer.toString(), null, null, null, null, null, elapsed, ttft,
+                        ttft >= 0 ? FAIL_TIMEOUT_IDLE : FAIL_TIMEOUT_CONNECT, "시험 호출 상한 " + totalTimeoutMs + "ms 초과");
+                }
+                if (item == HEARTBEAT) continue;
+                if (item instanceof Throwable t) {
+                    return new TestResult(false, buffer.toString(), null, null, null, null, null, elapsed, ttft,
+                        failureCode(t), brief(String.valueOf(t.getMessage())));
+                }
+                if (item instanceof End end) {
+                    StreamResult r = end.toResult(buffer.toString(), ttft, -1);
+                    return new TestResult(true, buffer.toString(), r.stopReason(), r.responseModel(), r.inputTokens(),
+                        r.outputTokens(), r.cachedTokens(), elapsed, ttft, null, null);
+                }
+                String token = (String) item;
+                if (token.isEmpty()) continue;
+                if (ttft < 0) ttft = elapsed;
+                buffer.append(token);
+            }
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            abandon(abandoned, streamRef);
+            return new TestResult(false, buffer.toString(), null, null, null, null, null,
+                System.currentTimeMillis() - start, ttft, FAIL_INTERRUPTED, "interrupted");
+        } catch (RuntimeException e) {
+            abandon(abandoned, streamRef);
+            return new TestResult(false, buffer.toString(), null, null, null, null, null,
+                System.currentTimeMillis() - start, ttft, FAIL_ERROR, e.toString());
+        }
+    }
+
+    /**
+     * [프롬프트 실험실 1c] 실행 기록용 요청 요약(키 없음 — 키는 클라이언트 헤더에만 있다). {@link #buildParams}와 같은 변환 결과.
+     * {@code max_tokens}는 실제 전송 값(사고 여유분 포함).
+     */
+    public java.util.Map<String, Object> describeRequest(ClaudeCall call, List<OpenAiMessage> messages) {
+        Converted c = convert(messages);
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("provider", "claude");
+        m.put("model", call.model());
+        m.put("thinking", call.thinking());
+        m.put("effort", call.effort());
+        m.put("max_tokens", call.maxTokens() + (call.thinkingDisabled() ? 0 : THINKING_TOKEN_HEADROOM));
+        List<String> system = new ArrayList<>(c.system());
+        system.add(JSON_ONLY_RULE);
+        m.put("system", system);
+        m.put("cache_first_system", c.cacheFirstSystem());
+        List<java.util.Map<String, String>> turns = new ArrayList<>();
+        for (Turn t : c.turns()) turns.add(java.util.Map.of("role", t.role(), "content", t.content()));
+        m.put("messages", turns);
+        return m;
     }
 
     /** 스트림이 끝났을 때 응답을 못 쓰는 이유. 쓸 수 있으면 null. */
@@ -256,7 +455,51 @@ public class ClaudeChatStreamClient {
     //  워커: SDK 스트림 → 큐
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    private record End(StopReason stopReason, String refusalDetail) {}
+    /**
+     * 스트림 종료. 뒤 필드는 [프롬프트 실험실 1c] 실행 기록 메타(message_start의 model·usage, message_delta의 누적 output_tokens) —
+     * 못 읽으면 null. {@code inputTokens}는 캐시 읽기·쓰기를 포함한 입력 전체로 맞춘다(OpenRouter prompt_tokens와 같은 뜻).
+     */
+    record End(StopReason stopReason, String refusalDetail, String model, Long inputTokens, Long outputTokens,
+               Long cacheReadTokens) {
+        End(StopReason stopReason, String refusalDetail) {
+            this(stopReason, refusalDetail, null, null, null, null);
+        }
+
+        StreamResult toResult(String text, long ttft, long ttfs) {
+            return new StreamResult(text, null, ttft, ttfs, model, toInt(inputTokens), toInt(outputTokens),
+                toInt(cacheReadTokens), stopReason == null ? null : stopReason.asString());
+        }
+
+        private static Integer toInt(Long v) {
+            return v == null ? null : (int) Math.min(Integer.MAX_VALUE, Math.max(0, v));
+        }
+    }
+
+    /** message_start·message_delta에서 모으는 메타(워커 스레드 전용). */
+    private static final class UsageMeta {
+        String model;
+        Long input;
+        Long output;
+        Long cacheRead;
+
+        void observe(RawMessageStreamEvent event) {
+            try {
+                event.messageStart().ifPresent(s -> {
+                    var msg = s.message();
+                    model = msg.model().asString();
+                    var u = msg.usage();
+                    long cr = u.cacheReadInputTokens().orElse(0L);
+                    long cw = u.cacheCreationInputTokens().orElse(0L);
+                    cacheRead = cr;
+                    input = u.inputTokens() + cr + cw;
+                    output = u.outputTokens();
+                });
+                event.messageDelta().ifPresent(d -> output = d.usage().outputTokens());
+            } catch (RuntimeException ignored) {
+                // 메타는 부가 정보 — 스트림 처리에 영향을 주지 않는다
+            }
+        }
+    }
 
     private void pump(MessageCreateParams params, BlockingQueue<Object> queue, AtomicBoolean abandoned,
                       AtomicReference<StreamResponse<RawMessageStreamEvent>> streamRef) {
@@ -266,10 +509,12 @@ public class ClaudeChatStreamClient {
 
             AtomicReference<StopReason> stop = new AtomicReference<>();
             AtomicReference<String> refusal = new AtomicReference<>("");
+            UsageMeta usage = new UsageMeta();
             Iterator<RawMessageStreamEvent> it = stream.stream().iterator();
             while (it.hasNext()) {
                 if (abandoned.get()) return;
                 RawMessageStreamEvent event = it.next();
+                usage.observe(event);
                 var text = event.contentBlockDelta().flatMap(delta -> delta.delta().text());
                 if (text.isPresent()) queue.add(text.get().text());
                 else queue.add(HEARTBEAT);   // message_start·사고 블록 등 — 서버가 살아 있다는 신호
@@ -281,7 +526,7 @@ public class ClaudeChatStreamClient {
                     .ifPresent(d -> refusal.set("category=" + d.category().map(Object::toString).orElse("?")
                         + " | " + d.explanation().orElse("")));
             }
-            queue.add(new End(stop.get(), refusal.get()));
+            queue.add(new End(stop.get(), refusal.get(), usage.model, usage.input, usage.output, usage.cacheRead));
         } catch (Throwable t) {
             if (!abandoned.get()) queue.add(t);
         }
@@ -299,7 +544,26 @@ public class ClaudeChatStreamClient {
     //  실패 분류 → 쿨다운
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    private void classifyFailure(Throwable t, String model, int slot) {
+    /**
+     * 실패 분류 코드(부수효과 없음) — {@link #classifyFailure}와 같은 판정 순서. 시험 호출·실행 기록용.
+     */
+    static String failureCode(Throwable t) {
+        if (t instanceof AnthropicServiceException e) {
+            int status = e.statusCode();
+            String msg = String.valueOf(e.getMessage());
+            String type = e.errorType().map(Object::toString).orElse("").toLowerCase();
+            if (isCreditExhausted(status, type, msg)) return FAIL_CREDIT;
+            if (status == 401 || status == 403 || type.contains("authentication") || type.contains("permission")) return FAIL_AUTH;
+            if (status == 429 || status >= 500 || type.contains("overloaded") || type.contains("rate_limit")
+                || type.contains("api_error") || type.contains("timeout")) return FAIL_OVERLOADED;
+            return FAIL_4XX;
+        }
+        return FAIL_STREAM;
+    }
+
+    /** 실패 분류 → 쿨다운. 돌려주는 값은 {@link #failureCode}와 같다(실행 기록용). */
+    String classifyFailure(Throwable t, String model, CooldownKey slot) {
+        String code = failureCode(t);
         if (t instanceof AnthropicServiceException e) {
             int status = e.statusCode();
             String msg = String.valueOf(e.getMessage());
@@ -310,9 +574,17 @@ public class ClaudeChatStreamClient {
                 log.warn("🟣 [CLAUDE] 크레딧 소진 감지(HTTP {}) — {}초간 OpenRouter만 사용 | {}",
                     status, props.creditCooldownSec(), brief(msg));
             } else if (status == 401 || status == 403 || type.contains("authentication") || type.contains("permission")) {
-                keyCooldown(props.creditCooldownSec());
-                log.error("🟣 [CLAUDE] 인증/권한 실패(HTTP {}) — 키 확인 필요. {}초간 OpenRouter만 사용 | {}",
-                    status, props.creditCooldownSec(), brief(msg));
+                if (isCodeDefaultKey(slot)) {
+                    keyCooldown(props.creditCooldownSec());
+                    log.error("🟣 [CLAUDE] 인증/권한 실패(HTTP {}) — 키 확인 필요. {}초간 OpenRouter만 사용 | {}",
+                        status, props.creditCooldownSec(), brief(msg));
+                } else {
+                    // [프롬프트 실험실 1단계 수리 · 리뷰 하-6] 실험실 칸 Claude 단계(코드 기본 키가 아님)의 401·403은 그 모델 키만 막는다 —
+                    // 이 조직 키로 쓸 수 없는 모델을 칸에 둔 것이 모든 칸·모드의 Claude(코드 기본 포함)를 10분씩 끄면 안 된다.
+                    modelCooldown(slot, props.creditCooldownSec());
+                    log.error("🟣 [CLAUDE] 실험실 칸 모델 인증/권한 실패(HTTP {}) — 그 키({})만 {}초 차단 | {}",
+                        status, slot, props.creditCooldownSec(), brief(msg));
+                }
             } else if (status == 429 || status >= 500
                 || type.contains("overloaded") || type.contains("rate_limit") || type.contains("api_error")
                 || type.contains("timeout")) {
@@ -321,18 +593,20 @@ public class ClaudeChatStreamClient {
             } else {
                 // 400·404 등 요청 오류 — 한 번은 요청 고유 문제일 수 있어 그 요청만 폴백하고,
                 // 연속되면 설정 문제(모델 ID·effort·사고 설정)이므로 길게 끈다. 안 그러면 모든 턴이 왕복 1회를 헛쓴다.
-                int streak = badRequestStreak[slot].incrementAndGet();
+                AtomicInteger streakRef = badRequestStreak.computeIfAbsent(slot, k -> new AtomicInteger(0));
+                int streak = streakRef.incrementAndGet();
                 if (streak >= BAD_REQUEST_STREAK_LIMIT) {
                     modelCooldown(slot, props.creditCooldownSec());
-                    badRequestStreak[slot].set(0);
+                    streakRef.set(0);
                 }
                 log.error("🟣 [CLAUDE] HTTP {} (요청 오류, 연속 {}회) — OpenRouter로 폴백 | model={} | {}",
                     status, streak, model, brief(msg));
             }
-            return;
+            return code;
         }
         modelCooldown(slot, props.errorCooldownSec());
         log.warn("🟣 [CLAUDE] 스트림 실패 — OpenRouter로 폴백 | model={} | {}", model, t.toString());
+        return code;
     }
 
     /** 크레딧 소진은 400 invalid_request_error("credit balance is too low") 또는 402 billing_error로 온다. */
@@ -343,12 +617,68 @@ public class ClaudeChatStreamClient {
         return type.contains("billing") || msg.contains("credit balance") || msg.contains("billing");
     }
 
+    /**
+     * 운영 코드 경로(properties의 일반·부스트 모델)의 쿨다운 키인지. null(키 미상)은 코드 기본으로 본다(예전 동작 = 키 단위 차단).
+     * maxTokens는 키에 없으므로 0으로 계산해도 같다.
+     */
+    boolean isCodeDefaultKey(CooldownKey key) {
+        if (key == null) return true;
+        ClaudeCall normal = codeCall(false, 0);
+        ClaudeCall boost = codeCall(true, 0);
+        return normal != null && key.equals(normal.cooldownKey()) || boost != null && key.equals(boost.cooldownKey());
+    }
+
     private void keyCooldown(long seconds) {
         keySkipUntil.accumulateAndGet(System.currentTimeMillis() + seconds * 1000, Math::max);
     }
 
-    private void modelCooldown(int slot, long seconds) {
-        modelSkipUntil[slot].accumulateAndGet(System.currentTimeMillis() + seconds * 1000, Math::max);
+    void modelCooldown(CooldownKey slot, long seconds) {
+        modelSkipUntil.computeIfAbsent(slot, k -> new AtomicLong(0))
+            .accumulateAndGet(System.currentTimeMillis() + seconds * 1000, Math::max);
+    }
+
+    boolean isCoolingDown(CooldownKey key, long now) {
+        AtomicLong until = modelSkipUntil.get(key);
+        return until != null && now < until.get();
+    }
+
+    /**
+     * [프롬프트 실험실 1b] 지정 키의 모델 쿨다운과 요청 오류 연속 횟수를 지운다 — 1c가 저장·되돌리기 직후 바뀐 칸의 키로 부른다.
+     * 키 단위 차단(크레딧·인증)은 칸과 무관하므로 건드리지 않는다.
+     */
+    public void resetCooldowns(java.util.Collection<CooldownKey> keys) {
+        if (keys == null) return;
+        for (CooldownKey k : keys) {
+            if (k == null) continue;
+            modelSkipUntil.remove(k);
+            badRequestStreak.remove(k);
+        }
+    }
+
+    /** 어드민 지표용 — 알려진 모든 모델 키의 쿨다운 상태(기록이 있는 키만). */
+    public List<CooldownStatus> cooldownStatuses() {
+        long now = System.currentTimeMillis();
+        java.util.Set<CooldownKey> keys = new java.util.LinkedHashSet<>(modelSkipUntil.keySet());
+        keys.addAll(badRequestStreak.keySet());
+        List<CooldownStatus> out = new ArrayList<>();
+        for (CooldownKey k : keys) {
+            AtomicLong until = modelSkipUntil.get(k);
+            AtomicInteger streak = badRequestStreak.get(k);
+            long u = until == null ? 0 : until.get();
+            out.add(new CooldownStatus(k.toString(), k.model(), k.params(), u, Math.max(0, u - now),
+                streak == null ? 0 : streak.get()));
+        }
+        return out;
+    }
+
+    /** 키 단위 차단(크레딧 소진·인증 실패) 남은 시간(ms). 0 = 차단 아님. */
+    public long keyCooldownRemainingMs() {
+        return Math.max(0, keySkipUntil.get() - System.currentTimeMillis());
+    }
+
+    /** Claude 직결 경로가 켜져 있는지(API 키 있음). */
+    public boolean enabled() {
+        return client != null;
     }
 
     private static String brief(String s) {
@@ -419,6 +749,11 @@ public class ClaudeChatStreamClient {
         return model.startsWith("claude-haiku");
     }
 
+    /** 모델명 규칙의 사고 설정 — 운영 코드 기본값이자, 칸이 thinking을 정하지 않았을 때의 값. */
+    public static String defaultThinking(String model) {
+        return thinkingOff(model) ? THINKING_DISABLED : THINKING_ADAPTIVE;
+    }
+
     private static boolean isSystem(OpenAiMessage m) {
         return "system".equals(m.role());
     }
@@ -436,7 +771,8 @@ public class ClaudeChatStreamClient {
         }
     }
 
-    private MessageCreateParams buildParams(String model, boolean boost, List<OpenAiMessage> messages, int maxTokens) {
+    MessageCreateParams buildParams(ClaudeCall call, List<OpenAiMessage> messages) {
+        String model = call.model();
         Converted c = convert(messages);
 
         List<TextBlockParam> systemBlocks = new ArrayList<>();
@@ -452,17 +788,18 @@ public class ClaudeChatStreamClient {
 
         MessageCreateParams.Builder b = MessageCreateParams.builder()
             .model(model)
-            .maxTokens((long) maxTokens + (thinkingOff(model) ? 0 : THINKING_TOKEN_HEADROOM))
+            .maxTokens((long) call.maxTokens() + (call.thinkingDisabled() ? 0 : THINKING_TOKEN_HEADROOM))
             .systemOfTextBlockParams(systemBlocks)
             .outputConfig(OutputConfig.builder()
-                .effort(OutputConfig.Effort.of(boost ? props.boostEffort() : props.effort()))
+                .effort(OutputConfig.Effort.of(call.effort()))
                 .build());
 
         // [실측 2026-11-11] Sonnet 5.5는 사고를 끄면(between_tools) 출력 JSON의 `reasoning` 필드 요구를
         // "내부 추론 복제 요청"으로 보고 stop_reason=refusal(category=reasoning_extraction)로 거절한다.
         // 적응형 사고를 켜면 같은 프롬프트가 통과하므로 Sonnet은 adaptive + 낮은 effort로 보낸다.
         // Haiku 5.5는 사고를 꺼도 통과 — TTFT를 위해 disabled.
-        if (thinkingOff(model)) {
+        // [프롬프트 실험실 1b] 사고 on/off는 호출 파라미터(칸 설정, 기본값 = 위 모델명 규칙)가 정한다.
+        if (call.thinkingDisabled()) {
             b.thinking(ThinkingConfigDisabled.builder().build());
         } else {
             b.thinking(ThinkingConfigAdaptive.builder().build());

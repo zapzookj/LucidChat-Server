@@ -24,14 +24,24 @@ public record OpenAiChatRequest(
     @JsonProperty("presence_penalty")  Double presencePenalty,
     Map<String, Object> provider,
     @JsonProperty("response_format") Map<String, String> responseFormat,
-    @JsonProperty("max_tokens") Integer maxTokens   // [Q2-Fix] 미지정(null) 시 직렬화 제외(NON_NULL) → 기존 동작 보존
+    @JsonProperty("max_tokens") Integer maxTokens,  // [Q2-Fix] 미지정(null) 시 직렬화 제외(NON_NULL) → 기존 동작 보존
+    // [프롬프트 실험실 1b] OpenRouter reasoning 객체(예: {"effort":"low"}). null이면 직렬화 제외 → 기존 요청 바이트 그대로.
+    Map<String, Object> reasoning
 ) {
+    /** 하위 호환: reasoning 없는 9-인자 (기존 호출처 보존 — reasoning 미전송) */
+    public OpenAiChatRequest(String model, List<OpenAiMessage> messages, Double temperature,
+                             Boolean stream, Double frequencyPenalty, Double presencePenalty,
+                             Map<String, Object> provider, Map<String, String> responseFormat, Integer maxTokens) {
+        this(model, messages, temperature, stream, frequencyPenalty, presencePenalty,
+            provider, responseFormat, maxTokens, null);
+    }
+
     /** 하위 호환: maxTokens 없는 8-인자 (기존 호출처 보존) */
     public OpenAiChatRequest(String model, List<OpenAiMessage> messages, Double temperature,
                              Boolean stream, Double frequencyPenalty, Double presencePenalty,
                              Map<String, Object> provider, Map<String, String> responseFormat) {
         this(model, messages, temperature, stream, frequencyPenalty, presencePenalty,
-            provider, responseFormat, null);
+            provider, responseFormat, null, null);
     }
 
     /** 기본 생성자 — penalty 적용 (일반 대화용) */

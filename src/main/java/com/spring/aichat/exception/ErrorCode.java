@@ -118,5 +118,27 @@ public enum ErrorCode {
      * <p>§2-7 비해당: ErrorCode는 어떤 엔티티에도 {@code @Enumerated(STRING)}으로 매핑돼 있지 않다
      * (domain 패키지 전수 grep 0건) — DB CHECK 제약과 무관하므로 마이그레이션이 필요 없다.
      */
-    UNAUTHORIZED
+    UNAUTHORIZED,
+
+    /**
+     * [프롬프트 실험실 1a · docs/67 §3] 저장·되돌리기·해제 요청의 baseVersion이 현재 라이브와 다르다(그사이 다른 저장) → <b>409</b>.
+     * 어드민 화면은 "그사이 vN이 저장됨 — 비교"를 띄운다. 현재 라이브 번호는 {@code PromptLabExceptions.Conflict#currentLiveVersion()}이 들고 있다(1c 핸들러가 본문에 싣는다).
+     */
+    PROMPT_LAB_VERSION_CONFLICT,
+
+    /**
+     * [프롬프트 실험실 1c] 설정 정적 검증 실패 → <b>400</b>. 응답 본문 {@code details.errors / details.warnings}에 블록·칸 대상별 이슈 목록.
+     */
+    PROMPT_LAB_INVALID_CONFIG,
+
+    /**
+     * [프롬프트 실험실 1c · docs/67 §2-5] 라이브 저장에 유효한 게이트 토큰이 없다(없음·만료·설정 불일치) → <b>400</b>.
+     * 본문 {@code details.gate} = MISSING | EXPIRED | MISMATCH — 화면은 게이트를 다시 돌린다.
+     */
+    PROMPT_LAB_GATE_REQUIRED,
+
+    /**
+     * [프롬프트 실험실 1c · docs/67 §7] 라이브 저장·되돌리기·해제는 env 허용 목록({@code app.admin.prompt-publishers})의 관리자만 → <b>403</b>.
+     */
+    PROMPT_LAB_NOT_PUBLISHER
 }

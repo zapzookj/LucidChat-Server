@@ -147,9 +147,19 @@ public class OpenRouterClient {
      */
     public String completeJson(String model, String systemPrompt, String userMessage,
                                int maxTokens, double temperature) {
+        return completeJsonDetailed(model, systemPrompt, userMessage, maxTokens, temperature).content();
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] {@link #completeJson}과 같은 호출(요청 바이트·잘림 재시도 규칙·예외·로그 동일)에 응답 메타를 붙여 돌려준다 —
+     * 극장 배치 실행 기록(응답 모델·토큰·지연·종료 사유)용. 재시도했으면 메타는 마지막 응답 기준이다.
+     */
+    public JsonCompletion completeJsonDetailed(String model, String systemPrompt, String userMessage,
+                                               int maxTokens, double temperature) {
+        long start = System.currentTimeMillis();
         CompletionResult first = completeJsonOnce(model, systemPrompt, userMessage, maxTokens, temperature);
         if (!first.truncated()) {
-            return first.content();
+            return first.toCompletion(false, maxTokens, System.currentTimeMillis() - start);
         }
         int retryBudget = Math.min(Math.max(maxTokens * 2, maxTokens + 4096), LENGTH_RETRY_MAX_TOKENS);
         log.warn("🤖 [LLM-JSON] finish_reason=length — 응답 잘림 (model={}, max_tokens={}, 사고 모델이면 reasoning이 예산 잠식). "
@@ -159,7 +169,32 @@ public class OpenRouterClient {
             log.warn("🤖 [LLM-JSON] 재시도에도 finish_reason=length (model={}, max_tokens={}) — 잘린 응답 반환(하류 파싱 실패 예상). "
                 + "모델 교체 또는 예산 상향 필요", model, retryBudget);
         }
-        return retry.content();
+        return retry.toCompletion(true, retryBudget, System.currentTimeMillis() - start);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] {@link #completeJsonDetailed} 결과. {@code maxTokens}는 마지막 요청의 예산(잘림 재시도면 늘어난 값),
+     * 토큰은 응답 usage(없으면 null), {@code latencyMs}는 재시도 포함 전체.
+     */
+    public record JsonCompletion(String content, String finishReason, String responseModel, Integer inputTokens,
+                                 Integer outputTokens, Integer cachedTokens, boolean lengthRetried, int maxTokens,
+                                 long latencyMs) {}
+
+    /**
+     * [프롬프트 실험실 3단계] HTTP 200이 아닌 응답 — 메시지·예외 계열은 종전({@code ExternalApiException("LLM 호출 실패 (HTTP n)")})
+     * 그대로이고 상태 코드만 실어 둔다(실험실 폴백 사유 분류용. 서킷 등 전역 장치에는 쓰지 않는다).
+     */
+    public static class JsonHttpStatusException extends ExternalApiException {
+        private final int statusCode;
+
+        public JsonHttpStatusException(int statusCode) {
+            super("LLM 호출 실패 (HTTP " + statusCode + ")");
+            this.statusCode = statusCode;
+        }
+
+        public int statusCode() {
+            return statusCode;
+        }
     }
 
     /**
@@ -236,10 +271,20 @@ public class OpenRouterClient {
         }
     }
 
-    private record CompletionResult(String content, String finishReason) {
+    private record CompletionResult(String content, String finishReason, String responseModel, Integer inputTokens,
+                                    Integer outputTokens, Integer cachedTokens) {
         boolean truncated() {
             return "length".equalsIgnoreCase(finishReason);
         }
+
+        JsonCompletion toCompletion(boolean retried, int maxTokens, long latencyMs) {
+            return new JsonCompletion(content, finishReason, responseModel, inputTokens, outputTokens, cachedTokens,
+                retried, maxTokens, latencyMs);
+        }
+    }
+
+    private static Integer intOrNull(JsonNode n) {
+        return n == null || !n.isNumber() ? null : n.intValue();
     }
 
     private CompletionResult completeJsonOnce(String model, String systemPrompt, String userMessage,
@@ -287,7 +332,7 @@ public class OpenRouterClient {
             if (response.statusCode() != 200) {
                 // A provider error may echo private dialogue or acting context.
                 log.warn("🤖 [LLM-JSON] HTTP {}", response.statusCode());
-                throw new ExternalApiException("LLM 호출 실패 (HTTP " + response.statusCode() + ")");
+                throw new JsonHttpStatusException(response.statusCode());
             }
 
             JsonNode root = objectMapper.readTree(response.body());
@@ -301,7 +346,12 @@ public class OpenRouterClient {
             }
 
             String finishReason = choices.get(0).path("finish_reason").asText(null);
-            return new CompletionResult(content.asText(), finishReason);
+            JsonNode usage = root.path("usage");
+            JsonNode model0 = root.path("model");
+            return new CompletionResult(content.asText(), finishReason,
+                model0.isTextual() ? model0.asText() : null,
+                intOrNull(usage.get("prompt_tokens")), intOrNull(usage.get("completion_tokens")),
+                intOrNull(usage.path("prompt_tokens_details").get("cached_tokens")));
         } catch (IOException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.error("🤖 [LLM-JSON] Request failed | type={}", e.getClass().getSimpleName());

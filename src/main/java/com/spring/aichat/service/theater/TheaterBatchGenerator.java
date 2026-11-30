@@ -39,6 +39,7 @@ public class TheaterBatchGenerator {
 
     private final OpenRouterClient openRouterClient;
     private final TheaterPromptAssembler promptAssembler;
+    private final com.spring.aichat.service.prompt.fragment.PromptShadowComparator promptShadow;
     private final TheaterBatchCacheService batchCache;
     private final TheaterDirectorEngine directorEngine;
     // [2026-07-31 에픽 A] enum PK 브리지 — 공식/UGC 월드 단일 뷰
@@ -56,6 +57,16 @@ public class TheaterBatchGenerator {
     private final ObjectMapper objectMapper;
     // [Phase III · 작업 3] 2단 모델 라우팅
     private final TheaterModelResolver modelResolver;
+    /** [프롬프트 실험실 3단계] 배치 호출 실험실 런타임 — 라이브 설정이 없으면 운영 코드 경로 그대로. */
+    private final com.spring.aichat.service.promptlab.TheaterBatchLab batchLab;
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    //  배치 호출 코드값 ([프롬프트 실험실 3단계] 상수로 이름만 붙였다 — 값은 종전 리터럴 그대로)
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    public static final String BATCH_TRIGGER = "Generate the next batch now.";
+    public static final int BATCH_MAX_TOKENS = 4000;
+    public static final double BATCH_TEMPERATURE = 0.9;
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  호감도 클램프 상수 (v2 추가)
@@ -204,7 +215,8 @@ public class TheaterBatchGenerator {
             resolvedDirectorCommand
         );
 
-        var payload = promptAssembler.assembleBatchPrompt(promptCtx);
+        // [프롬프트 실험실 0d] 섀도 대조 — 동결 오라클과 바이트 비교. 불일치면 오라클 결과를 대신 쓴다(유저 영향 0).
+        var payload = promptShadow.compareTheater(promptCtx, promptAssembler.assembleBatchPrompt(promptCtx));
 
         // [v2] 최근 씬 메모리를 dynamic rules에 이어붙임
         String augmentedDynamicRules = payload.dynamicRules();
@@ -219,19 +231,32 @@ public class TheaterBatchGenerator {
             room.getId(), state.getCurrentBatchId(), speaker.getName(), targetSize,
             params.injectedBranchLevel(), params.activeDirectorCommand() != null ? "active" : "none");
 
-        LlmSceneBatchOutput llmOutput;
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        //  [프롬프트 실험실 3단계] LLM 호출 — 라이브 설정이 없으면(킬 스위치 포함) 종전 invokeLlm과 같은 요청 1회.
+        //  라이브 설정이 있으면 그 칸(부스트 여부)·블록으로 호출하고, 실패·파싱·검증 실패면 운영 코드 경로로 1회 다시 만든다.
+        //  예외 의미는 종전 그대로: 호출(파싱 포함) 실패 → "Theater 배치 생성에 실패했습니다: …", validateBatch 실패 → 그 예외 그대로.
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        com.spring.aichat.service.promptlab.TheaterBatchLab.Generated generated;
         try {
             // [Phase III · 작업 3] 2단 모델 라우팅 — 분기 직후 또는 마지막 Chapter면 proModel
             boolean isLastChapter = directorEngine.isLastChapterOfAct(state);
-            llmOutput = invokeLlm(systemPrompt, speaker, room.getUser(), state,
-                params.justBranched(), isLastChapter);
+            String codeModel = modelResolver.resolveBatchModel(
+                room.getUser(), speaker, state, params.justBranched(), isLastChapter);
+            log.info("🎭 [BATCH-GEN] model={} | speaker={} | justBranched={} | lastChapter={}",
+                codeModel, speaker.getName(), params.justBranched(), isLastChapter);
+            generated = batchLab.generate(new com.spring.aichat.service.promptlab.TheaterBatchLab.Request(
+                    room.getId(), state.getCurrentAct().getNumber(), state.getCurrentChapter(), state.getCurrentBatchId(),
+                    boostOf(room), promptCtx, recentScenesMemory, systemPrompt, codeModel),
+                this::invokeLlm, out -> validateBatch(out, speaker, targetSize));
+        } catch (com.spring.aichat.service.promptlab.TheaterBatchLab.ValidationFailed v) {
+            throw v.original();
         } catch (Exception e) {
+            Exception cause = e instanceof com.spring.aichat.service.promptlab.TheaterBatchLab.InvokeFailed f ? f.original() : e;
             log.error("🎭 [BATCH-GEN] LLM call failed | roomId={} | batchId={}: {}",
-                room.getId(), state.getCurrentBatchId(), e.getMessage());
-            throw new ExternalApiException("Theater 배치 생성에 실패했습니다: " + e.getMessage());
+                room.getId(), state.getCurrentBatchId(), cause.getMessage());
+            throw new ExternalApiException("Theater 배치 생성에 실패했습니다: " + cause.getMessage());
         }
-
-        validateBatch(llmOutput, speaker, targetSize);
+        LlmSceneBatchOutput llmOutput = generated.output();
 
         SceneBatch batch = convertToSceneBatch(state, speaker, allAffections, llmOutput);
 
@@ -315,7 +340,10 @@ public class TheaterBatchGenerator {
         }
 
         // ─── 캐시 저장 ───
-        batchCache.putBatch(room.getId(), state.getCurrentBatchId(), batch);
+        // [프롬프트 실험실 3단계] 이 배치를 만든 실험실 버전(0 = 운영 코드 경로)을 캐시 본문에 함께 남긴다(SceneBatch 응답은 그대로).
+        //   폴백이면 labVersion 0 + labFallback "v{원인 라이브 버전}:{사유}"(리뷰 하-8).
+        batchCache.putBatch(room.getId(), state.getCurrentBatchId(), batch, generated.labVersion(),
+            generated.fallbackReason() == null ? null : "v" + generated.liveVersion() + ":" + generated.fallbackReason());
         batchCache.putRawBatch(room.getId(), state.getCurrentBatchId(), llmOutput);
         if (llmOutput.rollingSummary() != null && !llmOutput.rollingSummary().isBlank()) {
             batchCache.putRollingSummary(room.getId(), llmOutput.rollingSummary());
@@ -345,6 +373,98 @@ public class TheaterBatchGenerator {
             batch.scenes() == null ? 0 : batch.scenes().size(), elapsed);
 
         return batch;
+    }
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    //  [프롬프트 실험실 3단계] 미리보기·시험·게이트용 입력 수집 — 읽기 전용
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /**
+     * "지금 이 방에서 다음 배치를 만든다면"의 조립 입력. generateNextBatch와 같은 값을 모으되 부수효과가 없다.
+     *
+     * @param speakerDecision 화자 결정 경로(forced·room_character·single_heroine·hint·chapter_current·main_heroine·seeded_random)
+     * @param hintedHeroineId peek한 화자 hint(없으면 null)
+     */
+    public record LabInput(ChatRoom room, TheaterState state, Character speaker, String speakerDecision,
+                           AssemblyContext ctx, String recentScenes, int targetSize, String branchLevel,
+                           boolean justBranched, boolean isLastChapter, boolean directorCommandActive,
+                           boolean branchContextActive, Long hintedHeroineId) {}
+
+    /**
+     * [프롬프트 실험실 3단계 · docs/67 §4 "턴 입력 스냅샷 수집기"] 실제 배치와 같은 입력을 <b>읽기 전용</b>으로 모은다.
+     * <ul>
+     *   <li>1회용 값(분기 컨텍스트·감독 명령·화자 hint)은 <b>peek</b>만 한다 — consume하면 실제 다음 배치가 그 값을 잃는다.</li>
+     *   <li>화자는 실제 진행용 난수원을 쓰지 않고 (방·막·챕터·배치)로 시드를 고정한 난수원으로 1회 결정한다 — 같은 상태에서는
+     *       미리보기·시험·게이트가 같은 화자를 본다(실제 배치는 Act 1~3 다인 히로인에서 다른 화자가 나올 수 있다).</li>
+     *   <li>UGC 접근 재검증·DB·Redis·Mongo 쓰기·명령 사용 마킹·캐시 저장·프리페치 없음. 호출자는 읽기 전용 트랜잭션 안에서 부른다.</li>
+     * </ul>
+     *
+     * @param forcedSpeakerId 화자 지정(이 방 히로인 id) — null이면 위 규칙
+     */
+    public LabInput collectLabInput(ChatRoom room, TheaterState state, Long forcedSpeakerId) {
+        com.spring.aichat.domain.world.WorldRef worldRef = state.getWorldRef();
+        if (worldRef == null) {
+            throw new IllegalStateException("Theater state without world: room=" + room.getId());
+        }
+        com.spring.aichat.service.story.WorldView world = worldViewService.resolve(worldRef);
+        List<TheaterHeroineAffection> allAffections = affectionRepository.findByRoom_Id(room.getId());
+        Long hint = batchCache.peekHeroineHint(room.getId()).orElse(null);
+        String branchContext = batchCache.peekBranchContext(room.getId(), "active").orElse(null);
+
+        Character speaker;
+        String decision;
+        if (forcedSpeakerId != null) {
+            speaker = allAffections.stream().map(TheaterHeroineAffection::getCharacter)
+                .filter(c -> c != null && forcedSpeakerId.equals(c.getId())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("이 방의 히로인이 아니다: speakerId=" + forcedSpeakerId));
+            decision = "forced";
+        } else {
+            // 막은 번호로 — enum hashCode는 JVM 기동마다 바뀐다(리뷰 하-4)
+            long seed = java.util.Objects.hash(room.getId(),
+                state.getCurrentAct() == null ? 0 : state.getCurrentAct().getNumber(), state.getCurrentChapter(),
+                state.getCurrentBatchId(), state.getScenesInCurrentChapter());
+            speaker = directorEngine.decideNextSpeakerHeroine(room, state, hint, new Random(seed));
+            decision = speakerDecision(allAffections, state, hint);
+        }
+
+        String chapterPlanHint = directorEngine.generateChapterPlanHint(state, speaker);
+        String rollingSummary = batchCache.getRollingSummary(room.getId()).orElse(null);
+        String recentScenesMemory = buildRecentScenesMemory(room.getId(), state);
+        int targetSize = decideBatchSize(state);
+        BranchLevel computed = directorEngine.decideBranchAfterBatch(state, targetSize, state.getChapterTargetScenes());
+        String branchLevel = computed != null ? computed.name() : null;
+        String command = batchCache.peekActiveDirectorCommand(room.getId())
+            .map(TheaterBatchCacheService.ActiveDirectorCommand::text).orElse(null);
+
+        // 시크릿은 운영 호출부(TheaterService)와 같이 false 고정
+        AssemblyContext ctx = new AssemblyContext(room, state, world, speaker, allAffections, rollingSummary,
+            chapterPlanHint, branchContext, targetSize, false, branchLevel, command);
+        return new LabInput(room, state, speaker, decision, ctx, recentScenesMemory, targetSize, branchLevel,
+            branchContext != null, directorEngine.isLastChapterOfAct(state), command != null, branchContext != null, hint);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] 실험실 칸(NORMAL/BOOST) 선택용 부스트 여부. 읽기 실패(분리된 지연 프록시 등)는 false —
+     * 이 값은 실험실 칸 선택·실행 기록에만 쓰이고 운영 코드 경로 요청(리졸버는 따로 User를 본다)에는 영향이 없다.
+     */
+    static boolean boostOf(ChatRoom room) {
+        try {
+            return room.getUser() != null && Boolean.TRUE.equals(room.getUser().getBoostMode());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** decideNextSpeakerHeroine의 분기 순서를 그대로 따라 화자 결정 경로 이름만 낸다(표시용). */
+    static String speakerDecision(List<TheaterHeroineAffection> affections, TheaterState state, Long hint) {
+        if (affections.isEmpty()) return "room_character";
+        if (affections.size() == 1) return "single_heroine";
+        if (hint != null && affections.stream().anyMatch(a -> a.getCharacter().getId().equals(hint))) return "hint";
+        if (state.getCurrentHeroineId() != null && state.getScenesInCurrentChapter() > 0
+            && affections.stream().anyMatch(a -> a.getCharacter().getId().equals(state.getCurrentHeroineId())))
+            return "chapter_current";
+        if (state.getCurrentAct() == com.spring.aichat.domain.enums.TheaterAct.ACT_4_RESOLUTION) return "main_heroine";
+        return "seeded_random";
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -583,7 +703,17 @@ public class TheaterBatchGenerator {
         List<TheaterSceneLog> recent = sceneLogRepository
             .findTop30ByRoomIdAndGlobalSceneSeqLessThanOrderByGlobalSceneSeqDesc(
                 roomId, state.getTotalSceneCount());
-        if (recent.isEmpty()) return null;
+        return renderRecentScenes(recent);
+    }
+
+    /**
+     * [프롬프트 실험실 3단계] 최근 씬 기억 본문 — 종전 buildRecentScenesMemory의 렌더 부분 그대로(실험실 표본이 같은 형식을 쓴다).
+     *
+     * @param newestFirst 최신순 씬 로그(리포지토리 결과 형태). 비었으면 null. 입력 목록은 바꾸지 않는다.
+     */
+    public static String renderRecentScenes(List<TheaterSceneLog> newestFirst) {
+        if (newestFirst == null || newestFirst.isEmpty()) return null;
+        List<TheaterSceneLog> recent = new ArrayList<>(newestFirst);
 
         // 역순 정렬 → 시간순
         Collections.reverse(recent);
@@ -612,7 +742,7 @@ public class TheaterBatchGenerator {
         return sb.toString();
     }
 
-    private String truncate(String s, int max) {
+    private static String truncate(String s, int max) {
         if (s == null) return "";
         if (s.length() <= max) return s;
         return s.substring(0, max) + "…";
@@ -622,7 +752,7 @@ public class TheaterBatchGenerator {
     //  배치 크기 결정
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    private int decideBatchSize(TheaterState state) {
+    static int decideBatchSize(TheaterState state) {
         int min = ChatModePolicy.THEATER_BATCH_SIZE_MIN;
         int max = ChatModePolicy.THEATER_BATCH_SIZE_MAX;
         int remaining = state.getChapterTargetScenes() - state.getScenesInCurrentChapter();
@@ -634,34 +764,31 @@ public class TheaterBatchGenerator {
     //  LLM 호출
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-    private LlmSceneBatchOutput invokeLlm(String systemPrompt, Character speaker,
-                                          com.spring.aichat.domain.user.User user,
-                                          TheaterState state,
-                                          boolean justBranched, boolean isLastChapter) {
-        // [Phase III · 작업 3] ModelResolver가 정책 + 캐릭터 우선순위를 통합 결정
-        String model = modelResolver.resolveBatchModel(
-            user, speaker, state, justBranched, isLastChapter);
-
-        log.info("🎭 [BATCH-GEN] model={} | speaker={} | justBranched={} | lastChapter={}",
-            model, speaker.getName(), justBranched, isLastChapter);
-
-        String responseText = openRouterClient.completeJson(
-            model, systemPrompt,
-            "Generate the next batch now.",
-            4000, 0.9
-        );
+    /**
+     * [프롬프트 실험실 3단계] 배치 호출 1회 — 모델·system·user·예산·온도는 호출자({@code TheaterBatchLab})가 정한다.
+     * 운영 코드 경로 값은 종전 리터럴 그대로(리졸버 모델, 코드 system, {@value #BATCH_TRIGGER}, {@value #BATCH_MAX_TOKENS}, 0.9).
+     * 파싱 실패는 종전 문구 "배치 JSON 파싱 실패: …"의 {@code ParseFailed}(ExternalApiException 하위)로 던진다.
+     */
+    private com.spring.aichat.service.promptlab.TheaterBatchLab.Invocation invokeLlm(
+            com.spring.aichat.service.promptlab.TheaterBatchLab.Call call) {
+        OpenRouterClient.JsonCompletion completion = openRouterClient.completeJsonDetailed(
+            call.model(), call.system(), call.user(), call.maxTokens(), call.temperature());
+        String responseText = completion.content();
 
         String cleanJson = extractJson(responseText);
 
         try {
-            return objectMapper.readValue(cleanJson, LlmSceneBatchOutput.class);
+            return new com.spring.aichat.service.promptlab.TheaterBatchLab.Invocation(
+                objectMapper.readValue(cleanJson, LlmSceneBatchOutput.class), completion);
         } catch (JsonProcessingException e) {
             log.warn("🎭 [BATCH-GEN] JSON parse failed, raw response:\n{}", responseText);
-            throw new ExternalApiException("배치 JSON 파싱 실패: " + e.getMessage());
+            throw new com.spring.aichat.service.promptlab.TheaterBatchLab.ParseFailed(
+                "배치 JSON 파싱 실패: " + e.getMessage(), completion);
         }
     }
 
-    private String extractJson(String text) {
+    /** 응답 텍스트 → JSON 본문(코드 펜스·앞뒤 잡음 제거). [3단계] 실험실 시험 경로가 같은 추출을 쓰도록 공개(동작 동일). */
+    public static String extractJson(String text) {
         if (text == null) return "{}";
         String trimmed = text.trim();
         if (trimmed.startsWith("```")) {

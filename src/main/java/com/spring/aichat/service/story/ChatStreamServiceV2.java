@@ -21,17 +21,13 @@ import com.spring.aichat.domain.user.UserRepository;
 import com.spring.aichat.dto.chat.AiJsonOutput;
 import com.spring.aichat.dto.chat.AiJsonOutputV2;
 import com.spring.aichat.dto.chat.SendChatResponse.SceneResponse;
-import com.spring.aichat.dto.openai.OpenAiChatRequest;
 import com.spring.aichat.dto.openai.OpenAiMessage;
 import com.spring.aichat.dto.story.StoryV2Requests.SendStoryV2MessageRequest;
 import com.spring.aichat.dto.story.StoryV2SendResponse;
 import com.spring.aichat.exception.BusinessException;
 import com.spring.aichat.exception.InsufficientEnergyException;
 import com.spring.aichat.exception.NotFoundException;
-import com.spring.aichat.external.LlmCircuitBreaker;
-import com.spring.aichat.external.OpenRouterStreamClient;
 import com.spring.aichat.external.OpenRouterStreamClient.StreamResult;
-import com.spring.aichat.external.LlmCircuitBreaker.TtftTimeoutException;
 import com.spring.aichat.dto.chat.SendChatResponse.LocationTransition;
 import com.spring.aichat.security.PromptInjectionGuard;
 import com.spring.aichat.service.ContentModerationService;
@@ -96,9 +92,6 @@ public class ChatStreamServiceV2 {
     private final ChatLogPersister chatLogPersister;
     private final com.spring.aichat.service.tts.TtsService ttsService;
     private final TransactionTemplate txTemplate;
-    private final OpenRouterStreamClient streamClient;
-    private final com.spring.aichat.external.ClaudeChatStreamClient claudeStreamClient;
-    private final LlmCircuitBreaker llmCircuitBreaker;
     private final ContentModerationService contentModerationService;
     private final PromptInjectionGuard injectionGuard;
     private final com.spring.aichat.service.moderation.ModerationEventService moderationEventService;
@@ -112,6 +105,11 @@ public class ChatStreamServiceV2 {
     // ── V2 신규 의존성 ──
     private final ChatRoomHeroineRepository heroineRepository;
     private final StoryDirectorPromptAssemblerV2 promptAssembler;
+    private final com.spring.aichat.service.prompt.fragment.PromptShadowComparator promptShadow;
+    /** [프롬프트 실험실 1a] 모드별 라이브 스냅샷 + 오버라이드 적용기 — 라이브 버전이 없으면 코드 경로 그대로. */
+    private final com.spring.aichat.service.promptlab.PromptLabRuntime promptLabRuntime;
+    private final com.spring.aichat.service.promptlab.PromptLabAssembler promptLabAssembler;
+    private final com.spring.aichat.service.promptlab.ChatModelChain modelChain;
     private final StoryV2StateRepository storyV2StateRepository;
     private final WorldRoutingService routingService;
     private final HeroineMemoryService heroineMemoryService;
@@ -605,13 +603,23 @@ public class ChatStreamServiceV2 {
         // 시스템 프롬프트 빌딩
         // [D-5b] 서사 나침반 — 열린 thread 로드(없으면 빈 리스트)
         java.util.List<String> openThreads = loadOpenThreads(room.getId());
-        SystemPromptPayload systemPrompt = promptAssembler.assemble(
-            room, room.getUser(), routedSpeakerId, worldMemory, effectiveSecretMode, openingMode, openThreads);
+        // [프롬프트 실험실 1a] 턴 시작에 라이브 스냅샷을 한 번만 잡는다(이 턴은 폴백까지 같은 버전).
+        //   스냅샷이 없으면 아래 codePath 그대로 = 지금 경로(섀도 대조 포함). 있으면 오버라이드로 조립하고 섀도는 건너뛴다.
+        //   실험실 조립이 어떤 예외로 실패해도 이 턴만 codePath로 재조립.
+        final String ragMemory = worldMemory;
+        final com.spring.aichat.service.promptlab.PromptLabRuntime.LiveSnapshot promptLabLive =
+            promptLabRuntime.snapshot(com.spring.aichat.service.promptlab.PromptLabCatalog.STORY);
+        com.spring.aichat.service.promptlab.PromptLabAssembler.Result<SystemPromptPayload> assembled = promptLabAssembler.story(promptLabLive, room, room.getUser(), routedSpeakerId,
+            ragMemory, effectiveSecretMode, openingMode, openThreads,
+            // [프롬프트 실험실 0d] 섀도 대조 — 동결 오라클과 바이트 비교. 불일치면 오라클 결과를 대신 쓴다(유저 영향 0).
+            () -> promptShadow.compareStory(
+                room, room.getUser(), routedSpeakerId, ragMemory, effectiveSecretMode, openingMode, openThreads,
+                promptAssembler.assemble(
+                    room, room.getUser(), routedSpeakerId, ragMemory, effectiveSecretMode, openingMode, openThreads)));
+        SystemPromptPayload systemPrompt = assembled.payload();
 
         List<OpenAiMessage> messages = buildMessageHistoryV2(
             room.getId(), systemPrompt, systemActionInjection);
-
-        String model = boostModeResolver.resolveModel(room.getUser());
 
         Set<String> sanitizerSpeakers = collectSanitizerSpeakers(room);
         java.util.List<com.spring.aichat.domain.character.Character> expressionCharacters = heroineRepository.findByChatRoom_Id(room.getId()).stream().map(ChatRoomHeroine::getCharacter).filter(java.util.Objects::nonNull).toList();
@@ -638,64 +646,23 @@ public class ChatStreamServiceV2 {
         // event_meta 콜백은 V2에서 미사용 (event_status 필드 폐기)
         Consumer<String> onEventStatus = ignored -> { /* no-op for V2 */ };
 
-        // [Claude 직결 1차] 성공하면 끝. 실패·크레딧 소진·시크릿 모드면 아래 OpenRouter 경로를 그대로 탄다
-        com.spring.aichat.external.ClaudeChatStreamClient.Attempt claudeAttempt = claudeStreamClient.tryStream(
-            Boolean.TRUE.equals(room.getUser().getBoostMode()), effectiveSecretMode,
-            messages, 8192, onFirstScene, onEventStatus);
-        // Claude가 first_scene을 이미 내보낸 뒤 끊겼다면 폴백은 다시 쏘지 않는다(중복 표시 방지)
-        final Consumer<String> orFirstScene = claudeAttempt.firstSceneEmitted() ? s -> { } : onFirstScene;
-        final Consumer<String> orEventStatus = claudeAttempt.eventStatusEmitted() ? s -> { } : onEventStatus;
-
-        // decide()는 HALF_OPEN 프로브 슬롯을 점유하는 부수효과가 있다 — OpenRouter를 실제로 탈 때만 부른다.
-        final LlmCircuitBreaker.ProviderDecision decision = claudeAttempt.succeeded() ? null : llmCircuitBreaker.decide();
-        if (decision != null) {
-            log.info("🔌 [V2-CIRCUIT] provider={}, deadline={}ms, roomId={}",
-                decision.provider(), decision.ttftDeadlineMs(), room.getId());
-        }
-
-        // LLM 스트림 + Circuit Breaker (V1 패턴 충실 재현)
-        StreamResult streamResult;
-        if (claudeAttempt.succeeded()) {
-            streamResult = claudeAttempt.result();
-        } else try {
-            Map<String, Object> providerRouting = Map.of(
-                "order", List.of(decision.provider()),
-                "allow_fallbacks", false
-            );
-            OpenAiChatRequest req = new OpenAiChatRequest(
-                model, messages, 0.8, true, 0.3, 0.15, providerRouting,
-                Map.of("type", "json_object"), 8192);  // [Q2-Fix] 멀티씬+system_updates 한글 JSON 여유 — 잘림 방지
-            streamResult = streamClient.streamCompletion(
-                req, orFirstScene, orEventStatus, decision.ttftDeadlineMs());
-            if (decision.isPrimary()) {
-                llmCircuitBreaker.recordSuccess(streamResult.ttft());
-            }
-        } catch (TtftTimeoutException ttftEx) {
-            llmCircuitBreaker.recordFailure(ttftEx.getDeadlineMs());
-            log.warn("🔄 [V2-CIRCUIT] TTFT timeout → Vertex fallback | deadline={}ms",
-                ttftEx.getDeadlineMs());
-            try {
-                Map<String, Object> fb = Map.of(
-                    "order", List.of(LlmCircuitBreaker.PROVIDER_VERTEX),
-                    "allow_fallbacks", false);
-                OpenAiChatRequest fbReq = new OpenAiChatRequest(
-                    model, messages, 0.8, true, 0.3, 0.15, fb,
-                    Map.of("type", "json_object"), 8192);  // [Q2-Fix]
-                streamResult = streamClient.streamCompletion(fbReq, orFirstScene, orEventStatus, 0);
-                log.info("✅ [V2-CIRCUIT] Vertex fallback OK | TTFT={}ms", streamResult.ttft());
-            } catch (Exception fbEx) {
-                log.error("❌ [V2-CIRCUIT] Vertex fallback failed | roomId={}", room.getId(), fbEx);
-                compensateFullRollback(rollbackCtx);
-                sendSseError(emitter, "LLM_ERROR", "AI 응답 생성 실패 (폴백 포함)");
-                return null;
-            }
-        } catch (Exception e) {
-            if (decision.isPrimary()) llmCircuitBreaker.recordFailure(-1);
-            log.error("[V2-LLM] stream failed | roomId={}", room.getId(), e);
+        // [프롬프트 실험실 1b] 모델 체인: Claude 직결 1차(칸에 있으면) → OpenRouter(서킷 라우팅이면 AI Studio→Vertex, V1 패턴)
+        //   칸 = (시크릿, 부스트). 라이브 설정이 없으면 칸 실효값 = 코드 기본값이라 예전 리터럴과 바이트 동일
+        //   (Claude: properties·8192(+4096), OpenRouter: openai.model|pro-model·0.8/0.3/0.15·json_object·8192 — [Q2-Fix] 잘림 방지).
+        //   조립이 실제로 적용한 스냅샷(assembled.applied())을 쓴다 — 실험실 조립이 실패해 코드 경로로 돌아간 턴은 칸도 코드 기본값(턴 전체가 한 버전).
+        com.spring.aichat.service.promptlab.ChatModelChain.Outcome llm = modelChain.run(
+            com.spring.aichat.service.promptlab.PromptLabCatalog.STORY, assembled.applied(),
+            effectiveSecretMode, Boolean.TRUE.equals(room.getUser().getBoostMode()),
+            messages, onFirstScene, onEventStatus, room.getId(), "V2");
+        if (!llm.ok()) {
+            modelChain.record(llm, null);   // [프롬프트 실험실 1c] 실행 기록(비동기 큐, 예외 없음)
             compensateFullRollback(rollbackCtx);
-            sendSseError(emitter, "LLM_ERROR", "AI 응답 생성 실패");
+            sendSseError(emitter, "LLM_ERROR",
+                llm.failure() == com.spring.aichat.service.promptlab.ChatModelChain.Failure.FALLBACK_FAILED
+                    ? "AI 응답 생성 실패 (폴백 포함)" : "AI 응답 생성 실패");
             return null;
         }
+        StreamResult streamResult = llm.result();
 
         // JSON 파싱
         AiJsonOutputV2 aiOutput;
@@ -705,6 +672,7 @@ public class ChatStreamServiceV2 {
             aiOutput = objectMapper.readValue(cleanJson, AiJsonOutputV2.class);
         } catch (JsonProcessingException e) {
             log.error("[V2-PARSE] failed: {}", streamResult.fullResponse(), e);
+            modelChain.record(llm, false);   // [프롬프트 실험실 1c] 파싱 실패 기록
             compensateFullRollback(rollbackCtx);
             sendSseError(emitter, "PARSE_ERROR", "AI 응답 형식 오류");
             return null;
@@ -712,10 +680,12 @@ public class ChatStreamServiceV2 {
 
         if (aiOutput.scenes() == null || aiOutput.scenes().isEmpty()) {
             log.error("[V2-PARSE] empty scenes | roomId={}", room.getId());
+            modelChain.record(llm, false);   // [프롬프트 실험실 1c] 빈 씬도 파싱 실패로 기록
             compensateFullRollback(rollbackCtx);
             sendSseError(emitter, "PARSE_ERROR", "AI 응답에 씬이 없습니다.");
             return null;
         }
+        modelChain.record(llm, true);   // [프롬프트 실험실 1c] 실행 기록(비동기 큐, 예외 없음)
 
         // 모든 씬 변환 + sanitize
         List<SceneResponse> sceneResponses = aiOutput.scenes().stream()
@@ -790,6 +760,27 @@ public class ChatStreamServiceV2 {
             if (name != null && !name.isBlank()) names.add(name.trim());
         }
         return names;
+    }
+
+    /**
+     * [프롬프트 실험실 1단계 수리 · 리뷰 중-3] 어드민 미리보기·시험 호출용 — 운영 턴과 같은 시크릿 실효 판정(resolveSecretMode — 월드 시크릿 허용·접근권 포함).
+     * <b>읽기 전용</b>(방 플래그 + 접근권 조회). 시험 경로가 시크릿 방 대화를 일반 칸(Claude)으로 보내지 않게 칸과 맞춰 본다.
+     */
+    public boolean labEffectiveSecret(ChatRoom room) {
+        return resolveSecretMode(room);
+    }
+
+    /**
+     * [프롬프트 실험실 1c] 어드민 시험 호출용 — 운영 턴과 같은 메시지 조립부. <b>읽기 전용</b>(대화 기록 조회만).
+     * 액션 주입은 없다(시험 메시지는 수집기가 유저 턴으로 붙인다).
+     */
+    public List<OpenAiMessage> labPreviewMessagesV2(Long roomId, SystemPromptPayload sysPrompt) {
+        return buildMessageHistoryV2(roomId, sysPrompt, null);
+    }
+
+    /** [프롬프트 실험실 1c] 미리보기·dry-run용 열린 서사 스레드 — 읽기 전용(턴과 같은 조회). */
+    public java.util.List<String> labOpenThreads(Long roomId) {
+        return loadOpenThreads(roomId);
     }
 
     private List<OpenAiMessage> buildMessageHistoryV2(Long roomId, SystemPromptPayload sysPrompt,
