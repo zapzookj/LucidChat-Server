@@ -7,6 +7,8 @@ import com.spring.aichat.domain.illustration.SceneIllustration;
 import com.spring.aichat.domain.illustration.SceneIllustrationRepository;
 import com.spring.aichat.domain.user.EnergySplit;
 import com.spring.aichat.dto.chat.AiJsonOutput;
+import com.spring.aichat.external.FalGptEmotionEditClient;
+import com.spring.aichat.external.FalSceneEditClient;
 import com.spring.aichat.external.SceneComfyClient;
 
 import lombok.extern.slf4j.Slf4j;
@@ -51,13 +53,23 @@ public class SceneRenderService {
      * 채팅 SSE 스레드에서 동기 실행되던 크리티컬. 전용 풀로 채팅 스트림과 격리.
      */
     private final java.util.concurrent.Executor sceneRenderExecutor;
+    // [2026-12-10 docs/68 · 결정 §O] 일반 방 i2i 경로
+    private final FalSceneEditClient falSceneClient;
+    private final SceneI2iPromptAssembler i2iAssembler;
+
+    /** i2i 폴링 — medium 실측 14.6~28.5초(docs/68 §9-3). 큐 적체 여유를 둔 상한. 고아 스윕(20분)보다 짧아야 한다. */
+    private static final long I2I_POLL_INTERVAL_MS = 1500L;
+    private static final long I2I_TIMEOUT_MS = 5 * 60 * 1000L;
 
     public SceneRenderService(SceneIllustrationProperties props, ScenePromptAssembler assembler,
                               SceneWorkflowFactory workflowFactory, SceneComfyClient comfyClient,
                               SceneAssetService assetService, SceneRenderWriteService writeService,
                               SceneIllustrationRepository repository,
                               @org.springframework.beans.factory.annotation.Qualifier("sceneRenderExecutor")
-                              java.util.concurrent.Executor sceneRenderExecutor) {
+                              java.util.concurrent.Executor sceneRenderExecutor,
+                              FalSceneEditClient falSceneClient, SceneI2iPromptAssembler i2iAssembler) {
+        this.falSceneClient = falSceneClient;
+        this.i2iAssembler = i2iAssembler;
         this.props = props;
         this.assembler = assembler;
         this.workflowFactory = workflowFactory;
@@ -68,9 +80,19 @@ public class SceneRenderService {
         this.sceneRenderExecutor = sceneRenderExecutor;
     }
 
-    /** 씬 렌더 트랙 가동 가능 여부 — 배선 지점의 단일 게이트. */
+    /** 씬 렌더 트랙 가동 가능 여부 — 둘 중 한 경로라도 가동이면 true. 방별 경로 판정은 {@link #runpodReady()}·{@link #i2iReady()}. */
     public boolean ready() {
-        return props.ready() && comfyClient.configured();
+        return runpodReady() || i2iReady();
+    }
+
+    /** RunPod(태그) 경로 — 시크릿 방·배경 전용 씬·인밴드 자동 경로. */
+    public boolean runpodReady() {
+        return props.ready() && comfyClient != null && comfyClient.configured();
+    }
+
+    /** [2026-12-10 docs/68] i2i 경로 — 일반(비시크릿) 방 전용. 노브 {@code illustration.scene.i2i.enabled} + fal 키. */
+    public boolean i2iReady() {
+        return props.isEnabled() && props.i2i().isEnabled() && falSceneClient != null && falSceneClient.configured();
     }
 
     /**
@@ -78,7 +100,8 @@ public class SceneRenderService {
      * 매턴 resolveForTurn 배선(V1 ChatStreamService)은 {@code trigger=auto}일 때만 살아난다.
      */
     public boolean autoReady() {
-        return ready() && props.isAutoTrigger();
+        // 자동 경로는 RunPod 전용 — i2i만 켜진 환경에서 RunPod 미설정 렌더가 매턴 실패하지 않게
+        return runpodReady() && props.isAutoTrigger();
     }
 
     /** 프론트 폴링/네비게이션 응답용 뷰. */
@@ -188,7 +211,29 @@ public class SceneRenderService {
     public SceneView submitManual(Long roomId, List<Character> cast,
                                   AiJsonOutput.SceneIllustrationSpec spec, int turnIndex,
                                   boolean sfw, Long requestedBy, EnergySplit charge,
-                                  Boolean userMale) {
+                                  Boolean userMale, java.util.Map<Long, String> referenceUrls) {
+        // [2026-12-10 docs/68] i2i — 호출측이 일반 방 + i2i 가동일 때만 참조 맵을 넘긴다(null = RunPod).
+        //   참조로 쓸 인물이 없으면(배경 전용 씬) RunPod 경로로 내려간다.
+        if (sfw && referenceUrls != null && !referenceUrls.isEmpty()) {
+            I2iPlan i2i = planI2i(cast, spec, referenceUrls);
+            if (i2i != null) {
+                SceneIllustration pending = repository.save(SceneIllustration.pendingManual(
+                    roomId, turnIndex, i2i.sceneHash(), i2i.prompt(), requestedBy, charge));
+                try {
+                    sceneRenderExecutor.execute(() -> renderI2i(pending.getId(), i2i, roomId, turnIndex));
+                } catch (java.util.concurrent.RejectedExecutionException e) {
+                    writeService.failRender(pending.getId(), "씬 렌더 풀 포화 — 렌더 유실");
+                    throw new RenderPoolSaturatedException(e);
+                }
+                log.info("[SCENE-RENDER] i2i 수동 제출: roomId={} turn={} illustrationId={} refs={} by={}",
+                    roomId, turnIndex, pending.getId(), i2i.referenceUrls().size(), requestedBy);
+                return SceneView.of(pending);
+            }
+        }
+        if (!runpodReady()) {
+            // 차감 전에 호출측이 막는 조건 — 여기 오면 동기 예외로 호출측이 환불한다
+            throw new IllegalStateException("RunPod 씬 경로 미설정");
+        }
         SceneRenderPlan plan = planRender(cast, spec, sfw, userMale);
         SceneIllustration pending = repository.save(SceneIllustration.pendingManual(
             roomId, turnIndex, plan.sceneHash(), plan.prompt().fullPrompt(),
@@ -281,6 +326,126 @@ public class SceneRenderService {
         ScenePromptAssembler.ScenePrompt prompt = assembler.assemble(location, action, actors, sfw);
         String sceneHash = sha256(location + "##" + action + "##" + castKey);
         return new SceneRenderPlan(prompt, sceneHash);
+    }
+
+    /**
+     * [2026-12-10 docs/68] i2i 계획 — 참조 이미지 순서·프롬프트·scene_hash.
+     * 등장 인물은 디렉터 cast의 히로인(이름 일치·참조 보유) 순서, 없으면 캐스트 중 참조 보유 인물. 최대 2명(화면 인원 규약).
+     *
+     * @return 참조로 쓸 인물이 없으면 null(호출측이 RunPod로 내린다)
+     */
+    public I2iPlan planI2i(List<Character> cast, AiJsonOutput.SceneIllustrationSpec spec,
+                           java.util.Map<Long, String> referenceUrls) {
+        Map<String, Character> byName = cast.stream()
+            .collect(Collectors.toMap(c -> c.getName().toLowerCase(Locale.ROOT), c -> c, (a, b) -> a));
+        java.util.LinkedHashMap<Long, Character> chosen = new java.util.LinkedHashMap<>();
+        if (spec != null && spec.cast() != null) {
+            for (AiJsonOutput.SceneCast c : spec.cast()) {
+                if (c.isUser() || c.ref() == null) continue;
+                Character hero = byName.get(c.ref().toLowerCase(Locale.ROOT));
+                if (hero != null && referenceUrls.get(hero.getId()) != null) chosen.putIfAbsent(hero.getId(), hero);
+            }
+        }
+        if (chosen.isEmpty()) {
+            for (Character hero : cast) {
+                if (referenceUrls.get(hero.getId()) != null) chosen.putIfAbsent(hero.getId(), hero);
+            }
+        }
+        if (chosen.isEmpty()) return null;
+        List<Character> refs = chosen.values().stream().limit(MAX_I2I_REFERENCES).toList();
+        List<String> urls = refs.stream().map(h -> referenceUrls.get(h.getId())).toList();
+        List<String> names = refs.stream().map(Character::getName).toList();
+        String prompt = i2iAssembler.assemble(names, spec);
+        String sceneHash = sha256("i2i##" + String.join(",", urls) + "##" + prompt);
+        return new I2iPlan(prompt, urls, sceneHash);
+    }
+
+    public record I2iPlan(String prompt, List<String> referenceUrls, String sceneHash) {}
+
+    private static final int MAX_I2I_REFERENCES = 2;
+
+    /**
+     * [2026-12-10 docs/68] i2i 렌더 — fal 큐 제출 → 영수증 저장 → 폴링 → 결과를 서비스 스토리지로 복사.
+     * 모호한 제출 실패는 재시도하지 않는다(이중 과금 방지) — 실패는 failRender가 환불.
+     */
+    void renderI2i(Long illustrationId, I2iPlan plan, Long roomId, int turnIndex) {
+        if (repository.findById(illustrationId).map(SceneIllustration::isTerminal).orElse(true)) {
+            log.info("[SCENE-RENDER] 종결 행 i2i 스킵(스윕 회수분): illustrationId={}", illustrationId);
+            return;
+        }
+        if (falSceneClient == null || !falSceneClient.configured()) {
+            writeService.failRender(illustrationId, "fal 키 미설정");
+            return;
+        }
+        long started = System.currentTimeMillis();
+        try {
+            SceneIllustrationProperties.I2i cfg = props.i2i();
+            FalSceneEditClient.Receipt receipt = falSceneClient.submit(cfg.modelOrDefault(),
+                FalSceneEditClient.input(plan.prompt(), plan.referenceUrls(), cfg.qualityOrDefault(),
+                    cfg.widthOrDefault(), cfg.heightOrDefault()));
+            writeService.markSubmitted(illustrationId, receipt.requestId());
+            log.info("[SCENE-RENDER] i2i 제출 illustrationId={} falRequest={}", illustrationId, receipt.requestId());
+
+            long deadline = started + I2I_TIMEOUT_MS;
+            String last = "";
+            while (System.currentTimeMillis() < deadline) {
+                sleep(I2I_POLL_INTERVAL_MS);
+                if (Thread.currentThread().isInterrupted()) {
+                    // 종료 중(shutdownNow) — 조회 예외를 삼키며 기한까지 헛돌지 않게 즉시 종결(환불)
+                    writeService.failRender(illustrationId, "i2i 중단(서버 종료)");
+                    return;
+                }
+                String status;
+                try {
+                    status = falSceneClient.status(receipt);
+                } catch (FalGptEmotionEditClient.ProviderFailure e) {
+                    throw e;
+                } catch (Exception e) {
+                    // 조회 일시 오류 — 영수증이 있으니 기한 안에서 계속 조회(제출 재시도와 다르다)
+                    log.warn("[SCENE-RENDER] i2i 상태 조회 실패(재조회) illustrationId={}: {}", illustrationId, e.getMessage());
+                    continue;
+                }
+                if (!status.equals(last)) {
+                    log.info("[SCENE-RENDER] i2i falRequest={} status={} ({}ms)", receipt.requestId(), status,
+                        System.currentTimeMillis() - started);
+                    last = status;
+                }
+                if ("COMPLETED".equals(status)) {
+                    // 결과 조회·복사는 재과금이 없는 GET — 일시 오류로 이미 과금된 결과를 버리지 않게 몇 번 더 시도
+                    String publicUrl = fetchAndStoreWithRetry(receipt, roomId, turnIndex, illustrationId);
+                    writeService.completeRender(illustrationId, publicUrl);
+                    log.info("[SCENE-RENDER] i2i 완료 illustrationId={} {}ms url={}", illustrationId,
+                        System.currentTimeMillis() - started, publicUrl);
+                    return;
+                }
+            }
+            writeService.failRender(illustrationId, "i2i 타임아웃(" + I2I_TIMEOUT_MS / 1000 + "s, 마지막 상태 " + last + ")");
+        } catch (FalGptEmotionEditClient.RequestRejected e) {
+            log.warn("[SCENE-RENDER] i2i 거절 illustrationId={} reason={}", illustrationId, e.reason());
+            writeService.failRender(illustrationId, "i2i 거절: " + e.reason());
+        } catch (Exception e) {
+            log.error("[SCENE-RENDER] i2i 예외 illustrationId={}: {}", illustrationId, e.getMessage());
+            writeService.failRender(illustrationId, "i2i 예외: " + e.getMessage());
+        }
+    }
+
+    private static final int I2I_RESULT_ATTEMPTS = 3;
+
+    private String fetchAndStoreWithRetry(FalSceneEditClient.Receipt receipt, Long roomId, int turnIndex,
+                                          Long illustrationId) throws Exception {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                String source = falSceneClient.resultImageUrl(receipt);
+                return assetService.storeScene(source, roomId, turnIndex);
+            } catch (FalGptEmotionEditClient.ProviderFailure e) {
+                throw e;   // 결과 거절·형식 오류는 재시도해도 같다
+            } catch (Exception e) {
+                if (attempt >= I2I_RESULT_ATTEMPTS || Thread.currentThread().isInterrupted()) throw e;
+                log.warn("[SCENE-RENDER] i2i 결과 저장 재시도 {}/{} illustrationId={}: {}",
+                    attempt, I2I_RESULT_ATTEMPTS, illustrationId, e.getMessage());
+                sleep(2000L * attempt);
+            }
+        }
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

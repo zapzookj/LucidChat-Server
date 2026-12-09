@@ -57,20 +57,18 @@ public class SceneDirectorService {
      * @param cast         현재 씬에 등장 가능한 히로인(같은 공간) — 빈 리스트면 배경 전용 씬
      * @param locationText 현재 장소 표시명/키 (nullable)
      * @param sfw          비시크릿 방이면 true — 수위 지시(강제 자체는 ScenePromptAssembler의 게이트가 담당)
+     * @param userMale     [2026-08-04 페르소나] 방 페르소나 스냅샷 성별
+     * @param prose        [2026-12-10 docs/68] i2i 경로 방이면 true
+     *
+     * [2026-08-04 페르소나] userMale — 방 페르소나 스냅샷 성별(기본 남성 폴백 유지).
+     * [2026-12-10 docs/68] prose — i2i 경로 방이면 true: 태그 스펙에 더해 자연어 장면 묘사(scene_prose)를 요구한다.
      */
     public AiJsonOutput.SceneIllustrationSpec composeSpec(List<ChatLogDocument> recentLogs,
                                                           List<Character> cast,
-                                                          String locationText, boolean sfw) {
-        return composeSpec(recentLogs, cast, locationText, sfw, true);
-    }
-
-    /** [2026-08-04 페르소나] userMale — 방 페르소나 스냅샷 성별(기본 남성 폴백 유지). */
-    public AiJsonOutput.SceneIllustrationSpec composeSpec(List<ChatLogDocument> recentLogs,
-                                                          List<Character> cast,
                                                           String locationText, boolean sfw,
-                                                          boolean userMale) {
+                                                          boolean userMale, boolean prose) {
         String model = props.director().modelOrDefault(fallbackModel);
-        String system = buildSystemPrompt(cast, sfw, userMale);
+        String system = buildSystemPrompt(cast, sfw, userMale) + (prose ? PROSE_INSTRUCTION : "");
         String user = buildContextBlock(recentLogs, locationText);
 
         String raw = openRouterClient.completeJson(
@@ -111,12 +109,30 @@ public class SceneDirectorService {
         if (valid.size() == spec.cast().size()) return spec;
         log.info("[SCENE-DIRECTOR] 명단 밖 cast {}건 제거", spec.cast().size() - valid.size());
         return new AiJsonOutput.SceneIllustrationSpec(
-            spec.locationDescription(), spec.actionDescription(), valid);
+            spec.locationDescription(), spec.actionDescription(), valid, spec.sceneProse());
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  프롬프트 — L1 다중인물 규약 전문 (docs/09 §A-1 디오라마 실측 확정)
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /**
+     * [2026-12-10 docs/68] i2i 방 추가 지시 — 참조 이미지 기반 편집 모델(GPT Image 2.5)은 태그보다 자연어를 따른다.
+     * 외형·의상은 참조 이미지가 담당하므로 묘사하지 않게 한다(재디자인 방지). 수위 꼬리말은 SceneI2iPromptAssembler가 덧붙인다.
+     */
+    static final String PROSE_INSTRUCTION = """
+
+        ## Natural-language brief (REQUIRED for this room)
+        Add one more field to the same JSON object:
+          "scene_prose": "2-4 plain English sentences briefing an illustrator on this exact moment"
+        - Say where everyone is, what each person is doing, their facial expressions, the camera angle/framing,
+          and the setting with lighting and time of day. Concrete, visual, present tense.
+        - Refer to each heroine by her exact listed name. Do NOT describe heroines' face, hair, eyes, body or
+          outfit design — those come from reference images. Mentioning what they hold or how their clothes move is fine.
+        - The user, if on screen, is "a man" / "a woman" (per the gender above) seen from behind or with the head
+          out of frame — never their face. With pov framing, write it as the viewer's first-person view and do not draw the user.
+        - At most 2 people on screen. Wholesome, all-ages framing.
+        """;
 
     private String buildSystemPrompt(List<Character> cast, boolean sfw, boolean userMale) {
         // [2026-08-04 남캐] 성별 힌트 동봉 — 디렉터가 cast.gender를 정확히 산출하게

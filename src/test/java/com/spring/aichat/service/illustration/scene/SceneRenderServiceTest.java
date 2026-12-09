@@ -20,7 +20,7 @@ class SceneRenderServiceTest {
 
     private final ScenePromptAssembler assembler = new ScenePromptAssembler();
     private final SceneRenderService service =
-        new SceneRenderService(props(false, null), assembler, null, null, null, null, null, null);
+        new SceneRenderService(props(false, null), assembler, null, null, null, null, null, null, null, null);
 
     private static SceneIllustrationProperties props(boolean enabled, Boolean tipoEnabled) {
         return new SceneIllustrationProperties(enabled, null,
@@ -60,7 +60,7 @@ class SceneRenderServiceTest {
                 new AiJsonOutput.SceneCast("미아", "heroine", "female", "gritted teeth", "leaning forward"),
                 new AiJsonOutput.SceneCast("준", "heroine", "male", "smirk", "elbow rest"),
                 new AiJsonOutput.SceneCast("유나", "heroine", "female", "neutral", "crossed arms, standing, watching")
-            )));
+            ), null));
 
         SceneRenderService.SceneRenderPlan plan = service.planRender(List.of(mia, jun, yuna), o, true, null);
         ScenePromptAssembler.ScenePrompt p = plan.prompt();
@@ -96,7 +96,7 @@ class SceneRenderServiceTest {
         AiJsonOutput o = out(false, new AiJsonOutput.SceneIllustrationSpec("bedroom, night", "hug",
             List.of(
                 new AiJsonOutput.SceneCast("미아", "heroine", null, "blush", "arms around neck"),
-                new AiJsonOutput.SceneCast("user", "user", null, null, "from behind"))));
+                new AiJsonOutput.SceneCast("user", "user", null, null, "from behind")), null));
 
         ScenePromptAssembler.ScenePrompt p = service.planRender(List.of(mia), o, true, null).prompt();
         assertFalse(p.tipoFull());
@@ -118,7 +118,7 @@ class SceneRenderServiceTest {
         AiJsonOutput o = out(false, new AiJsonOutput.SceneIllustrationSpec("bedroom, night", "hug",
             List.of(
                 new AiJsonOutput.SceneCast("미아", "heroine", null, "blush", "arms around neck"),
-                new AiJsonOutput.SceneCast("user", "user", null, null, "pov, from behind"))));
+                new AiJsonOutput.SceneCast("user", "user", null, null, "pov, from behind")), null));
 
         ScenePromptAssembler.ScenePrompt p = service.planRender(List.of(mia), o, true, null).prompt();
 
@@ -140,7 +140,7 @@ class SceneRenderServiceTest {
             "pov, holding hands",
             List.of(
                 new AiJsonOutput.SceneCast("미아", "heroine", "female", "smile", "sitting"),
-                new AiJsonOutput.SceneCast("user", "user", "male", null, "sitting across"))));
+                new AiJsonOutput.SceneCast("user", "user", "male", null, "sitting across")), null));
 
         ScenePromptAssembler.ScenePrompt p = service.planRender(List.of(mia), o, true, null).prompt();
         assertTrue(p.tipoFull());
@@ -158,7 +158,7 @@ class SceneRenderServiceTest {
         AiJsonOutput o = out(false, new AiJsonOutput.SceneIllustrationSpec("bedroom, night", "hug",
             List.of(
                 new AiJsonOutput.SceneCast("미아", "heroine", null, "blush", "arms around neck"),
-                new AiJsonOutput.SceneCast("user", "user", null, null, "from behind"))));
+                new AiJsonOutput.SceneCast("user", "user", null, null, "from behind")), null));
 
         ScenePromptAssembler.ScenePrompt p = service.planRender(List.of(mia), o, true, null).prompt();
         assertFalse(p.tipoFull());
@@ -177,7 +177,7 @@ class SceneRenderServiceTest {
         Character mia = heroine("미아", "silver hair, red eyes, miko");
 
         AiJsonOutput o = out(false, new AiJsonOutput.SceneIllustrationSpec("shrine, autumn leaves", "holding broom",
-            List.of(new AiJsonOutput.SceneCast("미아", "heroine", "female", "expressionless", "standing"))));
+            List.of(new AiJsonOutput.SceneCast("미아", "heroine", "female", "expressionless", "standing")), null));
 
         ScenePromptAssembler.ScenePrompt p = service.planRender(List.of(mia), o, true, null).prompt();
         assertTrue(p.tipoFull());

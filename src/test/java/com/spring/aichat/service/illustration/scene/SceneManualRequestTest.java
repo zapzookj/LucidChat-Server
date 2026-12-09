@@ -23,7 +23,7 @@ class SceneManualRequestTest {
         null, new ObjectMapper(), props("manual"), "google/gemini-3-flash-preview");
 
     private static SceneIllustrationProperties props(String trigger) {
-        return new SceneIllustrationProperties(true, trigger, null, null, null, null);
+        return new SceneIllustrationProperties(true, trigger, null, null, null, null, null);
     }
 
     private static Character heroine(String name, String appearanceTags) {
@@ -120,14 +120,14 @@ class SceneManualRequestTest {
     @DisplayName("씬 디렉터 스펙을 직접 planRender에 태워도 L1 규약 산출이 동일하다")
     void planRenderAcceptsSpecDirectly() {
         SceneRenderService service = new SceneRenderService(
-            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null);
+            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null, null, null);
         Character mia = heroine("미아", "pink hair, twintails");
 
         // [2026-08-07 pov 픽스] 유저 pose "pov"는 정규화 대상 — 씬 레이어 이동+유저 제외가 신계약
         AiJsonOutput.SceneIllustrationSpec spec = new AiJsonOutput.SceneIllustrationSpec(
             "cafe interior", "sitting, holding hands",
             List.of(new AiJsonOutput.SceneCast("미아", "heroine", "female", "smile", "sitting"),
-                    new AiJsonOutput.SceneCast("user", "user", "male", "", "pov")));
+                    new AiJsonOutput.SceneCast("user", "user", "male", "", "pov")), null);
 
         // [E-2.15] userMale=null = 스냅샷 미지정 → 종전대로 LLM cast.gender 폴백(이 테스트의 계약 유지)
         SceneRenderService.SceneRenderPlan plan = service.planRender(List.of(mia), spec, true, null);
@@ -146,14 +146,14 @@ class SceneManualRequestTest {
         return new AiJsonOutput.SceneIllustrationSpec(
             "cafe interior", "standing side by side",
             List.of(new AiJsonOutput.SceneCast("미아", "heroine", "female", "smile", "standing"),
-                    new AiJsonOutput.SceneCast("user", "user", llmGender, "", "standing")));
+                    new AiJsonOutput.SceneCast("user", "user", llmGender, "", "standing")), null);
     }
 
     @Test
     @DisplayName("페르소나 스냅샷이 LLM cast.gender를 덮는다 — 여성 페르소나는 남성으로 렌더되지 않는다")
     void personaSnapshotOverridesLlmGender() {
         SceneRenderService service = new SceneRenderService(
-            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null);
+            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null, null, null);
         Character mia = heroine("미아", "pink hair, twintails");
 
         // LLM은 male이라 했지만 방의 페르소나 스냅샷은 female이다 → 스냅샷이 이긴다
@@ -171,7 +171,7 @@ class SceneManualRequestTest {
     @DisplayName("castKey가 유저 성별을 반영한다 — 페르소나 성별을 바꾸면 옛 렌더가 재사용되지 않는다")
     void sceneHashChangesWithPersonaGender() {
         SceneRenderService service = new SceneRenderService(
-            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null);
+            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null, null, null);
         Character mia = heroine("미아", "pink hair, twintails");
 
         String femaleHash = service.planRender(List.of(mia), specWithUser("male"), true, false).sceneHash();
@@ -186,7 +186,7 @@ class SceneManualRequestTest {
     @DisplayName("스냅샷 미지정(null)이면 종전대로 LLM cast.gender 폴백")
     void nullSnapshotFallsBackToLlmGender() {
         SceneRenderService service = new SceneRenderService(
-            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null);
+            props("manual"), new ScenePromptAssembler(), null, null, null, null, null, null, null, null);
         Character mia = heroine("미아", "pink hair, twintails");
 
         String tags = service.planRender(List.of(mia), specWithUser("male"), true, null)

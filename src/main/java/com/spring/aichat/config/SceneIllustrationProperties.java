@@ -37,7 +37,8 @@ public record SceneIllustrationProperties(
     Integer energyCost,
     Director director,
     Runpod runpod,
-    Generation generation
+    Generation generation,
+    I2i i2i
 ) {
     // 생성자가 2개(정식+테스트 편의)라 바인딩 대상을 명시 — 미지정 시 Spring이 JavaBean
     // 바인딩으로 폴백해 '기본 생성자 없음' 기동 실패 (2026-07-31 실측)
@@ -46,11 +47,40 @@ public record SceneIllustrationProperties(
         if (director == null) director = new Director(null, null, null);
         if (runpod == null) runpod = new Runpod(null, null);
         if (generation == null) generation = new Generation(null, null, null, null, null);
+        if (i2i == null) i2i = new I2i(null, null, null, null, null, null);
     }
 
     /** 테스트/하위 호환 편의 생성자 — 트리거·과금 노브 기본값(manual/5). */
     public SceneIllustrationProperties(Boolean enabled, Runpod runpod, Generation generation) {
-        this(enabled, null, null, null, runpod, generation);
+        this(enabled, null, null, null, runpod, generation, null);
+    }
+
+    /**
+     * [2026-12-10 docs/68 · 결정 §O] 일반(비시크릿) 방 씬 일러 i2i 경로 — 캐릭터 스탠딩을 참조 이미지로
+     * fal GPT Image 2.5 edit에 넘긴다(종원 확정: {@code openai/gpt-image-2.5/sunburst/edit} · {@code quality: medium}).
+     * 시크릿 방·배경 전용 씬은 RunPod 경로 그대로.
+     *
+     * <p><b>기본 꺼짐</b>({@code SCENE_I2I_ENABLED}) — 켜기 전까지 현행 동작과 같다. fal 키는 {@code fal.api-key}를 공유한다.
+     *
+     * @param referenceBaseUrl 공식 캐릭터 스탠딩 CDN 베이스(FE {@code VITE_ASSET_BASE_URL}과 같은 값).
+     *                         UGC는 캐릭터의 {@code defaultImageUrl}(절대 URL)을 쓴다.
+     */
+    public record I2i(Boolean enabled, String model, String quality, Integer width, Integer height,
+                      String referenceBaseUrl) {
+        public boolean isEnabled() { return Boolean.TRUE.equals(enabled); }
+        public String modelOrDefault() {
+            return (model != null && !model.isBlank()) ? model : "openai/gpt-image-2.5/sunburst/edit";
+        }
+        public String qualityOrDefault() {
+            return (quality != null && !quality.isBlank()) ? quality : "medium";
+        }
+        public int widthOrDefault() { return width != null ? width : 1536; }
+        public int heightOrDefault() { return height != null ? height : 864; }
+        public String referenceBaseUrlOrDefault() {
+            String base = (referenceBaseUrl != null && !referenceBaseUrl.isBlank())
+                ? referenceBaseUrl : "https://assets.lucid-chat.com";
+            return base.replaceAll("/+$", "");
+        }
     }
 
     /**

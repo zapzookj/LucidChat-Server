@@ -56,6 +56,8 @@ public class SceneRequestService {
     private final com.spring.aichat.domain.ugc.UgcWorldRepository ugcWorldRepository;
     // [2026-08-07 씬당 1회] 같은 턴 수동 재요청 차단 판정
     private final com.spring.aichat.domain.illustration.SceneIllustrationRepository illustrationRepository;
+    // [2026-12-10 docs/68] 일반 방 i2i 참조 이미지
+    private final SceneReferenceResolver referenceResolver;
 
     /**
      * 프론트 기능 노출용 가용성 — FAB 렌더 여부와 표기 비용의 단일 소스(하드코딩 드리프트 방지).
@@ -73,9 +75,17 @@ public class SceneRequestService {
         boolean ready = renderService.ready();
         Boolean alreadyDrawn = null;
         if (ready && roomId != null) {
-            // [docs/56 §10] 그림 방식 캐릭터가 있는 방은 장면 일러 잠금 — FAB 미노출(enabled=false)
-            if (castHasReferenceCharacter(roomId)) {
-                return new SceneAvailability(false, props.energyCostOrDefault(), null);
+            ChatRoom room = chatRoomRepository.findWithMemberAndCharacterById(roomId).orElse(null);
+            if (room != null) {
+                // [2026-12-10 docs/68] 방별 경로 — 일반 방 + i2i 가동이면 i2i, 아니면 RunPod
+                boolean i2i = useI2i(room);
+                if (!i2i && !renderService.runpodReady()) {
+                    return new SceneAvailability(false, props.energyCostOrDefault(), null);
+                }
+                // [docs/56 §10] 그림 방식 캐릭터 잠금 — 태그 역추출 한계는 RunPod 경로의 것. i2i 경로는 스탠딩을 직접 참조하므로 해제.
+                if (!i2i && castHasReferenceCharacter(room)) {
+                    return new SceneAvailability(false, props.energyCostOrDefault(), null);
+                }
             }
             alreadyDrawn = manualAlreadyDrawn(roomId);
         }
@@ -86,16 +96,30 @@ public class SceneRequestService {
      * [docs/56 §10] 그림(레퍼런스) 방식 캐릭터 포함 여부 — 태그 역추출 재현율 한계(docs/56 §3)로 장면 일러를 잠근다.
      * 스토리 방은 현재 위치 프레즌스 기준(캐스트 해석과 같은 축), 그 외는 방 캐릭터.
      */
-    private boolean castHasReferenceCharacter(Long roomId) {
-        return chatRoomRepository.findWithMemberAndCharacterById(roomId).map(room -> {
-            if (room.getChatMode() == ChatMode.STORY && (room.getWorld() != null || room.getUgcWorldId() != null)) {
-                List<Long> presentIds = presenceRepository
-                    .findByChatRoom_IdAndCurrentLocationKey(room.getId(), room.getCurrentUserLocationKey())
-                    .stream().map(CharacterPresence::getCharacterId).toList();
-                return characterRepository.findAllById(presentIds).stream().anyMatch(Character::isReferenceBuilt);
-            }
-            return room.getCharacter() != null && room.getCharacter().isReferenceBuilt();
-        }).orElse(false);
+    private boolean castHasReferenceCharacter(ChatRoom room) {
+        if (room.getChatMode() == ChatMode.STORY && (room.getWorld() != null || room.getUgcWorldId() != null)) {
+            List<Long> presentIds = presenceRepository
+                .findByChatRoom_IdAndCurrentLocationKey(room.getId(), room.getCurrentUserLocationKey())
+                .stream().map(CharacterPresence::getCharacterId).toList();
+            return characterRepository.findAllById(presentIds).stream().anyMatch(Character::isReferenceBuilt);
+        }
+        return room.getCharacter() != null && room.getCharacter().isReferenceBuilt();
+    }
+
+    /** [2026-12-10 docs/68 · 결정 §O] 이 방의 씬이 i2i 경로인가 — 일반(비시크릿) 방 + i2i 가동. */
+    private boolean useI2i(ChatRoom room) {
+        return renderService.i2iReady() && !resolveSecretMode(room);
+    }
+
+    /** [2026-12-10 docs/68] 캐스트 → 참조 이미지 URL(참조를 만들 수 없는 인물은 빠진다). */
+    private java.util.Map<Long, String> resolveReferences(ChatRoom room, List<Character> cast) {
+        Long roomCharacterId = room.getCharacter() != null ? room.getCharacter().getId() : null;
+        java.util.Map<Long, String> refs = new java.util.LinkedHashMap<>();
+        for (Character c : cast) {
+            String url = referenceResolver.resolve(c, room.getCurrentOutfit(), roomCharacterId);
+            if (url != null) refs.put(c.getId(), url);
+        }
+        return refs;
     }
 
     /**
@@ -142,9 +166,25 @@ public class SceneRequestService {
         // [에픽 A 리뷰픽스] UGC 월드 방 — 월드 재잠금/철회 재검증 (V2 SSE 가드와 동일 기준)
         assertUgcWorldPlayable(room, user.getId());
 
+        // [2026-12-10 docs/68] 경로 결정 — 일반 방 + i2i 가동이면 스탠딩 참조 i2i, 아니면 RunPod(태그)
+        boolean sfw = !resolveSecretMode(room);
+        boolean i2i = sfw && renderService.i2iReady();
+        if (!i2i && !renderService.runpodReady()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "씬 일러 기능이 비활성 상태입니다.");
+        }
+
         List<Character> cast = resolveCast(room, user.getId());
-        if (cast.stream().anyMatch(Character::isReferenceBuilt)) {
+        java.util.Map<Long, String> referenceUrls = i2i ? resolveReferences(room, cast) : null;
+        // [docs/56 §10] 그림 방식 캐릭터는 RunPod(태그) 경로로 그릴 수 없다 — i2i에서 참조를 못 만든 경우도 같은 잠금
+        boolean lockedReferenceCharacter = cast.stream().anyMatch(c -> c.isReferenceBuilt()
+            && (referenceUrls == null || referenceUrls.get(c.getId()) == null));
+        if (lockedReferenceCharacter) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "그림으로 만든 캐릭터는 장면 일러스트를 지원하지 않아요.");
+        }
+        boolean i2iRender = referenceUrls != null && !referenceUrls.isEmpty();
+        // 배경 전용 씬(참조 인물 없음)은 RunPod로 그린다 — RunPod가 없으면 차감 전에 막는다
+        if (!i2iRender && !renderService.runpodReady()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "지금 장면에는 그릴 캐릭터가 없어요.");
         }
 
         // ── 2. 방 단위 락 + 인플라이트 가드 — 방당 동시 1렌더 (과금 전 차단) ──
@@ -160,7 +200,6 @@ public class SceneRequestService {
                 throw new BusinessException(ErrorCode.CONFLICT, "이미 씬 일러를 생성하고 있어요.");
             }
 
-            boolean sfw = !resolveSecretMode(room);
             int cost = props.energyCostOrDefault();
             // [안건 16 (b) · E-1.8a/8b] turnIndex는 프론트의 ChatLogResponse.ordinal과 같은 축이어야
             //   한다 — ordinal은 hidden 제외 기준이므로 여기도 hidden 제외로 센다.
@@ -202,12 +241,13 @@ public class SceneRequestService {
                 }
                 AiJsonOutput.SceneIllustrationSpec spec =
                     directorService.composeSpec(recentLogs, cast, resolveLocationText(room), sfw,
-                        room.isPersonaUserMale());   // [페르소나] 유저 성별 스냅샷 반영
+                        room.isPersonaUserMale(),    // [페르소나] 유저 성별 스냅샷 반영
+                        i2iRender);                  // [docs/68] i2i면 자연어 장면 묘사(scene_prose)도 요구
                 // [E-2.15] 프롬프트 힌트(composeSpec)뿐 아니라 **렌더 액터 성별**에도 스냅샷을 권위로 넘긴다 —
                 //   종전엔 힌트만 주고 실제 성별은 LLM cast.gender를 믿어, 모델이 무시하면 그대로 렌더됐다.
                 return renderService.submitManual(
                     roomId, cast, spec, turnIndex, sfw, user.getId(), charge,
-                    room.isPersonaUserMale());
+                    room.isPersonaUserMale(), i2iRender ? referenceUrls : null);
             } catch (SceneRenderService.RenderPoolSaturatedException e) {
                 // [리뷰픽스 이중 환불] failRender가 행 기반 멱등 환불을 이미 완료 — 여기서 재환불 금지
                 log.warn("[SCENE-REQUEST] 렌더 풀 포화(환불은 failRender가 완료): roomId={}", roomId);
