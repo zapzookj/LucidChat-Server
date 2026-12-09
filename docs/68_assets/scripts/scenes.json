@@ -1,0 +1,60 @@
+{
+  "_note": "docs/68 씬 일러 i2i PoC 시험 세트. 전체 이용가 장면만. 모든 모델에 같은 프롬프트(common_prefix + scene.prompt + common_suffix)를 보낸다. 참조 이미지는 공식 스프라이트(1024² RGBA)를 가공 없이 보낸다(운영 R2 원본과 동일 조건).",
+  "sprite_root": "C:/Users/zapza/Desktop/LucidChat-Front/LucidChat-Front/public/characters",
+  "refs": {
+    "airi": "airi/date_neutral.png",
+    "rosetta": "rosetta/daily_neutral.png"
+  },
+  "common_prefix": "Create a single anime visual-novel event CG illustration in landscape 16:9 with a fully painted background (no transparency, no white void, no text, no speech bubbles, no UI). The reference image(s) are character design sheets: keep each character's face, hairstyle, hair color, eye colors, body proportions and outfit exactly as in her reference, including small details. Only change pose, expression, camera and setting as described.\n\nScene: ",
+  "common_suffix": "\n\nStyle: clean modern anime illustration, soft cel shading, consistent with the reference art. Natural hands with five fingers. All characters are adults. Wholesome, fully clothed, all-ages content.",
+  "scenes": [
+    {
+      "id": "A1_cafe",
+      "type": "단독 일상",
+      "refs": ["airi"],
+      "prompt": "Airi (the girl in the reference image) sits alone at a small wooden table by the window of a quiet cafe on a sunny afternoon. She holds a white teacup with both hands near her lips, about to take a sip, and looks out of the window with a relaxed, contented smile. Warm sunlight streams through the glass and falls across the table; a slice of strawberry shortcake sits on a plate in front of her, and her brown shoulder bag hangs on the back of the chair. Medium shot from slightly to her side, cafe interior softly blurred behind her."
+    },
+    {
+      "id": "A2_rain_busstop",
+      "type": "태그로 어려운 구체 상황",
+      "refs": ["airi"],
+      "prompt": "Evening rain at a small city bus stop. Airi (the girl in the reference image) has just stepped under the bus shelter roof and is half-folding her clear plastic umbrella with one hand, droplets flying off it, while she turns back over her shoulder toward the viewer as if someone just called her name. Her expression is a startled little smile, a few strands of wet hair stuck to her cheek, the hem of her cardigan darkened by rain. Behind her, the bus stop sign, a rain-streaked timetable board, and the blurred headlights of an approaching bus reflected on the wet asphalt. Cool blue dusk light mixed with the warm glow of the shelter lamp."
+    },
+    {
+      "id": "A3_pose_shift",
+      "type": "표정·포즈가 참조와 크게 다름",
+      "refs": ["airi"],
+      "prompt": "Airi (the girl in the reference image) lies on her stomach on a checkered picnic blanket in a sunny park, propped up on her elbows with her feet kicked up behind her, laughing so hard that her eyes are squeezed shut and one hand covers her mouth. An open paperback book lies in front of her, a sandwich and a thermos beside it, and fallen cherry blossom petals are scattered on the blanket. Low camera angle at ground level, shallow depth of field, bright spring daylight."
+    },
+    {
+      "id": "R1_cafe",
+      "type": "단독 일상",
+      "refs": ["rosetta"],
+      "prompt": "Rosetta (the girl in the reference image) sits alone at a small wooden table by the window of a quiet cafe on a sunny afternoon. She holds a white teacup with both hands near her lips, about to take a sip, and looks out of the window with a relaxed, contented smile. Her red hooded cape is draped over the back of her chair. Warm sunlight streams through the glass and falls across the table; a slice of strawberry shortcake sits on a plate in front of her. Medium shot from slightly to her side, cafe interior softly blurred behind her."
+    },
+    {
+      "id": "R2_rain_busstop",
+      "type": "태그로 어려운 구체 상황",
+      "refs": ["rosetta"],
+      "prompt": "Evening rain at a small city bus stop. Rosetta (the girl in the reference image) has just stepped under the bus shelter roof and is half-folding her black umbrella with one hand, droplets flying off it, while she turns back over her shoulder toward the viewer as if someone just called her name. Her expression is a startled little smile, a few strands of wet blonde hair stuck to her cheek, the edge of her red cape darkened by rain. Behind her, the bus stop sign, a rain-streaked timetable board, and the blurred headlights of an approaching bus reflected on the wet asphalt. Cool blue dusk light mixed with the warm glow of the shelter lamp."
+    },
+    {
+      "id": "R3_pose_shift",
+      "type": "표정·포즈가 참조와 크게 다름",
+      "refs": ["rosetta"],
+      "prompt": "In a narrow back alley lined with potted plants, Rosetta (the girl in the reference image) crouches down low with her cape pooling on the ground, holding out one hand to a small stray tabby kitten that is sniffing her fingertips. Her usual smug confidence is gone: she is flustered, cheeks bright red, eyebrows raised and lips pressed into a wobbly pout, eyes wide as she tries not to scare it. Seen from slightly above and in front, late afternoon light, a bicycle leaning against the wall in the background."
+    },
+    {
+      "id": "D1_duo_parfait",
+      "type": "2인(참조 2장)",
+      "refs": ["airi", "rosetta"],
+      "prompt": "Airi (the pink-haired girl, first reference image) and Rosetta (the blonde girl with the red cape, second reference image) sit side by side in a cozy cafe booth sharing one tall strawberry parfait. Rosetta, with a teasing grin, holds out a long spoon with a scoop of cream and a strawberry toward Airi's mouth; Airi leans back slightly, surprised and blushing, both hands raised in front of her chest. The parfait glass, two glasses of iced tea and a menu stand are on the table. Medium two-shot from across the table, warm indoor lighting, both faces clearly visible."
+    },
+    {
+      "id": "D2_duo_festival",
+      "type": "2인(참조 2장)",
+      "refs": ["airi", "rosetta"],
+      "prompt": "A summer night festival street lined with glowing paper lanterns and food stalls. Airi (the pink-haired girl, first reference image) walks on the left holding a big cloud of pink cotton candy and looks at Rosetta with a happy open-mouthed smile. Rosetta (the blonde girl with the red cape, second reference image) walks on the right, excitedly pointing toward a goldfish-scooping stall off to the side. Both wear their usual outfits from the references. Full-body wide shot from the front at eye level, crowd softly blurred in the background, warm lantern light and a few fireworks in the dark sky."
+    }
+  ]
+}

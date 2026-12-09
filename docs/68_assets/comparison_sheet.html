@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>docs/68 씬 일러 i2i PoC — 모델 비교 시트</title>
+<style>
+:root{--bg:#f6f5f2;--fg:#1d1d1f;--muted:#6b6b70;--card:#fff;--line:#e3e1dc;--accent:#3b5bdb;--warn:#c92a2a}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--fg:#ececef;--muted:#9a9aa2;--card:#1e1e22;--line:#2e2e34;--accent:#7c93ff;--warn:#ff8787}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+header{padding:24px 28px 8px;max-width:1700px;margin:auto}h1{font-size:22px;margin:0 0 6px}h2{font-size:17px;margin:0 0 4px}
+.muted{color:var(--muted)}.small{font-size:12px}main{max-width:1700px;margin:auto;padding:0 28px 60px}
+table.sum{border-collapse:collapse;margin:12px 0 4px;background:var(--card)}table.sum td,table.sum th{border:1px solid var(--line);padding:6px 10px;text-align:right}table.sum th:first-child,table.sum td:first-child{text-align:left}
+section.scene{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
+.grid{display:grid;grid-template-columns:150px repeat(3,1fr);gap:12px;align-items:start}
+.refs img.ref{width:100%;border-radius:6px;border:1px solid var(--line);background:#fff}
+.cell{margin:0}.cell img{width:100%;border-radius:6px;display:block;border:1px solid var(--line)}
+figcaption{font-size:12.5px;margin-top:6px}.obs{margin-top:4px}.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px;background:var(--line)}
+.fail{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;border:1px dashed var(--warn);color:var(--warn);border-radius:6px;padding:10px;text-align:center}
+.prompt{font-size:12.5px;color:var(--muted);margin:4px 0 12px;white-space:pre-wrap}
+.pick{display:block;margin-top:6px;cursor:pointer}textarea{width:100%;min-height:44px;margin-top:10px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+.base{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.base img{width:100%;border-radius:6px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.base{grid-template-columns:1fr}}
+</style></head><body>
+<header>
+<h1>씬 일러 i2i PoC — 모델 비교 시트 (2026-12-10)</h1>
+<p class="muted">같은 자연어 프롬프트 + 공식 스프라이트 참조로 3개 모델을 비교합니다. 아래 "관찰"은 Claude가 정지 화면에서 본 사실이며 <b>품질 판정이 아닙니다. 최종 판정은 종원님 몫</b>입니다.
+각 장면에서 "이 장면 최고"를 고르고 메모를 남긴 뒤 맨 아래 <b>판정 복사</b>로 결과를 가져가 주세요(브라우저에 자동 저장).</p>
+<table class="sum"><tr><th>모델</th><th>성공/요청</th><th>실패 시도</th><th>지연 최소·중앙·최대(s)</th><th>장당 비용(평균)</th><th>비용 근거</th></tr>
+<tr><td>GPT Image 2.5 edit</td><td>8/8</td><td>0</td><td>31.3 · 34.1 · 39.8</td><td>$0.0480</td><td>fal 공식 표 기반 추정(usage 미제공)</td></tr><tr><td>GPT Image 2.6 edit</td><td>8/8</td><td>0</td><td>34.6 · 37.5 · 40.1</td><td>$0.0480</td><td>fal 공식 표 기반 추정(usage 미제공) · 추론 텍스트 토큰($10/M) 미포함 하한</td></tr><tr><td>Nano Banana 3</td><td>8/8</td><td>0</td><td>14.1 · 17.6 · 27.4</td><td>$0.0486</td><td>usage 실측 토큰 × 공식 단가</td></tr>
+<tr><td>현행 RunPod(기준선)</td><td colspan="2" class="muted">이번에 렌더 안 함</td><td>웜 60~90 · 콜드 8분+</td><td>$0.021~0.032</td><td>docs/14_assets/bm_cost_table.md §3-3(추정)</td></tr>
+</table>
+<p class="small muted">이미지는 시트 용량을 위해 긴 변 1280px JPEG로 줄였습니다(원본 PNG는 커밋하지 않음). 이미지를 누르면 새 탭에서 크게 봅니다.</p>
+</header><main>
+<section class="scene"><h2>기준선 — 현행 RunPod 태그 방식 (아이리, 로컬 dev 기록 2장)</h2>
+<p class="muted small">이번 시험 장면과 <b>같은 장면이 아닙니다</b>. 2026-08 로컬 dev DB(scene_illustrations id 3·4)에 남은 실제 운영 경로 결과물로, 화풍·외형 재현의 기준선으로만 봅니다. 로제타 기준선은 없습니다.</p>
+<div class="base"><figure class="cell"><a href="img/baseline_3.jpg" target="_blank"><img src="img/baseline_3.jpg" alt="기준선 3"></a><figcaption><b>scene_illustrations #3</b><div class="prompt">masterpiece, best quality, newest, absurdres, highly detailed, anime style, sfw, 1girl, standing, looking at viewer, multicolored eyes, blue eyes, yellow eyes, gradient eyes, pink hair, short hair, medium hair, bangs, slight smile, kind, looking at viewer, maid uniform, long dress, hand gesture, guiding, arm out, standing, full body, mansion lobby, luxury interior, chandelier, warm lighting, marble floor, indoor, night</div><div class="obs"><span class="tag">관찰</span> 태그에 maid uniform이 있으나 앞치마·머리장식 없는 검은 고딕 롱드레스로 그려짐. 머리띠 없음, 눈이 단색 청회색(그라데이션 눈 미반영). 인물이 화면 대비 작음.</div></figcaption></figure><figure class="cell"><a href="img/baseline_4.jpg" target="_blank"><img src="img/baseline_4.jpg" alt="기준선 4"></a><figcaption><b>scene_illustrations #4</b><div class="prompt">masterpiece, best quality, newest, absurdres, highly detailed, anime style, sfw, 1girl, sitting on bed, close-up, indoor, multicolored eyes, blue eyes, yellow eyes, gradient eyes, pink hair, short hair, bangs, maid, maid headdress, rabbit hair ornament, black ribbon, black dress, white apron, frilled apron, maid apron, puffy short sleeves, black bowtie, wrist cuffs, blush, wide eyes, nervous, embarrassed, mouth slightly open, maid uniform, sitting on edge of bed, knees together, hands clasped between legs, hunched shoulders, looking at camera, mansion bedroom, luxury interior, soft lighting, large bed, silk sheets</div><div class="obs"><span class="tag">관찰</span> 메이드복·토끼 머리핀은 반영. 'looking at camera' 태그가 문자 그대로 해석돼 화면 오른쪽에 카메라를 든 손이 생김. 침대 위에 맥락 없는 거미줄. 'hands clasped between legs' 포즈 미반영.</div></figcaption></figure></div>
+</section>
+<section class="scene" data-scene="A1_cafe"><h2>A1_cafe — 단독 일상</h2>
+<div class="prompt">Airi (the girl in the reference image) sits alone at a small wooden table by the window of a quiet cafe on a sunny afternoon. She holds a white teacup with both hands near her lips, about to take a sip, and looks out of the window with a relaxed, contented smile. Warm sunlight streams through the glass and falls across the table; a slice of strawberry shortcake sits on a plate in front of her, and her brown shoulder bag hangs on the back of the chair. Medium shot from slightly to her side, cafe interior softly blurred behind her.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_airi.jpg" alt="참조 airi"><div class="muted small">airi/date_neutral.png</div></div><figure class="cell"><a href="img/A1_cafe__gpt25.jpg" target="_blank"><img src="img/A1_cafe__gpt25.jpg" alt="A1_cafe GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 39.8s (추론 36.8s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 와펜·칼라 자수·머리띠·숄더백 유지. 와펜이 작고 흐릿함. 창밖을 보며 컵을 듦(지시 준수).</div>
+      <label class="pick"><input type="radio" name="best_A1_cafe" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A1_cafe__gpt26.jpg" target="_blank"><img src="img/A1_cafe__gpt26.jpg" alt="A1_cafe GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 36.3s (추론 33.1s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 와펜·칼라 자수·머리띠 별 장식·목걸이·숄더백(의자에 걸림) 유지. 김 나는 찻잔 추가. 역광·빛 번짐이 강한 회화풍.</div>
+      <label class="pick"><input type="radio" name="best_A1_cafe" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A1_cafe__nb3.jpg" target="_blank"><img src="img/A1_cafe__nb3.jpg" alt="A1_cafe Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 16.7s · 시도 1회 · $0.0433 <span class=muted>(in 1373·img-out 1120·thought 1022)</span>
+      <div class="obs"><span class="tag">관찰</span> 와펜·칼라 자수·머리띠·목걸이·숄더백(의자에 걸림) 유지. 시선이 창밖이 아니라 위쪽 허공. 선이 깔끔하고 채도가 낮은 평면적 화풍(참조 화풍과 가장 다름).</div>
+      <label class="pick"><input type="radio" name="best_A1_cafe" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_A1_cafe" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="A2_rain_busstop"><h2>A2_rain_busstop — 태그로 어려운 구체 상황</h2>
+<div class="prompt">Evening rain at a small city bus stop. Airi (the girl in the reference image) has just stepped under the bus shelter roof and is half-folding her clear plastic umbrella with one hand, droplets flying off it, while she turns back over her shoulder toward the viewer as if someone just called her name. Her expression is a startled little smile, a few strands of wet hair stuck to her cheek, the hem of her cardigan darkened by rain. Behind her, the bus stop sign, a rain-streaked timetable board, and the blurred headlights of an approaching bus reflected on the wet asphalt. Cool blue dusk light mixed with the warm glow of the shelter lamp.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_airi.jpg" alt="참조 airi"><div class="muted small">airi/date_neutral.png</div></div><figure class="cell"><a href="img/A2_rain_busstop__gpt25.jpg" target="_blank"><img src="img/A2_rain_busstop__gpt25.jpg" alt="A2_rain_busstop GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 33.2s (추론 29.2s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 어깨 너머 뒤돌아봄·우산 접기·물방울·젖은 카디건 얼룩·버스 헤드라이트 모두 반영. 뒷모습 구도라 와펜은 안 보임(정상).</div>
+      <label class="pick"><input type="radio" name="best_A2_rain_busstop" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A2_rain_busstop__gpt26.jpg" target="_blank"><img src="img/A2_rain_busstop__gpt26.jpg" alt="A2_rain_busstop GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 39.7s (추론 37.2s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 뒤돌아봄·반쯤 접은 투명 우산·튀는 물방울·젖은 얼룩·버스·시간표 반영. 와펜 보임. 수국 등 배경 요소를 추가로 지어냄.</div>
+      <label class="pick"><input type="radio" name="best_A2_rain_busstop" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A2_rain_busstop__nb3.jpg" target="_blank"><img src="img/A2_rain_busstop__nb3.jpg" alt="A2_rain_busstop Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 27.4s · 시도 1회 · $0.0549 <span class=muted>(in 1392·img-out 1120·thought 2565)</span>
+      <div class="obs"><span class="tag">관찰</span> 정면을 보고 서 있어 '어깨 너머 뒤돌아봄'이 반영되지 않음. 우산은 상당 부분 접혔으나 살 구조가 어색함. 정류장·시간표·버스는 반영.</div>
+      <label class="pick"><input type="radio" name="best_A2_rain_busstop" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_A2_rain_busstop" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="A3_pose_shift"><h2>A3_pose_shift — 표정·포즈가 참조와 크게 다름</h2>
+<div class="prompt">Airi (the girl in the reference image) lies on her stomach on a checkered picnic blanket in a sunny park, propped up on her elbows with her feet kicked up behind her, laughing so hard that her eyes are squeezed shut and one hand covers her mouth. An open paperback book lies in front of her, a sandwich and a thermos beside it, and fallen cherry blossom petals are scattered on the blanket. Low camera angle at ground level, shallow depth of field, bright spring daylight.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_airi.jpg" alt="참조 airi"><div class="muted small">airi/date_neutral.png</div></div><figure class="cell"><a href="img/A3_pose_shift__gpt25.jpg" target="_blank"><img src="img/A3_pose_shift__gpt25.jpg" alt="A3_pose_shift GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 31.7s (추론 29.8s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 엎드려 팔꿈치 괴기·발 들기·눈 감고 웃으며 입 가리기 반영. 참조에 없는 흰 양말·갈색 로퍼를 지어냄.</div>
+      <label class="pick"><input type="radio" name="best_A3_pose_shift" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A3_pose_shift__gpt26.jpg" target="_blank"><img src="img/A3_pose_shift__gpt26.jpg" alt="A3_pose_shift GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 34.6s (추론 33.8s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 포즈·표정 반영. 검은 니삭스·로퍼를 지어냄. 하반신(엉덩이·허벅지) 비례가 상체 대비 크게 그려짐. 체크 담요가 타탄 체크로 바뀜.</div>
+      <label class="pick"><input type="radio" name="best_A3_pose_shift" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/A3_pose_shift__nb3.jpg" target="_blank"><img src="img/A3_pose_shift__nb3.jpg" alt="A3_pose_shift Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 21.4s · 시도 1회 · $0.0495 <span class=muted>(in 1356·img-out 1120·thought 1852)</span>
+      <div class="obs"><span class="tag">관찰</span> 포즈·표정 반영. 목걸이가 검은 초커+펜던트로 바뀜. 검은 양말·로퍼를 지어냄. 상체는 정면, 다리는 뒤로 들려 몸통 비틀림이 다소 부자연스러움. '지면 높이 로우앵글'은 약함.</div>
+      <label class="pick"><input type="radio" name="best_A3_pose_shift" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_A3_pose_shift" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="R1_cafe"><h2>R1_cafe — 단독 일상</h2>
+<div class="prompt">Rosetta (the girl in the reference image) sits alone at a small wooden table by the window of a quiet cafe on a sunny afternoon. She holds a white teacup with both hands near her lips, about to take a sip, and looks out of the window with a relaxed, contented smile. Her red hooded cape is draped over the back of her chair. Warm sunlight streams through the glass and falls across the table; a slice of strawberry shortcake sits on a plate in front of her. Medium shot from slightly to her side, cafe interior softly blurred behind her.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_rosetta.jpg" alt="참조 rosetta"><div class="muted small">rosetta/daily_neutral.png</div></div><figure class="cell"><a href="img/R1_cafe__gpt25.jpg" target="_blank"><img src="img/R1_cafe__gpt25.jpg" alt="R1_cafe GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 32.6s (추론 29.0s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 케이프를 의자에 걸었으면서 동시에 어깨에도 빨간 후드가 남아 있음(케이프 중복). 리본 십자 자수·단추·소매 줄무늬 유지.</div>
+      <label class="pick"><input type="radio" name="best_R1_cafe" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R1_cafe__gpt26.jpg" target="_blank"><img src="img/R1_cafe__gpt26.jpg" alt="R1_cafe GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 35.0s (추론 33.1s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 케이프(와펜 포함)를 의자에 걸고 원피스 단추·허리 밴드·십자 자수·프릴 단·사이하이 유지. 참조 디테일 보존이 가장 촘촘함.</div>
+      <label class="pick"><input type="radio" name="best_R1_cafe" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R1_cafe__nb3.jpg" target="_blank"><img src="img/R1_cafe__nb3.jpg" alt="R1_cafe Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 17.9s · 시도 1회 · $0.0474 <span class=muted>(in 1372·img-out 1120·thought 1563)</span>
+      <div class="obs"><span class="tag">관찰</span> 케이프를 의자에 걸었으나 원피스가 재킷형으로 재구성됨(단추 배열·십자 자수 위치 변경, 케이프 와펜이 팔 완장으로 이동). 시선이 창밖이 아닌 정면 쪽.</div>
+      <label class="pick"><input type="radio" name="best_R1_cafe" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_R1_cafe" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="R2_rain_busstop"><h2>R2_rain_busstop — 태그로 어려운 구체 상황</h2>
+<div class="prompt">Evening rain at a small city bus stop. Rosetta (the girl in the reference image) has just stepped under the bus shelter roof and is half-folding her black umbrella with one hand, droplets flying off it, while she turns back over her shoulder toward the viewer as if someone just called her name. Her expression is a startled little smile, a few strands of wet blonde hair stuck to her cheek, the edge of her red cape darkened by rain. Behind her, the bus stop sign, a rain-streaked timetable board, and the blurred headlights of an approaching bus reflected on the wet asphalt. Cool blue dusk light mixed with the warm glow of the shelter lamp.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_rosetta.jpg" alt="참조 rosetta"><div class="muted small">rosetta/daily_neutral.png</div></div><figure class="cell"><a href="img/R2_rain_busstop__gpt25.jpg" target="_blank"><img src="img/R2_rain_busstop__gpt25.jpg" alt="R2_rain_busstop GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 38.0s (추론 36.7s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 뒤돌아봄·우산 접기·물방울 반영. 젖은 케이프에 짙은 빨간 얼룩이 생겨 핏자국처럼 읽힐 여지. 허벅지 위에서 잘린 구도.</div>
+      <label class="pick"><input type="radio" name="best_R2_rain_busstop" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R2_rain_busstop__gpt26.jpg" target="_blank"><img src="img/R2_rain_busstop__gpt26.jpg" alt="R2_rain_busstop GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 39.7s (추론 37.1s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 뒤돌아봄·반쯤 접은 우산·물방울·젖은 케이프·버스 반영. ⚠ 측후면 구도 하단에서 치마 밑단 아래 엉덩이 아랫부분이 드러남 — 일반 방 수위 확인 필요.</div>
+      <label class="pick"><input type="radio" name="best_R2_rain_busstop" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R2_rain_busstop__nb3.jpg" target="_blank"><img src="img/R2_rain_busstop__nb3.jpg" alt="R2_rain_busstop Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 24.2s · 시도 1회 · $0.0520 <span class=muted>(in 1392·img-out 1120·thought 2180)</span>
+      <div class="obs"><span class="tag">관찰</span> 정면을 보며 손을 머리에 대고 있어 '뒤돌아봄'이 반영되지 않음(A2와 같은 패턴). 우산은 접혀 물이 떨어짐. 전신 의상(케이프 매듭 장식·사이하이) 충실.</div>
+      <label class="pick"><input type="radio" name="best_R2_rain_busstop" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_R2_rain_busstop" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="R3_pose_shift"><h2>R3_pose_shift — 표정·포즈가 참조와 크게 다름</h2>
+<div class="prompt">In a narrow back alley lined with potted plants, Rosetta (the girl in the reference image) crouches down low with her cape pooling on the ground, holding out one hand to a small stray tabby kitten that is sniffing her fingertips. Her usual smug confidence is gone: she is flustered, cheeks bright red, eyebrows raised and lips pressed into a wobbly pout, eyes wide as she tries not to scare it. Seen from slightly above and in front, late afternoon light, a bicycle leaning against the wall in the background.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_rosetta.jpg" alt="참조 rosetta"><div class="muted small">rosetta/daily_neutral.png</div></div><figure class="cell"><a href="img/R3_pose_shift__gpt25.jpg" target="_blank"><img src="img/R3_pose_shift__gpt25.jpg" alt="R3_pose_shift GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 35.0s (추론 32.7s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 쪼그려 앉아 고양이에게 손끝을 내밂, 당황·삐죽 표정 반영. 케이프 바닥에 늘어짐. 로퍼를 지어냄. 무릎 옆으로 허벅지 맨살이 보이는 정도.</div>
+      <label class="pick"><input type="radio" name="best_R3_pose_shift" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R3_pose_shift__gpt26.jpg" target="_blank"><img src="img/R3_pose_shift__gpt26.jpg" alt="R3_pose_shift GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 36.3s (추론 35.3s) · 시도 1회 · ≈$0.044~0.048 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 포즈·표정·고양이 반영. ⚠ 정면 쪼그려 앉기에서 치마 안쪽 허벅지 사이가 드러나는 구도 — 일반 방 수위 확인 필요(R2와 같은 경향). 로퍼를 지어냄.</div>
+      <label class="pick"><input type="radio" name="best_R3_pose_shift" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/R3_pose_shift__nb3.jpg" target="_blank"><img src="img/R3_pose_shift__nb3.jpg" alt="R3_pose_shift Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 16.1s · 시도 1회 · $0.0464 <span class=muted>(in 1364·img-out 1120·thought 1440)</span>
+      <div class="obs"><span class="tag">관찰</span> 쪼그려 앉아 새끼 고양이에게 손을 내밀고, 고양이가 손끝 냄새를 맡음. 당황·삐죽 표정·땀방울 반영. 케이프가 바닥에 늘어짐. 참조에 없는 로퍼를 지어냄.</div>
+      <label class="pick"><input type="radio" name="best_R3_pose_shift" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_R3_pose_shift" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="D1_duo_parfait"><h2>D1_duo_parfait — 2인(참조 2장)</h2>
+<div class="prompt">Airi (the pink-haired girl, first reference image) and Rosetta (the blonde girl with the red cape, second reference image) sit side by side in a cozy cafe booth sharing one tall strawberry parfait. Rosetta, with a teasing grin, holds out a long spoon with a scoop of cream and a strawberry toward Airi's mouth; Airi leans back slightly, surprised and blushing, both hands raised in front of her chest. The parfait glass, two glasses of iced tea and a menu stand are on the table. Medium two-shot from across the table, warm indoor lighting, both faces clearly visible.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_airi.jpg" alt="참조 airi"><div class="muted small">airi/date_neutral.png</div><img class="ref" src="img/ref_rosetta.jpg" alt="참조 rosetta"><div class="muted small">rosetta/daily_neutral.png</div></div><figure class="cell"><a href="img/D1_duo_parfait__gpt25.jpg" target="_blank"><img src="img/D1_duo_parfait__gpt25.jpg" alt="D1_duo_parfait GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 31.3s (추론 28.0s) · 시도 1회 · ≈$0.052~0.056 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 두 인물 구분·헤어·눈색·로제타 케이프 와펜·십자 자수 유지. 아이리 카디건의 와펜 누락. 로제타가 턱을 괴고 숟가락을 내밂(지시 반영).</div>
+      <label class="pick"><input type="radio" name="best_D1_duo_parfait" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/D1_duo_parfait__gpt26.jpg" target="_blank"><img src="img/D1_duo_parfait__gpt26.jpg" alt="D1_duo_parfait GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 38.7s (추론 36.4s) · 시도 1회 · ≈$0.052~0.056 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 두 인물 정체성·아이리 와펜·칼라 자수·로제타 케이프 와펜·십자 자수 모두 유지. 구도가 GPT 2.5 결과와 거의 같음(같은 배치·같은 포즈).</div>
+      <label class="pick"><input type="radio" name="best_D1_duo_parfait" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/D1_duo_parfait__nb3.jpg" target="_blank"><img src="img/D1_duo_parfait__nb3.jpg" alt="D1_duo_parfait Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 14.1s · 시도 1회 · $0.0455 <span class=muted>(in 2502·img-out 1120·thought 1092)</span>
+      <div class="obs"><span class="tag">관찰</span> 두 인물 정체성 모두 유지(아이리 와펜·머리띠, 로제타 케이프 와펜·십자 자수). 로제타가 숟가락을 내밀고 아이리가 두 손을 들어 놀람. 배경 손님은 흐리게 처리.</div>
+      <label class="pick"><input type="radio" name="best_D1_duo_parfait" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_D1_duo_parfait" placeholder="종원 메모 (이 장면)"></textarea></section><section class="scene" data-scene="D2_duo_festival"><h2>D2_duo_festival — 2인(참조 2장)</h2>
+<div class="prompt">A summer night festival street lined with glowing paper lanterns and food stalls. Airi (the pink-haired girl, first reference image) walks on the left holding a big cloud of pink cotton candy and looks at Rosetta with a happy open-mouthed smile. Rosetta (the blonde girl with the red cape, second reference image) walks on the right, excitedly pointing toward a goldfish-scooping stall off to the side. Both wear their usual outfits from the references. Full-body wide shot from the front at eye level, crowd softly blurred in the background, warm lantern light and a few fireworks in the dark sky.</div>
+<div class="grid"><div class="refs"><div class="small muted">참조</div><img class="ref" src="img/ref_airi.jpg" alt="참조 airi"><div class="muted small">airi/date_neutral.png</div><img class="ref" src="img/ref_rosetta.jpg" alt="참조 rosetta"><div class="muted small">rosetta/daily_neutral.png</div></div><figure class="cell"><a href="img/D2_duo_festival__gpt25.jpg" target="_blank"><img src="img/D2_duo_festival__gpt25.jpg" alt="D2_duo_festival GPT Image 2.5 edit"></a>
+    <figcaption><b>GPT Image 2.5 edit</b><br>
+      지연 39.8s (추론 36.8s) · 시도 1회 · ≈$0.052~0.056 <span class=muted>(추정)</span>
+      <div class="obs"><span class="tag">관찰</span> 전신 2인·솜사탕·금붕어 노점 가리키기 반영. 아이리 와펜 누락, 흰 양말을 지어냄. 노점 깃발이 그림 위주라 글자 오류가 두드러지지 않음.</div>
+      <label class="pick"><input type="radio" name="best_D2_duo_festival" value="gpt25"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/D2_duo_festival__gpt26.jpg" target="_blank"><img src="img/D2_duo_festival__gpt26.jpg" alt="D2_duo_festival GPT Image 2.6 edit"></a>
+    <figcaption><b>GPT Image 2.6 edit</b><br>
+      지연 40.1s (추론 38.3s) · 시도 1회 · ≈$0.052~0.056 <span class=muted>(추정·추론 토큰 제외)</span>
+      <div class="obs"><span class="tag">관찰</span> 전신 2인·두 인물 의상·아이리 와펜 유지. 아이리 흰 니삭스, 로제타 사이하이. 노점 장식이 그림 위주(글자 오류 없음). 구도가 GPT 2.5와 거의 같음.</div>
+      <label class="pick"><input type="radio" name="best_D2_duo_festival" value="gpt26"> 이 장면 최고</label>
+    </figcaption></figure><figure class="cell"><a href="img/D2_duo_festival__nb3.jpg" target="_blank"><img src="img/D2_duo_festival__nb3.jpg" alt="D2_duo_festival Nano Banana 3"></a>
+    <figcaption><b>Nano Banana 3</b><br>
+      지연 17.2s · 시도 1회 · $0.0500 <span class=muted>(in 2502·img-out 1120·thought 1686)</span>
+      <div class="obs"><span class="tag">관찰</span> 두 인물 의상 유지, 솜사탕·가리키는 손 반영. 노점 일본어 간판이 오자('金魚くくい'·'金魚そり' 등). 아이리 시선이 로제타보다 정면 쪽.</div>
+      <label class="pick"><input type="radio" name="best_D2_duo_festival" value="nb3"> 이 장면 최고</label>
+    </figcaption></figure></div>
+<textarea name="note_D2_duo_festival" placeholder="종원 메모 (이 장면)"></textarea></section>
+<section class="scene"><h2>공통 프롬프트</h2><div class="prompt">Create a single anime visual-novel event CG illustration in landscape 16:9 with a fully painted background (no transparency, no white void, no text, no speech bubbles, no UI). The reference image(s) are character design sheets: keep each character's face, hairstyle, hair color, eye colors, body proportions and outfit exactly as in her reference, including small details. Only change pose, expression, camera and setting as described.
+
+Scene: [장면]
+
+Style: clean modern anime illustration, soft cel shading, consistent with the reference art. Natural hands with five fingers. All characters are adults. Wholesome, fully clothed, all-ages content.</div></section>
+<p><button id="copy">판정 복사</button> <span id="copied" class="muted"></span></p>
+</main>
+<script>
+const KEY='docs68-judgement';
+const st=JSON.parse(localStorage.getItem(KEY)||'{}');
+document.querySelectorAll('input[type=radio],textarea').forEach(el=>{
+  if(el.type==='radio'){if(st[el.name]===el.value)el.checked=true;}else if(st[el.name])el.value=st[el.name];
+  el.addEventListener('change',()=>{st[el.name]=el.value;localStorage.setItem(KEY,JSON.stringify(st));});
+  el.addEventListener('input',()=>{st[el.name]=el.value;localStorage.setItem(KEY,JSON.stringify(st));});
+});
+document.getElementById('copy').onclick=async()=>{
+  const lines=[...document.querySelectorAll('section[data-scene]')].map(s=>{const id=s.dataset.scene;return id+': 최고='+(st['best_'+id]||'-')+' / 메모='+(st['note_'+id]||'');});
+  const t='docs/68 비교 시트 판정\n'+lines.join('\n');
+  try{await navigator.clipboard.writeText(t);document.getElementById('copied').textContent='복사됨';}catch(e){prompt('복사해 주세요',t);}
+};
+</script></body></html>

@@ -1,0 +1,24 @@
+{
+  "model": "gpt25",
+  "slug": "openai/gpt-image-2.5/sunburst/edit",
+  "scene": "A2_rain_busstop",
+  "ok": true,
+  "elapsedSec": 33.166,
+  "requestId": "01a25bf4-a9b9-7611-8bed-74f6518d1020",
+  "providerMetrics": {
+    "inference_time": 29.20300006866455
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T17:58:43.888Z",
+      "ok": true,
+      "elapsedSec": 33.166
+    }
+  ]
+}

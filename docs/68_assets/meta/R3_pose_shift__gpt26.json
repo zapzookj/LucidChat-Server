@@ -1,0 +1,24 @@
+{
+  "model": "gpt26",
+  "slug": "openai/gpt-image-2.6/sunburst/edit",
+  "scene": "R3_pose_shift",
+  "ok": true,
+  "elapsedSec": 36.316,
+  "requestId": "01a25bf7-0baa-7bb1-a4d9-21f392691b30",
+  "providerMetrics": {
+    "inference_time": 35.25100016593933
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:01:24.520Z",
+      "ok": true,
+      "elapsedSec": 36.316
+    }
+  ]
+}

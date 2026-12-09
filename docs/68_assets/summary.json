@@ -1,0 +1,35 @@
+[
+  {
+    "model": "gpt25",
+    "n": 8,
+    "ok": 8,
+    "failedAttempts": 0,
+    "latMin": 31.31,
+    "latMed": 34.108,
+    "latMax": 39.847,
+    "costAvg": 0.047999999999999994,
+    "costKind": "fal 공식 표 기반 추정(usage 미제공)"
+  },
+  {
+    "model": "gpt26",
+    "n": 8,
+    "ok": 8,
+    "failedAttempts": 0,
+    "latMin": 34.557,
+    "latMed": 37.522000000000006,
+    "latMax": 40.147,
+    "costAvg": 0.047999999999999994,
+    "costKind": "fal 공식 표 기반 추정(usage 미제공) · 추론 텍스트 토큰($10/M) 미포함 하한"
+  },
+  {
+    "model": "nb3",
+    "n": 8,
+    "ok": 8,
+    "failedAttempts": 0,
+    "latMin": 14.108,
+    "latMed": 17.5895,
+    "latMax": 27.386,
+    "costAvg": 0.0486474375,
+    "costKind": "usage 실측 토큰 × 공식 단가"
+  }
+]

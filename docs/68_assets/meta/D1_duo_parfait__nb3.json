@@ -1,0 +1,40 @@
+{
+  "model": "nb3",
+  "slug": "gemini-nano-banana-3",
+  "scene": "D1_duo_parfait",
+  "ok": true,
+  "elapsedSec": 14.108,
+  "usage": {
+    "total_tokens": 4714,
+    "total_input_tokens": 2502,
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 262
+      },
+      {
+        "modality": "image",
+        "tokens": 2240
+      }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1120,
+    "output_tokens_by_modality": [
+      {
+        "modality": "image",
+        "tokens": 1120
+      }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 1092,
+    "initial_input_tokens": 2502
+  },
+  "texts": [],
+  "attempts": [
+    {
+      "at": "2026-12-09T18:00:09.590Z",
+      "ok": true,
+      "elapsedSec": 14.108
+    }
+  ]
+}

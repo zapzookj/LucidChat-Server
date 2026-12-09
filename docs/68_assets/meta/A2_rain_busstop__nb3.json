@@ -1,0 +1,40 @@
+{
+  "model": "nb3",
+  "slug": "gemini-nano-banana-3",
+  "scene": "A2_rain_busstop",
+  "ok": true,
+  "elapsedSec": 27.386,
+  "usage": {
+    "total_tokens": 5077,
+    "total_input_tokens": 1392,
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 272
+      },
+      {
+        "modality": "image",
+        "tokens": 1120
+      }
+    ],
+    "total_cached_tokens": 0,
+    "total_output_tokens": 1120,
+    "output_tokens_by_modality": [
+      {
+        "modality": "image",
+        "tokens": 1120
+      }
+    ],
+    "total_tool_use_tokens": 0,
+    "total_thought_tokens": 2565,
+    "initial_input_tokens": 1392
+  },
+  "texts": [],
+  "attempts": [
+    {
+      "at": "2026-12-09T17:58:35.719Z",
+      "ok": true,
+      "elapsedSec": 27.386
+    }
+  ]
+}
