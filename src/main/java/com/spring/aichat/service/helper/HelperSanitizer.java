@@ -68,6 +68,12 @@ public class HelperSanitizer {
         return clip(t, max);
     }
 
+    /** URL만 지우고 줄바꿈 등 서식은 보존한다(본문용). */
+    public static String stripUrls(String s) {
+        if (s == null) return null;
+        return URL.matcher(s).replaceAll("").replaceAll("[ \\t]{2,}", " ").strip();
+    }
+
     public static boolean containsUrl(String s) {
         return s != null && URL.matcher(s).find();
     }

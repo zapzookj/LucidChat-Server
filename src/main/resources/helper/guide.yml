@@ -24,7 +24,7 @@ topics:
     rows:
       - ["자유 대화", "캐릭터 1명 · 정해진 줄거리 없음 · 1번에 {{SANDBOX_COST}}E"]
       - ["스토리", "세계관 · 여러 캐릭터 · 내가 주인공 · 1번에 {{STORY_COST}}E"]
-      - ["극장", "캐릭터들의 이야기를 관람 · 장면 묶음당 {{THEATER_COST}}E"]
+      - ["극장", "캐릭터들의 이야기를 관람 · 장면 묶음당 기본 {{THEATER_COST}}E"]
 
   modes.free:
     title: "자유 대화"
@@ -45,7 +45,7 @@ topics:
     # 난입(끼어들기)은 존속 여부가 별도 결정(decisions_confirmed §H)이라 안내하지 않는다.
     body: "캐릭터들이 스스로 이야기를 이어 가는 것을 지켜보는 감상 모드예요. 스토리 탭의 세계관 카드에서 들어갈 수 있어요."
     rows:
-      - ["장면 묶음 1번", "{{THEATER_COST}}E"]
+      - ["장면 묶음 1번(기본)", "{{THEATER_COST}}E — 이야기 전개에 따라 더 들 수 있어요"]
 
   energy.what:
     title: "에너지"
@@ -61,10 +61,10 @@ topics:
     rows:
       - ["자유 대화 1번", "{{SANDBOX_COST}}E"]
       - ["스토리 1번", "{{STORY_COST}}E"]
-      - ["극장 장면 묶음 1번", "{{THEATER_COST}}E"]
+      - ["극장 장면 묶음 1번(기본)", "{{THEATER_COST}}E~"]
       - ["장면 일러스트", "{{SCENE_ILLUST_COST}}E"]
       - ["음성 듣기", "{{TTS_COST}}E"]
-      - ["부스트 모드(구독 안 함)", "기본의 {{BOOST_MULTIPLIER}}배"]
+      - ["부스트 모드(자유·스토리, 구독 안 함)", "기본의 {{BOOST_MULTIPLIER}}배"]
       - ["노아와 대화", "0E"]
 
   energy.regen:

@@ -34,7 +34,8 @@ public class HelperQuotaService {
     public static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
     private static final long KEY_TTL_SEC = Duration.ofHours(48).toSeconds();
-    private static final long LOCK_TTL_SEC = 120;
+    /** 잠금 TTL — SSE 타임아웃(180s)보다 길게: 턴 도중 풀리면 같은 유저 턴이 겹친다(리뷰 3). */
+    private static final long LOCK_TTL_SEC = 240;
 
     /** 반환: 사용 후 횟수(≥1) | -1 유저 한도 초과 | -2 전역 상한 초과 */
     private static final DefaultRedisScript<Long> CONSUME = new DefaultRedisScript<>("""

@@ -1,6 +1,5 @@
 package com.spring.aichat.service.helper;
 
-import com.anthropic.errors.AnthropicException;
 import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
@@ -65,6 +64,10 @@ public class HelperChatService {
     public static final String INTENT_ADULT_REDIRECT = "ADULT_REDIRECT";
     /** §4-7 리다이렉트 칩 문구 — 서버 고정 */
     public static final String REDIRECT_CHIP_TEXT = "이런 이야기 잘 받아 줄 캐릭터";
+    /** 이 시간이 지나면 새 LLM 호출을 시작하지 않는다(진행 중 호출 최악 = 30s × 재시도 1회 = 60s). */
+    static final long TURN_DEADLINE_MS = 90_000L;
+    /** SSE 타임아웃 — 마감 + 호출 1회 최악(150s)보다 길게. 잠금 TTL(240s)은 이보다 길다. */
+    public static final long SSE_TIMEOUT_MS = 180_000L;
     /** 블록 없이 끝난 응답에 붙이는 중립 칩(서버 고정) */
     static final List<String> DEFAULT_CHIPS = List.of("취향에 맞는 캐릭터 찾아줘", "이용 방법 알려줘");
 
@@ -115,11 +118,15 @@ public class HelperChatService {
         this.readTx = new TransactionTemplate(txManager);
         this.readTx.setReadOnly(true);
         AtomicInteger seq = new AtomicInteger();
-        this.workers = new ThreadPoolExecutor(4, 16, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(64), r -> {
+        // core=max=16: ThreadPoolExecutor는 큐가 가득 차야 core를 넘겨 스레드를 늘린다 — core 4였으면 큐 64가 찰 때까지
+        // 동시 4턴에 묶였다(리뷰 지적). 큐는 짧게(16) — 오래 기다리면 SSE가 먼저 끊긴다.
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(16, 16, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16), r -> {
             Thread t = new Thread(r, "helper-turn-" + seq.incrementAndGet());
             t.setDaemon(true);
             return t;
         });
+        pool.allowCoreThreadTimeOut(true);
+        this.workers = pool;
     }
 
     @PreDestroy
@@ -303,6 +310,11 @@ public class HelperChatService {
                 if (!adultRedirect) log.info("🧭 [HELPER] ADULT_REDIRECT 요청 무시(칩 미제공 또는 게이트 거짓) | userId={}", u.id());
             }
 
+            // 큐에서 기다리는 사이 클라이언트가 떠났으면 차감하지 않는다(리뷰 1a).
+            if (sse.gone()) {
+                log.info("🧭 [HELPER] 차감 전 클라이언트 이탈 — 턴 생략 | userId={}", u.id());
+                return;
+            }
             try {
                 consumed = quota.consume(u.id());
             } catch (HelperUnavailableException e) {
@@ -328,6 +340,8 @@ public class HelperChatService {
             sse.event("quota", Map.of("used", qv.used(), "limit", qv.limit(), "resetAt", qv.resetAt()));
             stats.markUser(u.id());
 
+            // 리다이렉트 턴은 본문을 서버 칩 문구로 덮는다 — 칩 대신 자유 텍스트를 실어 정책 분류를 우회하지 못하게(리뷰 5).
+            if (adultRedirect) message = REDIRECT_CHIP_TEXT;
             String policyCategory = adultRedirect ? null : policy.classify(message);
             if (policyCategory != null) stats.incr(HelperStatsService.POLICY_ROUTE);
             if (adultRedirect) stats.incr(HelperStatsService.REDIRECT_TAKEN);
@@ -344,6 +358,13 @@ public class HelperChatService {
             turn = new HelperTurn(u.id(), username, u.nickname(), sid, policyCategory, adultRedirect);
             int quotaLeft = Math.max(0, qv.limit() - qv.used());
             loop(turn, history, message, quotaLeft, qv.limit(), ctx, sse);
+            if (turn.calls == 0 && sse.gone()) {
+                // 모델을 한 번도 부르기 전에 클라이언트가 떠났다 — 차감을 되돌리고 응답 문서도 남기지 않는다(리뷰 1a).
+                quota.refund(u.id(), consumed.day());
+                consumed = null;
+                log.info("🧭 [HELPER] 호출 전 이탈 — 횟수 환원 | userId={}", u.id());
+                return;
+            }
 
             // ── 사후 보강 ──
             // (1) 정책 분류기 적중인데 모델이 handoff를 안 불렀으면 서버가 붙인다(§3-5).
@@ -390,9 +411,13 @@ public class HelperChatService {
             recordUsage(turn);
             stats.incr(HelperStatsService.MSG_OK);
             sse.event("done", Map.of("messageId", saved.getId()));
-        } catch (HelperUnavailableException | AnthropicException e) {
+        } catch (RuntimeException e) {
+            // Anthropic·Redis뿐 아니라 Mongo 저장 실패 등 모든 런타임 오류에서 차감을 정확히 1회 환원한다(리뷰 1b).
             log.warn("🧭 [HELPER] 모델/인프라 장애 — 정적 응답 + 횟수 환원 | userId={} | {}", u.id(), e.toString());
-            if (consumed != null) quota.refund(u.id(), consumed.day());
+            if (consumed != null) {
+                quota.refund(u.id(), consumed.day());
+                consumed = null;
+            }
             stats.incr(HelperStatsService.MSG_UNAVAILABLE);
             if (turn != null) {
                 recordUsage(turn);
@@ -419,9 +444,14 @@ public class HelperChatService {
                       String ctx, Sse sse) {
         List<Consumer<MessageCreateParams.Builder>> convo = new ArrayList<>(buildHistory(history, message));
         int maxRounds = props.maxToolRounds();
+        long startedAt = System.currentTimeMillis();
         for (int round = 0; round <= maxRounds; round++) {
             if (sse.gone()) {
                 log.info("🧭 [HELPER] 클라이언트 이탈 — 추가 호출 중단 | userId={} round={}", turn.userId, round);
+                return;
+            }
+            if (round > 0 && System.currentTimeMillis() - startedAt > TURN_DEADLINE_MS) {
+                log.warn("🧭 [HELPER] 턴 마감({}ms) 초과 — 추가 호출 중단 | userId={} round={}", TURN_DEADLINE_MS, turn.userId, round);
                 return;
             }
             boolean finalRound = round == maxRounds;
@@ -568,6 +598,13 @@ public class HelperChatService {
         if (raw == null || raw.isBlank()) return;
         String text = raw.strip();
         if (postProcess) {
+            // 본문에도 URL을 내보내지 않는다 — UGC 인젝션이 외부 링크를 유도해도 화면에 안 나가게(리뷰 4).
+            if (HelperSanitizer.containsUrl(text)) {
+                stats.incr(HelperStatsService.OUTPUT_FILTERED);
+                log.warn("🧭 [HELPER] 모델 본문의 URL 제거 | userId={}", turn.userId);
+                text = HelperSanitizer.stripUrls(text);
+                if (text.isBlank()) return;
+            }
             HelperPolicyRouter.Rewrite rw = policy.rewriteCommitments(text);
             if (rw.changed()) stats.incr(HelperStatsService.POLICY_REWRITE);
             text = rw.text();
@@ -719,6 +756,13 @@ public class HelperChatService {
         Sse(SseEmitter emitter, ObjectMapper om) {
             this.emitter = emitter;
             this.om = om;
+            // 타임아웃·오류·종료를 '이탈'로 기록해 다음 라운드 LLM 호출을 막는다(리뷰 3). 콜백은 여기서만 건다.
+            emitter.onTimeout(() -> {
+                gone = true;
+                emitter.complete();
+            });
+            emitter.onError(ex -> gone = true);
+            emitter.onCompletion(() -> gone = true);
         }
 
         boolean gone() {

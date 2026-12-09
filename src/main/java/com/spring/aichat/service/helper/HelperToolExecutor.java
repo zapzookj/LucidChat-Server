@@ -249,7 +249,11 @@ public class HelperToolExecutor {
             m.put("subscription", sub ? "SUBSCRIBED" : "NONE");
             m.put("regenPerTick", "1E / " + (sub ? EnergyRegenPolicy.SUBSCRIBER_INTERVAL_MINUTES : EnergyRegenPolicy.FREE_INTERVAL_MINUTES) + "분");
             m.put("roomCount", rooms.size());
-            m.put("recentCharacters", rooms.stream().limit(3).map(r -> HelperSanitizer.clip(r.characterName(), 20)).toList());
+            m.put("recentCharacters", rooms.stream().limit(3).map(r -> {
+                // UGC 이름도 소개문과 같은 인젝션 검사(리뷰 6) — 걸리면 이름 대신 생략 표시
+                String name = HelperSanitizer.clip(r.characterName(), 20);
+                return name != null && sanitizer.injectionHit(name) != null ? HelperSanitizer.OMITTED : name;
+            }).toList());
             return m;
         });
         HelperQuotaService.QuotaView q = quota.view(turn.userId);

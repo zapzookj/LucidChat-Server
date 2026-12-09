@@ -60,15 +60,18 @@ public class HelperController {
         if (rateLimiter.isRateLimited("helper_send", authentication.getName(), 1, 3)) {
             throw new RateLimitException("요청이 너무 빠릅니다.", 3);
         }
-        SseEmitter emitter = new SseEmitter(120_000L);
-        emitter.onTimeout(emitter::complete);
-        emitter.onError(ex -> log.debug("[HELPER] SSE error {}", ex.getMessage()));
+        // 타임아웃은 턴 최악 소요(새 호출 시작 마감 90s + 호출 1회 최악 60s = 150s)보다 길게. 콜백은 서비스의 Sse가 건다.
+        SseEmitter emitter = new SseEmitter(HelperChatService.SSE_TIMEOUT_MS);
         helperChatService.stream(authentication.getName(), request.message(), request.intent(), request.context(), emitter);
         return emitter;
     }
 
     @PostMapping("/events")
-    public Map<String, Object> events(@RequestBody EventsRequest request) {
+    public Map<String, Object> events(@RequestBody EventsRequest request, Authentication authentication) {
+        // 계측 부풀리기 방지 — 1분 30회(한 번에 최대 50개라 정상 사용엔 넉넉하다)
+        if (rateLimiter.isRateLimited("helper_events", authentication.getName(), 30, 60)) {
+            return Map.of("accepted", 0);
+        }
         return Map.of("accepted", statsService.recordClientEvents(request == null ? null : request.events()));
     }
 }
