@@ -33,7 +33,7 @@ public class EnergyRegenScheduler {
     private final UserRepository userRepository;
 
     /** 비구독자: 10분마다 +1, max 30 */
-    @Scheduled(fixedRate = 10 * 60 * 1000)
+    @Scheduled(fixedRate = com.spring.aichat.domain.user.EnergyRegenPolicy.FREE_INTERVAL_MINUTES * 60 * 1000)
     @Transactional
     public void regenFreeUsers() {
         int count = userRepository.regenFreeUserEnergy();
@@ -43,7 +43,7 @@ public class EnergyRegenScheduler {
     }
 
     /** 구독자: 5분마다 +1, max 100 */
-    @Scheduled(fixedRate = 5 * 60 * 1000)
+    @Scheduled(fixedRate = com.spring.aichat.domain.user.EnergyRegenPolicy.SUBSCRIBER_INTERVAL_MINUTES * 60 * 1000)
     @Transactional
     public void regenSubscribers() {
         int count = userRepository.regenSubscriberEnergy();

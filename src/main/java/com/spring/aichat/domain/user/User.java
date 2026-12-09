@@ -160,7 +160,7 @@ public class User {
 
     /** freeEnergy 최대치 (구독자: 100, 비구독: 30) */
     public int getFreeEnergyMax() {
-        return this.subscriptionTier != null ? 100 : 30;
+        return this.subscriptionTier != null ? EnergyRegenPolicy.SUBSCRIBER_MAX : EnergyRegenPolicy.FREE_MAX;
     }
 
     /**
