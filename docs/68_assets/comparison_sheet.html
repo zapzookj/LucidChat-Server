@@ -26,7 +26,7 @@ button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--ac
 각 장면에서 "이 장면 최고"를 고르고 메모를 남긴 뒤 맨 아래 <b>판정 복사</b>로 결과를 가져가 주세요(브라우저에 자동 저장).</p>
 <table class="sum"><tr><th>모델</th><th>성공/요청</th><th>실패 시도</th><th>지연 최소·중앙·최대(s)</th><th>장당 비용(평균)</th><th>비용 근거</th></tr>
 <tr><td>GPT Image 2.5 edit</td><td>8/8</td><td>0</td><td>31.3 · 34.1 · 39.8</td><td>$0.0480</td><td>fal 공식 표 기반 추정(usage 미제공)</td></tr><tr><td>GPT Image 2.6 edit</td><td>8/8</td><td>0</td><td>34.6 · 37.5 · 40.1</td><td>$0.0480</td><td>fal 공식 표 기반 추정(usage 미제공) · 추론 텍스트 토큰($10/M) 미포함 하한</td></tr><tr><td>Nano Banana 3</td><td>8/8</td><td>0</td><td>14.1 · 17.6 · 27.4</td><td>$0.0486</td><td>usage 실측 토큰 × 공식 단가</td></tr>
-<tr><td>현행 RunPod(기준선)</td><td colspan="2" class="muted">이번에 렌더 안 함</td><td>웜 60~90 · 콜드 8분+</td><td>$0.021~0.032</td><td>docs/14_assets/bm_cost_table.md §3-3(추정)</td></tr>
+<tr><td>현행 RunPod(기준선)</td><td colspan="2" class="muted">이번에 렌더 안 함</td><td>웜 30~90(원가 가정, 실측 아님) · 콜드 8분+</td><td>$0.021~0.032</td><td>docs/14_assets/bm_cost_table.md §3-3(추정)</td></tr>
 </table>
 <p class="small muted">이미지는 시트 용량을 위해 긴 변 1280px JPEG로 줄였습니다(원본 PNG는 커밋하지 않음). 이미지를 누르면 새 탭에서 크게 봅니다.</p>
 </header><main>

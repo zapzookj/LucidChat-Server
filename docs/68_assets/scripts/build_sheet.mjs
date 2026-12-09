@@ -7,14 +7,22 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [rawDir, assetsDir] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf("--" + n); return i >= 0 ? argv[i + 1] : d; };
+const OUT = opt("out", "");            // 예: latency → latency_sheet.html / results_latency.json
+const sceneFilter = opt("scenes", "");
 const cfg = JSON.parse(fs.readFileSync(path.join(here, "scenes.json"), "utf8"));
 const obsPath = path.join(assetsDir, "observations.json");
 const obs = fs.existsSync(obsPath) ? JSON.parse(fs.readFileSync(obsPath, "utf8")) : {};
-const MODELS = [
+const ALL_MODELS = [
   { key: "gpt25", label: "GPT Image 2.5 edit", sub: "fal openai/gpt-image-2.5/sunburst/edit · high · 1536×864" },
   { key: "gpt26", label: "GPT Image 2.6 edit", sub: "fal openai/gpt-image-2.6/sunburst/edit · high · reasoning high(기본) · 1536×864" },
   { key: "nb3", label: "Nano Banana 3", sub: "gemini-nano-banana-3 · 16:9 · 1K · thinking 기본(medium)" },
+  { key: "gpt25flare", label: "GPT Image 2.5 Flare edit", sub: "fal openai/gpt-image-2.5/flare/edit · high · 1536×864" },
+  { key: "gpt25med", label: "GPT Image 2.5 edit (medium)", sub: "fal openai/gpt-image-2.5/sunburst/edit · medium · 1536×864" },
 ];
+const MODELS = ALL_MODELS.filter((m) => opt("models", "gpt25,gpt26,nb3").split(",").includes(m.key));
+cfg.scenes = cfg.scenes.filter((s) => !sceneFilter || sceneFilter.split(",").includes(s.id));
 
 // ── 비용 환산 ─────────────────────────────────────────────
 // NB3: usage 필드 × 공식 단가(aistudio.google.com/docs/models/gemini-nano-banana-3, Standard):
@@ -31,7 +39,10 @@ function nb3Cost(u) {
 //   출력 1536×864 high = 1024×768 $0.03612 ~ 1920×1072 $0.03945 사이 → $0.036~0.040.
 //   참조 이미지 입력 $8/M — 장당 토큰 수 미공개. fal 예시의 1,000토큰(=$0.008)을 참조 1장당 가정.
 //   2.6은 reasoning 텍스트 출력($10/M)이 추가되나 토큰 수 미보고 → 미포함(하한).
-function gptCost(nRefs) {
+function gptCost(nRefs, model) {
+  // 2.5 medium: fal 2.6 표 medium(1024×768 $0.02979 ~ 1920×1072 $0.03138) ÷ 3.3(“medium is about 3.3×” 2.5 대비) ≈ $0.009~0.010.
+  // Flare: fal 원문 “share one API surface and the same token rates” — 토큰 수가 같다는 보장은 없어 high 표를 그대로 쓴다(추정).
+  if (model === "gpt25med") return { lo: 0.009 + 0.008 * nRefs, hi: 0.010 + 0.008 * nRefs };
   return { lo: 0.036 + 0.008 * nRefs, hi: 0.040 + 0.008 * nRefs };
 }
 
@@ -50,11 +61,11 @@ for (const s of cfg.scenes) {
       usage: meta.usage ?? null, nRefs: s.refs.length,
     };
     if (m.key === "nb3") r.cost = nb3Cost(meta.usage);
-    else { const c = gptCost(s.refs.length); r.costEst = c; }
+    else { const c = gptCost(s.refs.length, m.key); r.costEst = c; }
     rows.push(r);
   }
 }
-fs.writeFileSync(path.join(assetsDir, "results.json"), JSON.stringify(rows, null, 2));
+fs.writeFileSync(path.join(assetsDir, OUT ? `results_${OUT}.json` : "results.json"), JSON.stringify(rows, null, 2));
 
 // ── 모델별 요약 ───────────────────────────────────────────
 const summary = MODELS.map((m) => {
@@ -69,10 +80,11 @@ const summary = MODELS.map((m) => {
     costAvg: costs.length ? costs.reduce((a, b) => a + b, 0) / costs.length : null,
     costKind: m.key === "nb3" ? "usage 실측 토큰 × 공식 단가"
       : m.key === "gpt26" ? "fal 공식 표 기반 추정(usage 미제공) · 추론 텍스트 토큰($10/M) 미포함 하한"
+      : m.key === "gpt25med" ? "fal 공식 표 기반 추정(2.6 medium ÷ 3.3, usage 미제공)"
       : "fal 공식 표 기반 추정(usage 미제공)",
   };
 });
-fs.writeFileSync(path.join(assetsDir, "summary.json"), JSON.stringify(summary, null, 2));
+fs.writeFileSync(path.join(assetsDir, OUT ? `summary_${OUT}.json` : "summary.json"), JSON.stringify(summary, null, 2));
 
 // ── HTML ─────────────────────────────────────────────────
 const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -97,7 +109,7 @@ const refThumbs = (s) => s.refs.map((r) => `<img class="ref" src="img/ref_${r}.j
 const baseline = JSON.parse(fs.readFileSync(path.join(assetsDir, "baseline.json"), "utf8"));
 const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>docs/68 씬 일러 i2i PoC — 모델 비교 시트</title>
+<title>docs/68 씬 일러 i2i PoC — ${OUT ? "지연 재시험 시트" : "모델 비교 시트"}</title>
 <style>
 :root{--bg:#f6f5f2;--fg:#1d1d1f;--muted:#6b6b70;--card:#fff;--line:#e3e1dc;--accent:#3b5bdb;--warn:#c92a2a}
 @media (prefers-color-scheme:dark){:root{--bg:#141416;--fg:#ececef;--muted:#9a9aa2;--card:#1e1e22;--line:#2e2e34;--accent:#7c93ff;--warn:#ff8787}}
@@ -118,12 +130,12 @@ button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--ac
 @media (max-width:900px){.grid{grid-template-columns:1fr}.base{grid-template-columns:1fr}}
 </style></head><body>
 <header>
-<h1>씬 일러 i2i PoC — 모델 비교 시트 (2026-12-10)</h1>
+<h1>씬 일러 i2i PoC — ${OUT ? "GPT Image 2.5 지연 재시험 (Sunburst high · Flare high · Sunburst medium)" : "모델 비교 시트"} (2026-12-10)</h1>
 <p class="muted">같은 자연어 프롬프트 + 공식 스프라이트 참조로 3개 모델을 비교합니다. 아래 "관찰"은 Claude가 정지 화면에서 본 사실이며 <b>품질 판정이 아닙니다. 최종 판정은 종원님 몫</b>입니다.
 각 장면에서 "이 장면 최고"를 고르고 메모를 남긴 뒤 맨 아래 <b>판정 복사</b>로 결과를 가져가 주세요(브라우저에 자동 저장).</p>
 <table class="sum"><tr><th>모델</th><th>성공/요청</th><th>실패 시도</th><th>지연 최소·중앙·최대(s)</th><th>장당 비용(평균)</th><th>비용 근거</th></tr>
 ${summary.map((s) => `<tr><td>${esc(MODELS.find((m) => m.key === s.model).label)}</td><td>${s.ok}/${s.n}</td><td>${s.failedAttempts}</td><td>${s.latMin?.toFixed(1)} · ${s.latMed?.toFixed(1)} · ${s.latMax?.toFixed(1)}</td><td>$${s.costAvg?.toFixed(4)}</td><td>${esc(s.costKind)}</td></tr>`).join("")}
-<tr><td>현행 RunPod(기준선)</td><td colspan="2" class="muted">이번에 렌더 안 함</td><td>웜 60~90 · 콜드 8분+</td><td>$0.021~0.032</td><td>docs/14_assets/bm_cost_table.md §3-3(추정)</td></tr>
+<tr><td>현행 RunPod(기준선)</td><td colspan="2" class="muted">이번에 렌더 안 함</td><td>웜 30~90(원가 가정, 실측 아님) · 콜드 8분+</td><td>$0.021~0.032</td><td>docs/14_assets/bm_cost_table.md §3-3(추정)</td></tr>
 </table>
 <p class="small muted">이미지는 시트 용량을 위해 긴 변 1280px JPEG로 줄였습니다(원본 PNG는 커밋하지 않음). 이미지를 누르면 새 탭에서 크게 봅니다.</p>
 </header><main>
@@ -139,7 +151,7 @@ ${cfg.scenes.map((s) => `<section class="scene" data-scene="${s.id}"><h2>${esc(s
 <p><button id="copy">판정 복사</button> <span id="copied" class="muted"></span></p>
 </main>
 <script>
-const KEY='docs68-judgement';
+const KEY='docs68-judgement${OUT ? "-" + OUT : ""}';
 const st=JSON.parse(localStorage.getItem(KEY)||'{}');
 document.querySelectorAll('input[type=radio],textarea').forEach(el=>{
   if(el.type==='radio'){if(st[el.name]===el.value)el.checked=true;}else if(st[el.name])el.value=st[el.name];
@@ -152,5 +164,5 @@ document.getElementById('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(t);document.getElementById('copied').textContent='복사됨';}catch(e){prompt('복사해 주세요',t);}
 };
 </script></body></html>`;
-fs.writeFileSync(path.join(assetsDir, "comparison_sheet.html"), html);
+fs.writeFileSync(path.join(assetsDir, OUT ? `${OUT}_sheet.html` : "comparison_sheet.html"), html);
 console.log(JSON.stringify(summary, null, 1));

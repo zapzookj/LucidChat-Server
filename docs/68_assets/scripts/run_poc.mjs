@@ -35,6 +35,9 @@ const MODELS = {
   gpt25: { kind: "fal", slug: "openai/gpt-image-2.5/sunburst/edit", extra: { quality: "high" } },
   gpt26: { kind: "fal", slug: "openai/gpt-image-2.6/sunburst/edit", extra: { quality: "high" } }, // reasoning_effort 기본(high)
   nb3: { kind: "nb3" },
+  // [2026-12-10 지연 재시험 — docs/68 §9-2] 종원 채택 모델(2.5)의 빠른 변형
+  gpt25flare: { kind: "fal", slug: "openai/gpt-image-2.5/flare/edit", extra: { quality: "high" } },
+  gpt25med: { kind: "fal", slug: "openai/gpt-image-2.5/sunburst/edit", extra: { quality: "medium" } },
 };
 
 const promptOf = (s) => cfg.common_prefix + s.prompt + cfg.common_suffix;
