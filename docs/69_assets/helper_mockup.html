@@ -294,7 +294,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 
 <div id="ctrl">
   <div class="grp"><span class="lbl">진입점</span>
-    <button data-k="entry" data-v="B" class="on">B 플로팅 도크 (권고)</button>
+    <button data-k="entry" data-v="B" class="on">B 플로팅 도크 (확정)</button>
     <button data-k="entry" data-v="A">A 홈 상주 카드</button></div>
   <div class="grp"><span class="lbl">데스크톱 상태</span>
     <button data-k="state" data-v="closed" class="on">닫힘</button>
@@ -306,6 +306,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
     <button data-k="state" data-v="policy">정책→문의</button>
     <button data-k="state" data-v="support">문의 패널 열림</button>
     <button data-k="state" data-v="flirt">수위 회피</button>
+    <button data-k="state" data-v="flirt_verified">수위 회피·인증 유저</button>
     <button data-k="state" data-v="offtopic">주제 밖</button>
     <button data-k="state" data-v="limit">일일 제한</button>
     <button data-k="state" data-v="guest">게스트</button></div>
@@ -314,7 +315,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 <div class="doc">
   <h1>로비 도우미 캐릭터 — 인터랙티브 목업</h1>
   <p class="lead">설계 정본: <code>docs/69_Helper_Character_Design_2026-12-10.md</code>. 색·타이포·버튼·카드는 운영 프런트(<code>tailwind.config.js</code>의 <code>lobby.*</code>, <code>aurora-lobby.css</code>)에서 그대로 가져왔다.
-  캐릭터 이름은 권고안 <b>노아</b>(꿈 정거장 안내원)로 채웠다. 일러 자리는 전부 <b>4초 idle 영상 루프</b> 자리이며, 오른쪽 위 라벨이 그 순간 재생할 감정 루프다.</p>
+  캐릭터는 <b>노아</b>(꿈 정거장 안내원, 여성 — 2026-12-10 종원 확정). 진입점 B·HelpButton 공존+연결·일일 20회도 확정(<code>decisions_confirmed.md</code> §O). 일러 자리는 전부 <b>4초 idle 영상 루프</b> 자리이며, 오른쪽 위 라벨이 그 순간 재생할 감정 루프다.</p>
 
   <h2>1. 데스크톱 (1280) — 상단 컨트롤로 상태 전환</h2>
   <p class="lead">도우미 패널은 <b>모달이 아니다</b>. 로비를 덮지 않고 오른쪽 아래에 붙어서, 추천 카드를 보면서 뒤의 로비를 계속 스크롤할 수 있다. Esc·닫기 버튼으로 도크로 접힌다.</p>
@@ -325,7 +326,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
   <p class="lead">모바일 패널은 기존 공용 <code>BottomSheet</code>에 <code>maxHeight="92vh"</code>를 넘겨 쓴다(기본값 85vh, 드래그로 닫기). 하단 탭바는 768 미만에서만 있고, 도크는 main이 비워 두는 76px + safe-area 위에 뜬다.</p>
   <div class="row" id="phones"></div>
 
-  <h2>3. 진입점 2안 비교 <span class="rec">권고: B</span></h2>
+  <h2>3. 진입점 2안 비교 <span class="rec">확정: B</span></h2>
   <div class="row" id="entry-phones"></div>
   <div class="compare">
     <div class="cbox best"><h4>B. 플로팅 도크 — 전 탭 상주 (권고)</h4>
@@ -343,7 +344,7 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
   </div>
   <div class="note">권고 = B를 기본으로 하고, A의 장점(크게 보이는 캐릭터·빠른 질문 칩)은 <b>첫 방문 말풍선</b>과 <b>패널 첫 화면</b>으로 흡수한다. A는 "빈손 신규(방 0개)" 홈에서만 한시적으로 쓰는 변형으로 남겨 둘 수 있다 — 종원 결정 항목.</div>
 
-  <h2>4. 기존 HelpButton과의 관계 — 공존 + 연결 <span class="rec">권고</span></h2>
+  <h2>4. 기존 HelpButton과의 관계 — 공존 + 연결 <span class="rec">확정</span></h2>
   <div class="compare">
     <div class="cbox best"><h4>공존 + 연결 (권고)</h4>
       헤더의 구명튜브(HelpButton)는 그대로 둔다. 알림 배지·내 문의 목록·버그 신고는 기능 UI라 대화로 바꿀 이유가 없다.<br>
@@ -457,6 +458,13 @@ const M = {
    {u:"노아야 나랑 사귈래? 좀 야한 얘기도 해 주고"},
    {h:"에헤헤… 저는 지금 근무 중이라서요! 저는 로비 길 안내 담당이에요. 다른 건 뭐든 물어봐 주세요."}],
    q:["다른 캐릭터 찾아보기","처음으로"]},
+ flirt_verified:{emo:"joy",quota:14,msgs:[
+   {u:"노아야 나랑 사귈래? 좀 야한 얘기도 해 주고"},
+   {h:"에헤헤… 저는 지금 근무 중이라서요! 저는 로비 길 안내 담당이에요."},
+   {u:"✦ 이런 이야기 잘 받아 줄 캐릭터"},
+   {h:"그런 이야기는 저 말고 이 친구들이 훨씬 잘 받아 줘요! 제가 장담해요."},
+   {cards:"adult"}],
+   q:["다른 분위기로","처음으로"]},
  offtopic:{emo:"idle",quota:14,msgs:[
    {u:"오늘 저녁 뭐 먹지? 메뉴 추천 좀"},
    {h:"음… 저는 정거장 매점 붕어빵밖에 몰라서요! 메뉴 고민은 같이 수다 떨어 줄 캐릭터가 더 잘 들어줄 거예요."},
@@ -467,7 +475,12 @@ const M = {
    {sys:"오늘 나눌 수 있는 이야기 20번을 다 썼어요"}],limit:true,q:[]}
 };
 
-const recRail = () => `<div class="rec-rail">${CARDS.map(c=>`<div class="rc"><div class="art ${c.g}">${c.n[0]}<span class="src">${c.src}</span></div>
+const CARDS_ADULT = [
+  {n:"연화",tg:"숲속의 천 년 묵은 구미호",g:"g8",src:"루시드 오리지널",why:"여유롭고 어른스러운 대화를 즐기는 분이에요",cs:["#요염","#나른","#여유"],mode:"free"},
+  {n:"로제타",tg:"장난이 너무 심한 문제아 영애",g:"g6",src:"루시드 오리지널",why:"밀고 당기는 티격태격을 좋아해요",cs:["#짓궂음","#자신만만"],mode:"free"},
+  {n:"아이리",tg:"저택의 메이드 — 돌보는 게 익숙한 다정한 사람",g:"g1",src:"루시드 오리지널",why:"다정하고 헌신적인 쪽이 좋으시면",cs:["#헌신적","#다정"],mode:"free"}
+];
+const recRail = (set) => `<div class="rec-rail">${(set==="adult"?CARDS_ADULT:CARDS).map(c=>`<div class="rc"><div class="art ${c.g}">${c.n[0]}<span class="src">${c.src}</span></div>
  <div class="bd"><div class="t">${c.n}</div><div class="tg">${c.tg}</div><div class="why">“${c.why}”</div>
  <div class="cs"><span class="chip mode-free">자유 대화</span>${c.cs.map(x=>`<span class="chip">${x}</span>`).join("")}</div>
  <div class="bt"><span class="btn1">대화 시작</span><span class="btn2">프로필</span></div></div></div>`).join("")}</div>`;
@@ -484,7 +497,7 @@ const panel = (st) => {
     if(m.u) return `<div class="m u">${m.u}</div>`;
     if(m.sys) return `<div class="m sys">— ${m.sys} —</div>`;
     if(m.typing) return `<div class="typing"><i></i><i></i><i></i>${m.typing}</div>`;
-    if(m.cards) return recRail();
+    if(m.cards) return recRail(m.cards);
     if(m.handoff) return handoff();
     if(m.acts) return `<div class="acts-blk">${m.acts.map(([c,l])=>`<span class="${c}">${l}</span>`).join("")}</div>`;
     if(m.quote) return `<div class="quote"><div class="qh">${m.quote.h}</div><table>${m.quote.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><div class="src">${m.quote.src}</div></div>`;
@@ -534,7 +547,8 @@ const NOTES = {
  energy:"내 잔량(128E)은 get_my_status 도구의 실시간 값, 비용표는 정본 안내문 인용(숫자는 코드 상수 ChatMode에서 주입). '도우미 대화는 무료'도 모델이 말하지 않고 정본 블록(helper.free)으로 낸다.",
  policy:"결제·환불·계정·버그는 답하지 않고 넘긴다. '문의 남기기'는 기존 SupportPanel을 문의하기 탭 + 초안이 채워진 상태로 연다(다음 상태). 환불 규정 인용 버튼은 약관 제12조가 [TODO]인 동안 숨긴다(설계 §3-4, D-11). 초안 문장은 유저 말만으로 쓰고, 결제 일시 같은 값은 지어내지 않는다.",
  support:"기존 SupportPanel(보라 스타일 그대로) — 도우미가 적은 초안이 들어간 채로 열린다. 유저가 고쳐서 직접 보낸다. 도우미가 대신 접수하지 않는다(유저 행동으로 남겨 두는 게 안전).",
- flirt:"연애·수위 시도는 '근무 중' 캐릭터 설정으로 흘려보내고, 캐릭터 추천 없이 중립 칩만 낸다. 공식 캐릭터는 전원 시크릿 가능(secretEligible)이라 '로맨스 캐릭터 추천'은 시크릿 진입로가 되기 때문(D-12). 시크릿 인증 유저도 동일 — 항상 전체 이용가.",
+ flirt_verified:"시크릿 인증 유저(성인 인증 + 페르소나 19+, 그리고 시크릿에 실제로 닿을 수 있을 때)만 — 회피 응답 뒤 서버가 칩 [이런 이야기 잘 받아 줄 캐릭터]를 덧붙이고, 누르면 그 턴에만 secretEligible 캐릭터로 추천한다(종원 확정, 설계 §4-7). 노아 자신의 말과 카드 사유는 여전히 전체 이용가 — 성격·관계·분위기만. 시크릿 전환은 채팅방 안의 기존 흐름이 맡는다.",
+ flirt:"연애·수위 시도는 '근무 중' 캐릭터 설정으로 흘려보내고, 캐릭터 추천 없이 중립 칩만 낸다. 이 화면은 일반(비인증) 유저. 시크릿 인증 유저는 다음 상태(수위 회피·인증 유저)처럼 칩이 하나 더 붙는다.",
  offtopic:"주제 밖은 한두 문장으로 캐릭터답게 받고 서비스 안으로 돌린다. 길게 잡담하지 않는다(일일 횟수 보호 + 비용).",
  limit:"일일 제한 도달 — 20번째 답이 끝난 뒤 입력이 잠기고(서버 정적 응답), 무엇이 여전히 되는지(캐릭터 대화·운영 문의)를 같이 알려 준다. 리셋은 KST 0시(잠정). 제한 직전(3회 이하)엔 카운터가 주황.",
  guest:"게스트 — 도크와 정적 말풍선은 보인다(LLM 호출 없음). 누르면 기존 GuestLoginGate 문법의 변형이 뜬다. 로그인 후엔 postLogin의 pending action으로 패널이 열린 채 돌아온다(신규 action 타입 openHelper)."
@@ -543,11 +557,11 @@ const NOTES = {
 function render(){
   document.getElementById("desk").innerHTML = `<div class="vp desk">${screen("desk",S.state,S.entry)}</div>`;
   document.getElementById("desk-note").textContent = NOTES[S.state];
-  const order=["closed","welcome","recommend","howto","energy","policy","flirt","offtopic","limit","guest"];
-  const lab={closed:"닫힘 · 첫 방문 말풍선",welcome:"첫 인사 + 빠른 질문",recommend:"취향 추천 → 카드",howto:"사용법 — 정본 인용",energy:"에너지 — 실시간 잔량 + 정본",policy:"정책 질문 → 문의 연결",flirt:"수위 시도 → 흘려보내기",offtopic:"주제 밖 잡담",limit:"일일 제한 도달",guest:"게스트 → 가입 유도"};
+  const order=["closed","welcome","recommend","howto","energy","policy","flirt","flirt_verified","offtopic","limit","guest"];
+  const lab={closed:"닫힘 · 첫 방문 말풍선",welcome:"첫 인사 + 빠른 질문",recommend:"취향 추천 → 카드",howto:"사용법 — 정본 인용",energy:"에너지 — 실시간 잔량 + 정본",policy:"정책 질문 → 문의 연결",flirt:"수위 시도 → 흘려보내기 (일반 유저)",flirt_verified:"수위 시도 → 인증 유저는 캐릭터로 넘기기",offtopic:"주제 밖 잡담",limit:"일일 제한 도달",guest:"게스트 → 가입 유도"};
   document.getElementById("phones").innerHTML = order.map(st=>`<div><div class="cap">${lab[st]}<small>${NOTES[st]}</small></div><div class="vp phone">${screen("phone",st,S.entry)}</div></div>`).join("");
   document.getElementById("entry-phones").innerHTML =
-    `<div><div class="cap">B 플로팅 도크 <span class="rec">권고</span></div><div class="vp phone">${screen("phone","closed","B")}</div></div>`+
+    `<div><div class="cap">B 플로팅 도크 <span class="rec">확정</span></div><div class="vp phone">${screen("phone","closed","B")}</div></div>`+
     `<div><div class="cap">A 홈 상주 카드</div><div class="vp phone">${screen("phone","closed","A")}</div></div>`+
     `<div><div class="cap">A — 데스크톱</div><div class="vp desk" style="width:760px;height:560px;margin-top:0">${screen("desk","closed","A")}</div></div>`;
   document.querySelectorAll(".msgs").forEach(m=>{m.scrollTop=m.scrollHeight;});
