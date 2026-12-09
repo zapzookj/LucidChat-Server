@@ -140,6 +140,14 @@ class HelperToolExecutorWhitelistTest {
     }
 
     @Test
+    @DisplayName("버튼 문구 조사: 받침 유무로 와/과")
+    void particle() {
+        assertEquals("시에라와 대화 시작", HelperToolExecutor.actionLabel("START_CHAT", null, "시에라"));
+        assertEquals("강채린과 대화 시작", HelperToolExecutor.actionLabel("START_CHAT", null, "강채린"));
+        assertEquals("Mia와 대화 시작", HelperToolExecutor.actionLabel("START_CHAT", null, "Mia"));
+    }
+
+    @Test
     @DisplayName("리다이렉트 턴에서는 모델이 DEFLECT를 줘도 NORMAL로 고정된다")
     void redirectTurnToneNormal() throws Exception {
         var t = turn(true);

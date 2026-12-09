@@ -47,9 +47,16 @@ public class HelperToolExecutor {
         T_FAQ, "자주 묻는 질문을 찾아보는 중…");
 
     /** 버튼 문구 — 서버 고정(모델이 쓰지 않는다). */
+    /** 받침 있으면 '과', 없으면 '와'(한글이 아니면 '와'). */
+    static String withParticle(String name) {
+        char c = name.charAt(name.length() - 1);
+        if (c < 0xAC00 || c > 0xD7A3) return "와";
+        return (c - 0xAC00) % 28 == 0 ? "와" : "과";
+    }
+
     static String actionLabel(String kind, String tab, String name) {
         return switch (kind) {
-            case "START_CHAT" -> name != null ? name + "와 대화 시작" : "대화 시작";
+            case "START_CHAT" -> name != null ? name + withParticle(name) + " 대화 시작" : "대화 시작";
             case "OPEN_PROFILE" -> name != null ? name + " 프로필" : "프로필 보기";
             case "OPEN_STORY_CREATE" -> name != null ? name + " 스토리 시작" : "스토리 시작하기";
             case "OPEN_TAB" -> switch (tab) {
