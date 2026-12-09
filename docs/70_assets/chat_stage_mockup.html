@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>채팅 무대 목업</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* ───────── 토큰 (구현 시 tailwind.config의 stage.* 로 옮길 값) ───────── */
+:root{
+  /* 색 — 로비 팔레트(lobby.*)에서 파생. 무대는 그림이 주인공이라 면(surface)을 줄이고 먹(ink) 스크림을 쓴다 */
+  --ink:#0c0f1a;            /* 스크림·오버레이 바탕 (lobby.bg #141827 보다 한 단 어둡게) */
+  --surface:#1b2134;        /* 시트·패널 (lobby.surface 계열) */
+  --surface2:#262d45;       /* 눌림·선택 */
+  --line:rgba(210,195,250,.16);
+  --line-strong:rgba(210,195,250,.34);
+  --tx0:#f5f3fc; --tx1:#c3c6d6; --tx2:#9aa0b8;   /* tx2는 12.5px 이상에서만 */
+  --accent:#d2c3fa;         /* 시스템 강조 = lobby.accent */
+  --accent-ink:#231d38;
+  --teal:#9cced4;           /* 완료·안내 = lobby.teal */
+  --warn:#e6c48d; --danger:#f2a3ad;
+  --cast:#f3a8c2;           /* 화자 색 — 캐릭터마다 바뀜(utils/characterColor.js) */
+  /* 타입 — 최소 12px. 대사가 화면에서 가장 큰 본문 */
+  --t-line:18px; --t-narr:14.5px; --t-name:15px; --t-ui:14px; --t-meta:12.5px;
+  /* 간격 4·8·12·16·24 / 반경 12·16·22 / 터치 44 */
+  --r1:12px; --r2:16px; --r3:22px; --tap:44px;
+  /* 모션 */
+  --m-fast:150ms; --m-base:250ms; --m-emote:500ms; --ease:cubic-bezier(.2,.7,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#07090f;color:var(--tx0);font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ───────── 검수용 조작 패널 (서비스 화면 아님) ───────── */
+.rig{position:sticky;top:0;z-index:50;background:#10131f;border-bottom:1px solid #262b3f}
+.rig-head{display:flex;align-items:center;gap:12px;padding:8px 12px}
+.rig-head strong{font-size:14px;font-weight:600;white-space:nowrap}
+.rig-head span{font-size:12.5px;color:var(--tx2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rig-toggle{min-height:36px;padding:0 12px;border:1px solid #343a55;border-radius:10px;font-size:13px;background:#1a1f33}
+.rig-body{display:grid;gap:10px;padding:4px 12px 12px}
+.rig[data-open="0"] .rig-body{display:none}
+.rig-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rig-row>b{font-size:12px;font-weight:600;color:var(--tx2);width:76px;flex:none}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #343a55;background:#171c2e;font-size:13px;color:var(--tx1)}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg button .rec{font-size:11px;font-weight:700;margin-left:4px;opacity:.8}
+.wrap{display:flex;flex-direction:column;align-items:center;padding:12px 0 28px}
+.note{max-width:1280px;width:100%;padding:12px 16px 0;font-size:13px;line-height:1.7;color:var(--tx1)}
+.note b{color:var(--tx0)} .note em{font-style:normal;color:var(--warn)}
+
+/* ───────── 무대 ───────── */
+.stage{position:relative;overflow:hidden;background:#11141f;isolation:isolate;container-type:size}
+.stage.vp-m{width:min(375px,100vw);height:min(812px,calc(100dvh - 54px));min-height:560px}
+.stage.vp-d{width:min(1280px,calc(100vw - 24px));aspect-ratio:16/9;max-height:calc(100dvh - 70px);border-radius:10px}
+.stage.vp-d{--t-line:19px;--t-narr:15px;--t-name:16px}
+.stage.vp-m{--t-line:17px;--t-narr:14px}
+
+/* L0 배경 */
+.backdrop{position:absolute;inset:0;z-index:0}
+.backdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 900ms ease}
+.backdrop img.on{opacity:1}
+/* 스크림 — 대사 가독성을 그림을 가리지 않고 확보 */
+.scrim{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(12,15,26,.78) 0,rgba(12,15,26,.5) 9%,rgba(12,15,26,0) 24%)}
+/* 아래쪽 스크림은 대화 층에 붙어 대화 층 높이를 따라간다 */
+.dlg::before{content:"";position:absolute;z-index:-1;left:-100vw;right:-100vw;top:-110px;bottom:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(12,15,26,0) 0,rgba(12,15,26,.7) 90px,rgba(12,15,26,.93) 170px,var(--ink) 100%)}
+.stage.box-card .dlg::before{top:-60px;background:linear-gradient(180deg,rgba(12,15,26,0),rgba(12,15,26,.55))}
+
+/* L1 캐릭터 층 — 슬롯. 슬롯 안은 PNG 2장 교차 또는 영상 루프 캔버스(같은 자리, 같은 계약) */
+.cast{position:absolute;inset:0;z-index:1;pointer-events:none;transition:opacity var(--m-base)}
+.slot{position:absolute;bottom:0;left:50%;aspect-ratio:1/1;transform:translateX(-50%);transition:left 600ms var(--ease),height 600ms var(--ease),bottom 600ms var(--ease),filter 400ms,opacity 400ms}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity var(--m-emote) ease;filter:drop-shadow(0 12px 24px rgba(5,8,16,.45))}
+.slot img.on{opacity:1}
+.slot.dim{filter:brightness(.62) saturate(.85)}
+.vp-m .slot{height:76%;bottom:17%}
+.vp-m .cast.duo .slot{height:60%;bottom:24%}
+.vp-m .cast.duo .slot:nth-child(1){left:30%} .vp-m .cast.duo .slot:nth-child(2){left:72%}
+.vp-d .slot{height:112%;bottom:-18%}
+.vp-d .cast.duo .slot{height:100%;bottom:-5%}
+.vp-d .cast.duo .slot:nth-child(1){left:36%} .vp-d .cast.duo .slot:nth-child(2){left:64%}
+.vp-d.lay-side .slot{left:33%} .vp-d.lay-side .cast.duo .slot:nth-child(1){left:22%} .vp-d.lay-side .cast.duo .slot:nth-child(2){left:46%}
+.vp-m.kb .slot{bottom:40%;height:58%}
+.slot .tag{position:absolute;left:50%;top:6%;transform:translateX(-50%);font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(12,15,26,.7);color:var(--tx1);border:1px dashed var(--line-strong);white-space:nowrap;display:none}
+.show-slots .slot{outline:1px dashed rgba(156,206,212,.7);outline-offset:-2px} .show-slots .slot .tag{display:block}
+
+/* L2 연출 층 — 씬 일러 */
+.direction{position:absolute;inset:0;z-index:2;opacity:0;pointer-events:none;transition:opacity 700ms ease;background:#0a0c14}
+.direction.on{opacity:1;pointer-events:auto}
+.direction .fill{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(22px) brightness(.5)}
+.direction .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vp-m .direction .art{top:13%;height:auto;aspect-ratio:16/9;left:0;border-radius:0}
+.art-bar{position:absolute;z-index:6;right:12px;display:none;gap:8px}
+.vp-m .art-bar{top:calc(13% + 56.25cqw + 10px)} .vp-d .art-bar{top:68px;right:20px}
+.stage.art-on .art-bar{display:flex}
+.pill{min-height:var(--tap);padding:0 14px;display:inline-flex;align-items:center;gap:6px;border-radius:99px;background:rgba(12,15,26,.72);border:1px solid var(--line);backdrop-filter:blur(10px);font-size:13px;color:var(--tx0)}
+.pill:hover{border-color:var(--line-strong)}
+.pill svg{width:16px;height:16px;flex:none}
+
+/* L4 시스템 층 — 상단 바 */
+.top{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 10px 0}
+.vp-d .top{padding:16px 20px 0}
+.ib{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:14px;color:var(--tx0);flex:none}
+.ib:hover{background:rgba(210,195,250,.12)} .ib svg{width:20px;height:20px}
+.who{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:var(--tap);justify-content:center;padding:0 6px;border-radius:12px}
+.who:hover{background:rgba(210,195,250,.08)}
+.who b{display:flex;align-items:center;gap:2px} .who b svg{width:14px;height:14px;opacity:.7;flex:none}
+.who b{font-size:15px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 8px rgba(5,8,16,.7)}
+.who span{font-size:12.5px;color:var(--tx1);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 8px rgba(5,8,16,.7)}
+.energy{min-height:var(--tap);padding:0 12px;display:inline-flex;align-items:center;gap:5px;border-radius:99px;background:rgba(12,15,26,.6);border:1px solid var(--line);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+.energy svg{width:14px;height:14px;color:var(--warn)} .energy.low{border-color:rgba(242,163,173,.5);color:var(--danger)}
+.top .lbl{display:none} .vp-m #histBtn{display:none}
+.vp-d .top .ib.wide{width:auto;padding:0 14px;gap:8px;display:inline-flex;font-size:14px} .vp-d .top .ib.wide .lbl{display:inline}
+
+/* 작업 카드 — 씬 일러 대기(20~35초). 대화를 막지 않는다 */
+.job{position:absolute;z-index:6;right:10px;top:64px;width:min(250px,calc(100% - 20px));display:none;gap:10px;align-items:center;padding:10px;border-radius:var(--r2);background:rgba(18,22,36,.9);border:1px solid var(--line);backdrop-filter:blur(14px);text-align:left}
+.vp-d .job{right:20px;top:76px;width:280px}
+.job.on{display:flex}
+.vp-m .job{width:auto;max-width:210px;padding:8px} .vp-m .job #jobS{display:none} .vp-m .job .th{width:44px;height:33px}
+.job .th{width:56px;height:42px;border-radius:8px;flex:none;background:linear-gradient(110deg,#252c44 30%,#39415f 50%,#252c44 70%);background-size:200% 100%;animation:sh 1.6s linear infinite;object-fit:cover}
+.job img.th{animation:none}
+.job .tx{min-width:0;flex:1} .job .tx b{display:block;font-size:13.5px;font-weight:600} .job .tx span{display:block;font-size:12.5px;color:var(--tx1);line-height:1.45}
+.job .bar{height:3px;border-radius:3px;background:rgba(210,195,250,.16);margin-top:6px;overflow:hidden} .job .bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:3px;transition:width 300ms linear}
+.job.done{border-color:rgba(156,206,212,.5)} .job.fail{border-color:rgba(242,163,173,.5)}
+@keyframes sh{to{background-position:-200% 0}}
+
+/* L3 대화 층 */
+.dlg{position:absolute;z-index:5;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;padding:0 14px max(14px,env(safe-area-inset-bottom))}
+.vp-d .dlg{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100% - 48px));padding:0 0 22px;gap:12px}
+.body{position:relative;display:block;width:100%;text-align:left;padding:4px 2px 0;border-radius:var(--r2)}
+.stage.box-card .body{padding:16px 16px 14px;background:linear-gradient(140deg,rgba(32,38,59,.92),rgba(22,27,44,.92));border:1px solid var(--line);backdrop-filter:blur(18px);box-shadow:0 16px 48px rgba(5,8,16,.35)}
+.vp-d.box-card .body{padding:20px 24px 16px}
+.echo{font-size:var(--t-meta);color:var(--tx1);margin:0 0 8px;display:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.echo b{font-weight:600;color:var(--tx2);margin-right:6px}
+.speaker{display:flex;align-items:center;gap:8px;min-height:28px;margin-bottom:6px}
+.speaker i{width:4px;height:16px;border-radius:4px;background:var(--cast);flex:none}
+.speaker b{font-size:var(--t-name);font-weight:650;color:var(--tx0);text-shadow:0 1px 6px rgba(5,8,16,.6)}
+.speaker .delta{font-size:12px;font-weight:600;color:var(--teal);opacity:0;transform:translateY(4px);transition:all 300ms}
+.speaker .delta.on{opacity:1;transform:none}
+.narr{margin:0 0 6px;font-size:var(--t-narr);line-height:1.7;color:var(--tx1);text-shadow:0 1px 6px rgba(5,8,16,.7)}
+.body{cursor:pointer}
+.line{padding-right:4px;margin:0;font-size:var(--t-line);line-height:1.72;font-weight:450;letter-spacing:-.01em;color:var(--tx0);text-shadow:0 1px 8px rgba(5,8,16,.75);min-height:calc(var(--t-line)*1.72*2);max-height:calc(var(--t-line)*1.72*5);overflow-y:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere}
+.line.event{font-size:calc(var(--t-line) - 1px);color:#e7e1fb}
+.more{position:absolute;right:4px;bottom:-2px;font-size:12px;color:var(--accent);display:none;align-items:center;gap:2px}
+.stage.box-card .more{right:14px;bottom:8px}
+.more svg{width:14px;height:14px;animation:nudge 1.4s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateY(3px)}}
+.wait{display:none;align-items:center;gap:10px;font-size:var(--t-ui);color:var(--tx1);min-height:calc(var(--t-line)*1.72*2)}
+.dots{display:inline-flex;gap:4px} .dots i{width:6px;height:6px;border-radius:50%;background:var(--cast);animation:bob 1.2s ease-in-out infinite} .dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,60%,100%{opacity:.35;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.notice{display:none;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:var(--r2);background:rgba(27,33,52,.94);border:1px solid var(--line)}
+.notice.err{border-color:rgba(242,163,173,.45)} .notice.nrg{border-color:rgba(230,196,141,.45)}
+.notice svg{width:18px;height:18px;flex:none;margin-top:2px} .notice.err svg{color:var(--danger)} .notice.nrg svg{color:var(--warn)}
+.notice b{display:block;font-size:14px;font-weight:600;margin-bottom:2px} .notice span{font-size:13px;line-height:1.55;color:var(--tx1)}
+.notice .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+/* 프리미티브: Button */
+.btn{min-height:var(--tap);padding:0 16px;border-radius:var(--r1);font-size:14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:filter var(--m-fast),background var(--m-fast),border-color var(--m-fast)}
+.btn.pri{background:var(--accent);color:var(--accent-ink)} .btn.pri:hover{filter:brightness(1.07)}
+.btn.sec{background:rgba(210,195,250,.1);border:1px solid var(--line-strong);color:var(--tx0)} .btn.sec:hover{background:rgba(210,195,250,.18)}
+.btn.ghost{color:var(--tx1)} .btn.ghost:hover{background:rgba(210,195,250,.1);color:var(--tx0)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.choices{display:none;flex-direction:column;gap:8px}
+.choices .cue{font-size:var(--t-meta);color:var(--tx1);margin:0 2px}
+.choice{min-height:48px;padding:10px 14px;border-radius:var(--r2);text-align:left;display:flex;gap:10px;align-items:center;font-size:15px;line-height:1.5;background:rgba(27,33,52,.9);border:1px solid var(--line);backdrop-filter:blur(10px);transition:background var(--m-fast),border-color var(--m-fast)}
+.choice:hover{background:var(--surface2);border-color:var(--line-strong)}
+.choice span{color:var(--tx2);font-size:12.5px;font-variant-numeric:tabular-nums;flex:none}
+.quick{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-4px -14px;padding:4px 14px;mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.vp-m.has-choices .quick{display:none} .quick::-webkit-scrollbar{display:none}
+.vp-d .quick{margin:0;padding:0;flex-wrap:wrap;mask-image:none;overflow:visible}
+.vp-d:not(.lay-side) .choices{display:none;flex-direction:row;flex-wrap:wrap} .vp-d:not(.lay-side) .choices .cue{width:100%} .vp-d:not(.lay-side) .choice{flex:1 1 200px}
+.vp-d .dlg::before{background:linear-gradient(180deg,rgba(12,15,26,0) 0,rgba(12,15,26,.6) 100px,rgba(12,15,26,.9) 200px,var(--ink) 100%)}
+.chip{min-height:var(--tap);padding:0 12px;flex:none;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tx0);background:rgba(18,22,36,.66);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.chip:hover{border-color:var(--line-strong)} .chip svg{width:14px;height:14px;color:var(--accent)} .chip small{font-size:12px;color:var(--warn);font-weight:600}
+.chip:disabled{opacity:.5}
+.composer{display:flex;gap:8px;align-items:center}
+.field{flex:1;min-width:0;display:flex;align-items:center;min-height:50px;border-radius:25px;background:rgba(18,22,36,.82);border:1px solid var(--line);backdrop-filter:blur(12px);padding:0 6px 0 16px;transition:border-color var(--m-fast),box-shadow var(--m-fast)}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(210,195,250,.14)}
+.field input{flex:1;min-width:0;height:48px;background:none;border:0;outline:0;font-size:16px;color:var(--tx0)}
+.field input::placeholder{color:var(--tx2)}
+.field .cnt{font-size:12px;color:var(--tx2);padding:0 8px;font-variant-numeric:tabular-nums;display:none}
+.send{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--accent);color:var(--accent-ink);transition:filter var(--m-fast),background var(--m-fast)}
+.send svg{width:20px;height:20px} .send:disabled{background:#2c334b;color:var(--tx2);cursor:not-allowed}
+.send.next{width:auto;padding:0 18px;border-radius:25px;font-size:15px;font-weight:600;gap:4px;display:inline-flex;align-items:center}
+.kbd{display:none;height:292px;margin:0 -14px -14px;background:#1c1f2b;border-top:1px solid #2c3145;color:#5c6380;font-size:12.5px;place-items:center}
+.vp-m.kb .kbd{display:grid} .vp-m.kb .quick,.vp-m.kb .narr,.vp-m.kb .choices{display:none!important}
+
+/* 데스크톱 대안 배치: 캐릭터 좌측 + 대화 열 */
+.log{display:none}
+.vp-d.lay-side .dlg{left:auto;right:0;top:0;bottom:0;transform:none;width:min(440px,38%);padding:84px 22px 22px;background:linear-gradient(90deg,rgba(12,15,26,0),rgba(12,15,26,.82) 22%,rgba(12,15,26,.94));justify-content:flex-end}
+.vp-d.lay-side .dlg::before{display:none}
+.vp-d.lay-side .log{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow-y:auto;justify-content:flex-end;padding-bottom:6px;mask-image:linear-gradient(180deg,transparent,#000 18%)}
+.log p{margin:0;font-size:14px;line-height:1.65;color:var(--tx1)} .log p b{display:block;font-size:12.5px;color:var(--tx2);font-weight:600;margin-bottom:2px} .log p.me{color:var(--tx0)}
+.vp-d.lay-side .job{right:auto;left:76px}
+
+/* 프리미티브: Overlay (모바일=바텀 시트, 데스크톱=사이드 패널) */
+.veil{position:absolute;inset:0;z-index:8;background:rgba(6,8,14,.55);opacity:0;pointer-events:none;transition:opacity var(--m-base)}
+.veil.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;z-index:9;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;transition:transform 320ms var(--ease);visibility:hidden}
+.sheet.on{visibility:visible}
+.stage{overflow:clip}
+.vp-m .sheet{left:0;right:0;bottom:0;max-height:82%;border-radius:22px 22px 0 0;transform:translateY(102%);border-bottom:0}
+.vp-d .sheet{top:0;right:0;bottom:0;width:380px;transform:translateX(102%);border-width:0 0 0 1px}
+.sheet.on{transform:none}
+.sheet header{display:flex;align-items:center;justify-content:space-between;padding:14px 10px 8px 20px;flex:none}
+.sheet header h2{margin:0;font-size:17px;font-weight:600}
+.sheet .scroll{overflow-y:auto;padding:0 12px 16px;overscroll-behavior:contain}
+.grp{font-size:12.5px;font-weight:600;color:var(--tx2);margin:14px 8px 4px}
+.row{width:100%;min-height:52px;padding:8px;border-radius:12px;display:flex;align-items:center;gap:12px;text-align:left;font-size:15px}
+.row:hover{background:rgba(210,195,250,.08)}
+.row svg{width:20px;height:20px;color:var(--tx1);flex:none}
+.row div{flex:1;min-width:0} .row div small{display:block;font-size:12.5px;color:var(--tx2);margin-top:1px}
+.row .val{font-size:13px;color:var(--tx2);flex:none}
+.sw{width:44px;height:26px;border-radius:13px;background:#3a4160;position:relative;flex:none;transition:background var(--m-fast)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform var(--m-fast)}
+.row[aria-checked="true"] .sw{background:var(--accent)} .row[aria-checked="true"] .sw::after{transform:translateX(18px)}
+.row.danger{color:var(--danger)} .row.danger svg{color:var(--danger)}
+.hist p{margin:0 8px 14px;font-size:14.5px;line-height:1.7;color:var(--tx1)} .hist p b{display:block;font-size:12.5px;color:var(--tx2);margin-bottom:2px} .hist p.me{color:var(--tx0)}
+.rel{padding:4px 8px} .rel .stg{font-size:20px;font-weight:600} .rel p{font-size:14px;line-height:1.7;color:var(--tx1)}
+.rel .ax{display:flex;align-items:center;gap:10px;font-size:13.5px;margin:10px 0} .rel .ax span{width:52px;color:var(--tx1)} .rel .ax i{flex:1;height:6px;border-radius:6px;background:#2c334b;overflow:hidden} .rel .ax i::after{content:"";display:block;height:100%;width:var(--v);background:var(--cast);border-radius:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div class="rig" id="rig" data-open="1">
+  <div class="rig-head">
+    <strong>채팅 무대 목업</strong>
+    <span id="rigNow">아래 화면이 설계안입니다. 이 줄과 버튼들은 검수용이라 서비스에는 없습니다.</span>
+    <button class="rig-toggle" id="rigToggle" aria-expanded="true" aria-controls="rigBody">조작 접기</button>
+  </div>
+  <div class="rig-body" id="rigBody">
+    <div class="rig-row"><b>모드</b><div class="seg" data-k="mode">
+      <button data-v="free">자유 채팅</button><button data-v="story">스토리</button></div></div>
+    <div class="rig-row"><b>화면</b><div class="seg" data-k="vp">
+      <button data-v="m">모바일 375</button><button data-v="d">데스크톱</button></div></div>
+    <div class="rig-row"><b>대사창 형태</b><div class="seg" data-k="box">
+      <button data-v="scrim">A · 그림 위 자막<span class="rec">권고</span></button><button data-v="card">B · 유리 카드</button></div></div>
+    <div class="rig-row" id="layRow"><b>데스크톱 배치</b><div class="seg" data-k="lay">
+      <button data-v="center">A · 가운데 무대<span class="rec">권고</span></button><button data-v="side">B · 캐릭터 좌측 + 대화 열</button></div></div>
+    <div class="rig-row"><b>상태</b><div class="seg" id="acts">
+      <button data-a="line">대사 진행</button><button data-a="choices">선택지</button><button data-a="typing">입력 중</button>
+      <button data-a="waiting">응답 대기</button><button data-a="job">씬 일러 대기</button><button data-a="art">씬 일러 표시</button>
+      <button data-a="emote">감정 전환</button><button data-a="menu">메뉴</button><button data-a="error">오류</button><button data-a="noenergy">에너지 부족</button>
+      <button data-a="slots">슬롯 경계 보기</button></div></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="stage vp-m box-scrim lay-center" id="stage">
+    <div class="backdrop" id="backdrop"><img alt=""><img alt=""></div>
+    <div class="cast" id="cast"></div>
+    <div class="direction" id="direction">
+      <img class="fill" alt="" id="artFill"><img class="art" alt="아이리가 정원에서 돌아보는 장면 일러스트" id="art">
+    </div>
+    <div class="scrim"></div>
+
+    <div class="top">
+      <button class="ib" aria-label="로비로 돌아가기" data-icon="back"></button>
+      <button class="who" id="who" title="관계 보기"><b><span id="whoName">아이리</span><span data-icon="chev"></span></b><span id="whoSub">낯선 사람 · 관계 보기</span></button>
+      <button class="energy" id="energy" aria-label="에너지 28, 자세히 보기"><span data-icon="bolt"></span><span id="energyN">28</span></button>
+      <button class="ib wide" id="histBtn" aria-label="지난 대화" data-icon="log"><span class="lbl">지난 대화</span></button>
+      <button class="ib wide" id="menuBtn" aria-label="메뉴" data-icon="menu"><span class="lbl">메뉴</span></button>
+    </div>
+
+    <button class="job" id="job" aria-live="polite">
+      <span class="th" id="jobTh"></span>
+      <span class="tx"><b id="jobT">장면을 그리고 있어요</b><span id="jobS">보통 20~35초 걸려요. 대화는 계속할 수 있어요.</span><span class="bar"><i id="jobBar"></i></span></span>
+    </button>
+    <div class="art-bar">
+      <button class="pill" id="artClose"><span data-icon="user"></span>캐릭터 화면으로</button>
+      <button class="pill" id="artKeep"><span data-icon="image"></span>그림 보관함 3</button>
+    </div>
+
+    <section class="dlg" id="dlg" aria-label="대화">
+      <div class="log" id="log" aria-label="직전 대화"></div>
+      <div class="body" id="body">
+        <p class="echo" id="echo"><b>나</b><span id="echoT"></span></p>
+        <span class="speaker" id="speaker"><i></i><b id="spName">아이리</b><span class="delta" id="delta">호감 +2</span></span>
+        <p class="narr" id="narr"></p>
+        <p class="line" id="line"></p>
+        <span class="wait" id="wait"><span class="dots"><i></i><i></i><i></i></span><span id="waitT">아이리가 답을 고르고 있어요</span></span>
+        <span class="more" id="more" aria-hidden="true">다음 <span data-icon="down"></span></span>
+      </div>
+      <p class="sr" id="srLive" aria-live="polite"></p>
+      <div class="notice err" id="nErr" role="alert"><span data-icon="alert"></span><div><b>답을 받지 못했어요</b><span>연결이 잠시 끊긴 것 같아요. 쓴 에너지는 돌려드렸어요. 보낸 말은 그대로 두었으니 다시 보내기만 누르면 돼요.</span>
+        <div class="acts"><button class="btn pri" id="retry">다시 보내기</button><button class="btn ghost" id="dismiss">닫기</button></div></div></div>
+      <div class="notice nrg" id="nNrg"><span data-icon="bolt"></span><div><b>에너지가 다 떨어졌어요</b><span>10분마다 1씩 차올라요. 말 한 번에 에너지 1이 들어요. 기다리지 않으려면 스토어에서 충전할 수 있어요.</span>
+        <div class="acts"><button class="btn pri">스토어에서 충전</button><button class="btn ghost">지난 대화 보기</button></div></div></div>
+      <div class="choices" id="choices"></div>
+      <div class="quick" id="quick"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <label class="field"><span class="sr">메시지</span><input id="input" maxlength="200" placeholder="아이리에게 말 걸기" enterkeyhint="send"><span class="cnt" id="cnt"></span></label>
+        <button class="send" id="send" type="submit" aria-label="보내기" disabled></button>
+      </form>
+      <div class="kbd" aria-hidden="true">키보드가 올라온 자리 (목업 표시용)</div>
+    </section>
+
+    <div class="veil" id="veil"></div>
+    <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+      <header><h2 id="sheetT">메뉴</h2><button class="ib" id="sheetX" aria-label="닫기" data-icon="x"></button></header>
+      <div class="scroll" id="sheetB"></div>
+    </aside>
+  </div>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+const CDN="https://assets.lucid-chat.com";
+const I={chev:'<path d="M9 6l6 6-6 6"/>',back:'<path d="M15 18l-6-6 6-6"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',log:'<path d="M4 5h16v11H9l-5 4z"/>',bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor" stroke="none"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ send:'<path d="M5 12h14M13 6l6 6-6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',image:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-7 8-7s7 2 8 7"/>',
+ alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/>',brush:'<path d="M4 20c3 0 4-2 4-4l9-11 3 3-11 9c-2 0-4 1-5 3z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z"/>',pin:'<path d="M12 21s-6-6-6-11a6 6 0 0112 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',music:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',voice:'<path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 10v4"/>',rocket:'<path d="M5 15c-1 2-1 4-1 4s2 0 4-1M9 15l-3-3c2-6 7-9 13-9 0 6-3 11-9 13zM14.5 9.5h.01"/>',
+ mask:'<path d="M4 6c5 2 11 2 16 0v6c0 4-4 7-8 7s-8-3-8-7z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17v.5"/>',redo:'<path d="M4 12a8 8 0 108-8H7M10 1L7 4l3 3"/>',next:'<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+document.querySelectorAll("[data-icon]").forEach(e=>e.insertAdjacentHTML("afterbegin",ic(e.dataset.icon)));
+const $=id=>document.getElementById(id), stage=$("stage");
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ── 데이터 ── */
+const CH={airi:{name:"아이리",color:"#f3a8c2",sprite:e=>`${CDN}/characters/airi/maid_${e}.png`},
+          yeonhwa:{name:"연화",color:"#b9a5ee",sprite:e=>`${CDN}/characters/yeonhwa/hanbok_${e}.png`}};
+const BG={living:`${CDN}/backgrounds/airi/bg_livingroom_day.png`,night:`${CDN}/backgrounds/airi/bg_livingroom_night.png`,garden:`${CDN}/backgrounds/airi/bg_garden_day.png`};
+const SCRIPT={
+ free:{cast:["airi"],bg:"living",who:["아이리","낯선 사람 · 관계 보기"],ph:"아이리에게 말 걸기",
+  lines:[{s:"airi",e:"joy",n:"창가로 스며든 오후의 빛. 아이리가 찻잔을 내려놓고 고개를 든다.",t:"기다리고 있었어요. 오늘은 어떤 하루를 보내셨나요?"},
+         {s:"airi",e:"shy",t:"…사실은요, 보여 드리고 싶은 게 있어서 아침부터 계속 문 쪽만 보고 있었어요.",d:"호감 +2"},
+         {s:"airi",e:"neutral",n:"아이리가 앞치마 자락을 가만히 쥐었다 놓는다.",t:"정원에 수국이 처음 피었거든요. 같이 가 주실래요?"}],
+  reply:{s:"airi",e:"joy",t:"정말요? 그럼 차는 정원에서 마셔요. 금방 준비할게요!"}},
+ story:{cast:["airi","yeonhwa"],bg:"night",who:["중세 판타지","1일차 저녁 · 저택 응접실"],ph:"말은 그대로, 행동은 *별표*로 감싸요",
+  lines:[{s:"airi",e:"surprise",n:"응접실 문이 열리고, 낯선 손님이 달빛을 등지고 선다.",t:"어머, 손님이… 이 시간에 약속은 없었는데요."},
+         {s:"yeonhwa",e:"neutral",t:"길을 잃은 건 아니야. 이 저택에서 나는 오래된 향을 따라왔을 뿐이지."},
+         {s:null,event:true,t:"아이리가 당신 쪽을 돌아본다. 낯선 손님을 어떻게 맞을지는 당신에게 달렸다."}],
+  choices:["손님을 응접실 안으로 들인다","무슨 향을 따라왔는지 묻는다","아이리에게 차를 내오게 한다"],
+  reply:{s:"yeonhwa",e:"joy",t:"후후, 인간치고는 대접이 후하구나. 마음에 들었어."}}
+};
+const st={mode:"free",vp:innerWidth<760?"m":"d",box:"scrim",lay:"center",i:0,typing:null,view:"line",job:null,sent:""};
+
+/* ── L0 배경: 두 장 교차 ── */
+let bgIdx=0; function setBg(k){const im=$("backdrop").children;const nx=im[1-bgIdx];nx.onload=()=>{nx.classList.add("on");im[bgIdx].classList.remove("on");bgIdx=1-bgIdx};nx.src=BG[k]}
+
+/* ── L1 캐릭터 슬롯 ──
+   슬롯 계약(구현 시): <CastSlot id source={kind:'png'|'alphaVideo', urlFor(emotion)} emotion focus onReady onError/>
+   - png: 이미지 2장을 겹쳐 0.5초 교차(아래 구현 그대로)
+   - alphaVideo: 같은 상자에 <canvas>. 상하 분할 MP4 두 개를 WebGL에서 mix(0.5초) — poc/standing/emo.html의 bring()과 같은 방식
+   - 영상이 준비되지 않았거나 실패하면 같은 감정의 png로 내려간다. 무대는 어느 쪽인지 모른다. */
+function buildCast(ids){const c=$("cast");c.innerHTML="";c.classList.toggle("duo",ids.length>1);
+  ids.forEach(id=>{const d=document.createElement("div");d.className="slot";d.dataset.id=id;d.dataset.cur="0";
+    d.innerHTML=`<img alt=""><img alt=""><span class="tag">슬롯 · ${CH[id].name} · PNG 또는 영상 루프</span>`;c.appendChild(d)})}
+function emote(id,e){const d=document.querySelector(`.slot[data-id="${id}"]`);if(!d||d.dataset.emo===e)return;d.dataset.emo=e;
+  const im=d.querySelectorAll("img"),cur=+d.dataset.cur,nx=im[1-cur];
+  nx.onload=()=>{nx.classList.add("on");im[cur].classList.remove("on");d.dataset.cur=1-cur};
+  nx.onerror=()=>{if(e!=="neutral"){d.dataset.emo="";emote(id,"neutral")}};nx.alt=`${CH[id].name}`;nx.src=CH[id].sprite(e)}
+function focus(id){document.querySelectorAll(".slot").forEach(s=>s.classList.toggle("dim",!!id&&st.mode==="story"&&s.dataset.id!==id))}
+
+/* ── L3 대사 ── */
+function typeOut(text,done0){const done=()=>{$("srLive").textContent=($("speaker").style.display==="none"?"":$("spName").textContent+": ")+text;done0&&done0()};clearInterval(st.typing);const el=$("line");if(reduce){el.textContent=text;st.typing=null;done();return}
+  let n=0;el.textContent="";st.typing=setInterval(()=>{n++;el.textContent=text.slice(0,n);if(n>=text.length){clearInterval(st.typing);st.typing=null;done()}},26)}
+function showLine(l){const S=SCRIPT[st.mode];setView("line");
+  $("speaker").style.display=l.s?"flex":"none";if(l.s){$("spName").textContent=CH[l.s].name;stage.style.setProperty("--cast",CH[l.s].color);emote(l.s,l.e||"neutral")}
+  focus(l.s);$("narr").textContent=l.n||"";$("narr").style.display=l.n?"block":"none";$("line").classList.toggle("event",!!l.event);
+  $("delta").classList.remove("on");if(l.d){$("delta").textContent=l.d;setTimeout(()=>$("delta").classList.add("on"),500)}
+  $("more").style.display="none";
+  typeOut(l.t,()=>{const last=st.i>=S.lines.length-1;$("more").style.display=last?"none":"flex";syncSend();if(last&&S.choices&&l.event)showChoices()});syncSend()}
+function advance(){const S=SCRIPT[st.mode];if(st.view!=="line"&&st.view!=="choices")return;
+  if(st.typing){clearInterval(st.typing);st.typing=null;const l=cur();$("line").textContent=l.t;const last=st.i>=S.lines.length-1;$("more").style.display=last?"none":"flex";syncSend();if(last&&S.choices&&l.event)showChoices();return}
+  if(st.i<S.lines.length-1){st.i++;showLine(S.lines[st.i])}}
+const cur=()=>st.replyShown?SCRIPT[st.mode].reply:SCRIPT[st.mode].lines[st.i];
+const hasNext=()=>!st.replyShown&&st.i<SCRIPT[st.mode].lines.length-1;
+function showChoices(){const S=SCRIPT[st.mode];if(!S.choices)return;st.view="choices";const c=$("choices");
+  c.innerHTML=`<p class="cue">당신의 차례예요. 고르거나 아래에 직접 적어도 돼요.</p>`+S.choices.map((t,i)=>`<button class="choice" data-t="${t}"><span>${i+1}</span>${t}</button>`).join("");
+  c.style.display="flex";stage.classList.add("has-choices");c.querySelectorAll(".choice").forEach(b=>b.onclick=()=>sendMsg(b.dataset.t));say()}
+function setView(v){st.view=v;$("choices").style.display="none";$("nErr").style.display=v==="error"?"flex":"none";$("nNrg").style.display=v==="noenergy"?"flex":"none";
+  $("wait").style.display=v==="waiting"?"flex":"none";$("line").style.display=v==="waiting"?"none":"block";
+  $("echo").style.display=(v==="waiting"||st.replyShown)&&st.sent?"block":"none";
+  $("composer").style.display=v==="noenergy"?"none":"flex";$("energy").classList.toggle("low",v==="noenergy");$("energyN").textContent=v==="noenergy"?"0":"28";$("energy").setAttribute("aria-label",`에너지 ${v==="noenergy"?0:28}, 자세히 보기`);const qd=$("qDraw");if(qd)qd.disabled=v==="noenergy"||st.job==="run"||st.job==="shown";stage.classList.toggle("has-choices",false);
+  if(v==="waiting"){$("narr").style.display="none";$("more").style.display="none"}say()}
+function syncSend(){const b=$("send"),v=$("input").value.trim();const nxt=!v&&(hasNext()||st.typing);
+  b.classList.toggle("next",!!nxt);b.type=nxt?"button":"submit";b.innerHTML=nxt?`다음${ic("down")}`:ic("send");b.setAttribute("aria-label",nxt?"다음 대사":"보내기");
+  b.disabled=!nxt&&(!v||st.view==="waiting"||st.view==="error");$("cnt").style.display=v?"block":"none";$("cnt").textContent=`${$("input").value.length}/200`}
+function sendMsg(text){st.sent=text;$("echoT").textContent=text;$("input").value="";stage.classList.remove("kb");st.replyShown=false;setView("waiting");
+  const r=SCRIPT[st.mode].reply;$("waitT").textContent=`${CH[r.s].name}${josa(CH[r.s].name)} 답을 고르고 있어요`;syncSend();
+  clearTimeout(st.rt);st.rt=setTimeout(()=>{if(st.view!=="waiting")return;st.replyShown=true;showLine(r);$("echo").style.display="block";pushLog()},2600)}
+const josa=n=>((n.charCodeAt(n.length-1)-0xAC00)%28)?"이":"가";
+function pushLog(){const S=SCRIPT[st.mode],L=$("log");L.innerHTML=S.lines.filter(l=>l.s).map(l=>`<p><b>${CH[l.s].name}</b>${l.t}</p>`).join("")+(st.sent?`<p class="me"><b>나</b>${st.sent}</p>`:"")}
+
+/* ── 빠른 칩 ── */
+function buildQuick(){const q=$("quick");const story=st.mode==="story";
+  q.innerHTML=`<button class="chip" id="qDraw">${ic("brush")}이 장면 그리기 <small>에너지 5</small></button>`+
+   (story?`<button class="chip" data-s="장소 이동">${ic("pin")}장소 이동</button><button class="chip" data-s="시간 보내기">${ic("clock")}시간 보내기</button><button class="chip" data-s="다음 장면">${ic("next")}다음 장면</button>`
+         :`<button class="chip" id="qVoice">${ic("voice")}목소리로 듣기 <small>에너지 2</small></button>`);
+  $("qDraw").onclick=startJob;q.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>openSheet("act",b.dataset.s))}
+
+/* ── L2 씬 일러: 대기 → 완성 알림 → 표시 ── */
+function startJob(){if(st.job==="run")return;clearInterval(st.jt);st.job="run";const j=$("job");j.className="job on";$("jobTh").outerHTML='<span class="th" id="jobTh"></span>';
+  $("jobT").textContent="장면을 그리고 있어요";$("jobS").textContent="보통 20~35초 걸려요. 대화는 계속할 수 있어요.";$("qDraw").disabled=true;
+  let t=0;const DUR=9; /* 목업은 9초로 줄임 */
+  st.jt=setInterval(()=>{t+=.3;$("jobBar").style.width=Math.min(92,t/DUR*100)+"%";
+    if(t>DUR*.7)$("jobS").textContent="거의 다 됐어요. 대화는 계속할 수 있어요.";if(t>=DUR){clearInterval(st.jt);jobDone()}},300);say()}
+function jobDone(){st.job="done";const j=$("job");j.classList.add("done");$("jobBar").style.width="100%";
+  $("jobTh").outerHTML=`<img class="th" id="jobTh" alt="" src="${BG.garden}">`;$("jobT").textContent="그림이 완성됐어요";$("jobS").textContent="눌러서 크게 보기";$("qDraw").disabled=false;say()}
+function showArt(on){stage.classList.toggle("art-on",on);$("direction").classList.toggle("on",on);$("cast").style.opacity=on?0:1;
+  if(on){$("art").src=BG.garden;$("artFill").src=BG.garden;$("job").classList.remove("on");st.job="shown"}else st.job=null;const qd=$("qDraw");if(qd)qd.disabled=on;say()}
+$("job").onclick=()=>{if(st.job==="done")showArt(true)};$("artClose").onclick=()=>showArt(false);$("artKeep").onclick=()=>openSheet("keep");
+
+/* ── L4 시트 ── */
+const SW=(icn,t,s,on)=>`<button class="row" role="switch" aria-checked="${on}">${ic(icn)}<div>${t}<small>${s}</small></div><span class="sw"></span></button>`;
+const RW=(icn,t,s,v="",cls="")=>`<button class="row ${cls}">${ic(icn)}<div>${t}${s?`<small>${s}</small>`:""}</div><span class="val">${v}</span></button>`;
+function openSheet(kind,arg){const S=SCRIPT[st.mode];let t="메뉴",h="";
+  if(kind==="menu"){h=`<p class="grp">대화</p>${RW("log","지난 대화","이전 대사 다시 읽기")}${RW("image","그림 보관함","그린 그림 모아 보기","3장")}${RW("user","내 페르소나","이 대화에서 나는 누구인지","여행자")}
+    <p class="grp">소리</p>${SW("music","배경 음악","장면에 맞춰 바뀌어요",true)}${SW("voice","목소리 자동 재생","대사마다 에너지 2를 더 써요",false)}
+    <p class="grp">대화 설정</p>${SW("rocket","에너지 부스트","더 깊이 생각해서 답해요 · 한 번에 에너지 5배",false)}${RW("mask","시크릿 모드","성인 전용 대화를 열어요 · 성인 인증 필요","꺼짐")}
+    <p class="grp">기타</p>${RW("help","도움말 · 문의","")}${st.mode==="story"?RW("redo","이야기 처음부터","진행이 지워지고 캐릭터를 다시 골라요","","danger"):RW("redo","대화 초기화","관계와 기억이 지워지고 되돌릴 수 없어요","","danger")}`}
+  if(kind==="hist"){t="지난 대화";h=`<div class="hist">`+S.lines.map(l=>`<p><b>${l.s?CH[l.s].name:"해설"}</b>${l.n?l.n+" ":""}${l.t}</p>`).join("")+(st.sent?`<p class="me"><b>나</b>${st.sent}</p>`:"")+`</div>`}
+  if(kind==="rel"){t=st.mode==="story"?"인물 관계":"아이리와의 관계";h=`<div class="rel"><div class="stg">낯선 사람</div><p>아직 서로를 알아 가는 중이에요. 아이리는 당신이 어떤 사람인지 조심스럽게 지켜보고 있어요.</p>
+    <div class="ax"><span>친밀</span><i style="--v:34%"></i></div><div class="ax"><span>호감</span><i style="--v:46%"></i></div><div class="ax"><span>신뢰</span><i style="--v:22%"></i></div></div>`}
+  if(kind==="act"){t=arg;h=arg==="장소 이동"?RW("pin","정원","수국이 핀 뒤뜰")+RW("pin","주방","저녁 준비가 한창")+RW("lock","서재","아이리와 더 가까워지면 열려요"):`<div class="rel"><p>${arg==="시간 보내기"?"저녁에서 밤으로 넘어가요. 에너지 2를 써요.":"지금 장면을 마무리하고 다음 장면으로 넘어가요. 에너지 2를 써요."}</p><button class="btn pri" style="width:100%">${arg}</button></div>`}
+  if(kind==="nrg"){t="에너지";h=`<div class="rel"><div class="stg">28 <small style="font-size:14px;color:var(--tx2);font-weight:500">/ 30</small></div><p>말을 걸거나 그림을 그릴 때 써요. 10분마다 1씩 차올라요.</p></div>${RW("log","말 한 번","","에너지 "+(st.mode==="story"?2:1))}${RW("brush","이 장면 그리기","","에너지 5")}${RW("voice","목소리로 듣기","","에너지 2")}<div class="rel" style="margin-top:8px"><button class="btn pri" style="width:100%">스토어에서 충전</button></div>`}
+  if(kind==="keep"){t="그림 보관함";h=`<div class="rel"><p>이 대화에서 그린 그림 3장이 보관돼 있어요. 구현 시에는 썸네일 격자로 보여 줍니다.</p></div>`}
+  $("sheetT").textContent=t;$("sheetB").innerHTML=h;$("sheet").classList.add("on");$("veil").classList.add("on");document.querySelectorAll(".top,.dlg,.job,.art-bar").forEach(e=>e.inert=true);
+  $("sheetB").querySelectorAll('[role="switch"]').forEach(b=>b.onclick=()=>b.setAttribute("aria-checked",b.getAttribute("aria-checked")!=="true"));
+  st.lastFocus=document.activeElement;$("sheetX").focus({preventScroll:true});stage.scrollLeft=0;stage.scrollTop=0;say("menu")}
+function closeSheet(){if(!$("sheet").classList.contains("on"))return;document.querySelectorAll(".top,.dlg,.job,.art-bar").forEach(e=>e.inert=false);$("sheet").classList.remove("on");$("veil").classList.remove("on");st.lastFocus&&st.lastFocus.focus&&st.lastFocus.focus({preventScroll:true});say()}
+$("sheetX").onclick=closeSheet;$("veil").onclick=closeSheet;addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+$("menuBtn").onclick=()=>openSheet("menu");$("energy").onclick=()=>openSheet("nrg");$("histBtn").onclick=()=>openSheet("hist");$("who").onclick=()=>openSheet("rel");
+
+/* ── 입력 ── */
+$("body").onclick=advance;$("send").onclick=e=>{if($("send").classList.contains("next")){e.preventDefault();advance()}};
+$("input").oninput=syncSend;$("input").onfocus=()=>{if(st.vp==="m"&&st.demoKb)stage.classList.add("kb")};
+$("composer").onsubmit=e=>{e.preventDefault();const v=$("input").value.trim();if(v)sendMsg(v)};
+$("retry").onclick=()=>sendMsg($("input").value.trim()||st.sent||"같이 가요");$("dismiss").onclick=()=>{setView("line");syncSend()};
+
+/* ── 검수 조작 ── */
+function reset(){clearTimeout(st.rt);clearInterval(st.jt);clearInterval(st.typing);st.typing=null;st.i=0;st.sent="";st.replyShown=false;st.demoKb=false;st.job=null;
+  const S=SCRIPT[st.mode];stage.className=`stage vp-${st.vp} box-${st.box} lay-${st.lay}`;$("job").className="job";showArt(false);
+  $("whoName").textContent=S.who[0];$("whoSub").textContent=S.who[1];$("who").title=st.mode==="story"?"인물 관계 보기":"관계 보기";$("input").placeholder=S.ph;$("input").value="";
+  $("layRow").style.display=st.vp==="d"?"flex":"none";setBg(S.bg);buildCast(S.cast);S.cast.forEach(id=>emote(id,"neutral"));buildQuick();$("log").innerHTML="";showLine(S.lines[0]);
+  document.querySelectorAll(".seg[data-k]").forEach(g=>g.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",st[g.dataset.k]===b.dataset.v)))}
+document.querySelectorAll(".seg[data-k] button").forEach(b=>b.onclick=()=>{st[b.parentElement.dataset.k]=b.dataset.v;reset()});
+const ACT={line(){reset()},
+ choices(){if(st.mode!=="story"){st.mode="story"}reset();st.i=SCRIPT.story.lines.length-1;showLine(SCRIPT.story.lines[st.i]);advance()},
+ typing(){reset();st.i=SCRIPT[st.mode].lines.length-1;showLine(cur());advance();st.demoKb=true;$("input").value=st.mode==="story"?"*문을 열어 주며* 어서 들어오세요":"좋아요, 같이 가요. 수국 보고 싶었어요";if(st.vp==="m")stage.classList.add("kb");syncSend();say("typing")},
+ waiting(){reset();st.i=SCRIPT[st.mode].lines.length-1;sendMsg(st.mode==="story"?"손님을 응접실 안으로 들인다":"좋아요, 같이 가요")},
+ job(){if(st.job==="shown")showArt(false);startJob()},
+ art(){reset();st.i=SCRIPT[st.mode].lines.length-1;showLine(cur());advance();jobDone();showArt(true)},
+ emote(){const id=SCRIPT[st.mode].cast[0],seq=["joy","shy","surprise","sad","neutral"];st.ei=((st.ei??-1)+1)%seq.length;emote(id,seq[st.ei]);say("emote",seq[st.ei])},
+ menu(){openSheet("menu")},
+ error(){reset();st.i=SCRIPT[st.mode].lines.length-1;showLine(cur());advance();st.sent="좋아요, 같이 가요";$("input").value=st.sent;setView("error");$("echo").style.display="none";syncSend()},
+ noenergy(){reset();st.i=SCRIPT[st.mode].lines.length-1;showLine(cur());advance();setView("noenergy")},
+ slots(){stage.classList.toggle("show-slots");say("slots")}};
+document.querySelectorAll("#acts button").forEach(b=>b.onclick=()=>ACT[b.dataset.a]());
+$("rigToggle").onclick=()=>{const r=$("rig"),o=r.dataset.open==="1";r.dataset.open=o?"0":"1";$("rigToggle").textContent=o?"조작 펼치기":"조작 접기";$("rigToggle").setAttribute("aria-expanded",!o)};
+
+/* ── 상태별 설명 ── */
+const NOTE={
+ line:"<b>대사 진행</b> — 대사 영역 아무 곳이나 누르거나 오른쪽 아래 ‘다음’을 누르면 넘어갑니다. 입력창은 사라지지 않고, 넘길 대사가 남아 있을 때만 보내기 버튼이 ‘다음’으로 바뀝니다(지금 운영은 입력창이 통째로 사라집니다). 대사는 최대 5줄까지만 자라고 그 뒤는 안에서 스크롤되어 얼굴을 덮지 않습니다. <em>미측정: 글자 나오는 속도감·넘김 리듬은 실기기에서 봐야 합니다.</em>",
+ choices:"<b>선택지</b> — 스토리 모드의 ‘당신의 차례’. 선택지는 대사 아래에 쌓이고, 직접 입력도 같은 자리에서 됩니다. 지금 운영의 ‘디렉터의 제안 (3)’ 접힘 버튼을 펼친 상태가 기본입니다.",
+ typing:"<b>입력 중</b> — 모바일에서는 키보드가 올라오면 나레이션·빠른 칩을 접고 캐릭터를 위로 올려 얼굴이 계속 보이게 합니다. 글자 수는 입력이 있을 때만 보입니다. <em>미측정: 실제 키보드 높이·iOS 사파리 뷰포트 동작.</em>",
+ waiting:"<b>응답 대기</b> — 방금 보낸 말이 ‘나’ 줄로 남고, 누가 답하는 중인지 이름으로 알려 줍니다(지금 운영은 ‘생각 중...’). 목업은 2.6초 뒤 답이 옵니다. 운영 실측: 첫 장면 약 1.5초, 전체 약 4초.",
+ job:"<b>씬 일러 대기</b> — 오른쪽 위 작업 카드가 예상 시간과 진행 막대를 보여 주고, 대화는 막지 않습니다. 막대는 서버 진행률이 아니라 예상 시간 기준입니다(구현 때도 동일, 92%에서 멈춰 기다림). 목업은 9초로 줄였습니다.",
+ done:"<b>씬 일러 완성</b> — 작업 카드가 썸네일로 바뀌고 ‘눌러서 크게 보기’가 됩니다. 대화 중간에 화면이 갑자기 바뀌지 않도록 자동으로 덮지 않는 안입니다(결정 항목).",
+ shown:"<b>씬 일러 표시</b> — 연출 층이 캐릭터 층을 덮습니다. 모바일은 16:9 원본을 자르지 않고 위쪽에 두고, 남는 자리는 같은 그림을 흐리게 채웁니다. ‘캐릭터 화면으로’로 돌아갑니다. 그림은 예시 자리(정원 배경)입니다.",
+ emote:"<b>감정 전환</b> — 같은 슬롯에서 0.5초 교차. 지금 운영의 이모지 파티클·바닥 글로우·튀는 모션은 뺐습니다(영상 루프가 호흡을 담당하게 되므로). <em>미측정: 교차의 체감은 실기기·영상 루프로 다시 봐야 합니다.</em>",
+ menu:"<b>메뉴</b> — 지금 오른쪽 위에 흩어진 아이콘 6~7개와 영어 설정 패널(Settings / USER PROFILE / GAME OPTIONS)을 한 곳으로 모으고 전부 한국어로 바꿨습니다. 모바일은 아래에서 올라오는 시트, 데스크톱은 오른쪽 패널로 같은 내용이 열립니다.",
+ error:"<b>오류</b> — 지금 운영은 모든 캐릭터가 같은 가짜 대사(‘...잠깐, 뭐라고 하셨죠?’)를 말합니다. 설계안은 캐릭터 입을 빌리지 않고, 무슨 일이 있었는지·에너지가 어떻게 됐는지·다음에 할 일을 알려 줍니다. 보낸 말은 입력창에 남습니다.",
+ noenergy:"<b>에너지 부족</b> — 입력창 자리에 안내와 충전 버튼이 들어갑니다. 회복 주기(10분마다 1)는 운영 툴팁 문구에서 가져왔습니다.",
+ slots:"<b>슬롯 경계</b> — 점선이 캐릭터 슬롯입니다. 슬롯은 정사각 상자이고 안에 PNG든 영상 루프 캔버스든 같은 자리에 들어갑니다. 스토리 모드로 바꾸면 두 슬롯과 화자 강조(말하지 않는 쪽을 어둡게)를 볼 수 있습니다."};
+function say(k,x){const key=k||(st.job==="shown"?"shown":st.job==="done"?"done":st.job==="run"?"job":st.view);$("note").innerHTML=(NOTE[key]||NOTE.line)+(x?` (지금: ${x})`:"")}
+reset();
+</script>
+</body>
+</html>
