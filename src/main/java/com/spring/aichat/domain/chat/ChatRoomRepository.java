@@ -41,6 +41,13 @@ public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
 
     long countByUser_Id(Long userId);
 
+    /**
+     * [docs/69 도우미] 캐릭터별 방 수 — 추천 동점 처리용 popularity 구간의 원천. 10분 캐시(HelperCatalogService).
+     * 반환 행 = [characterId(Long), count(Long)]. V2 STORY 방(character NULL)은 제외된다.
+     */
+    @Query("SELECT r.character.id, COUNT(r) FROM ChatRoom r WHERE r.character IS NOT NULL GROUP BY r.character.id")
+    List<Object[]> countRoomsGroupByCharacter();
+
     /** [Phase 6] CS 로그 뷰어 — 유저의 방 목록. */
     List<ChatRoom> findByUser_IdOrderByIdDesc(Long userId);
 
