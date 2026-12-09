@@ -1,0 +1,242 @@
+[
+  {
+    "scene": "A1_cafe",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.75,
+    "inferenceSec": 36.80900001525879,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A1_cafe",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 17.501,
+    "inferenceSec": 15.264999866485596,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "A2_rain_busstop",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 33.166,
+    "inferenceSec": 29.20300006866455,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A2_rain_busstop",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 21.414,
+    "inferenceSec": 16.965999841690063,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "A3_pose_shift",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 31.725,
+    "inferenceSec": 29.848000049591064,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A3_pose_shift",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 18.089,
+    "inferenceSec": 16.368000030517578,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "R1_cafe",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 32.589,
+    "inferenceSec": 29.0310001373291,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R1_cafe",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 14.58,
+    "inferenceSec": 13.373999834060669,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "R2_rain_busstop",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 38.04,
+    "inferenceSec": 36.74399995803833,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R2_rain_busstop",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 19.465,
+    "inferenceSec": 17.812999963760376,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "R3_pose_shift",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 35.05,
+    "inferenceSec": 32.74899983406067,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R3_pose_shift",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 28.533,
+    "inferenceSec": 25.483999967575073,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.017,
+      "hi": 0.018000000000000002
+    }
+  },
+  {
+    "scene": "D1_duo_parfait",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 31.31,
+    "inferenceSec": 28.016000032424927,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D1_duo_parfait",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 21.486,
+    "inferenceSec": 19.97099995613098,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.025,
+      "hi": 0.026000000000000002
+    }
+  },
+  {
+    "scene": "D2_duo_festival",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.847,
+    "inferenceSec": 36.84099984169006,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D2_duo_festival",
+    "model": "gpt25med",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 19.685,
+    "inferenceSec": 17.871000051498413,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.025,
+      "hi": 0.026000000000000002
+    }
+  }
+]

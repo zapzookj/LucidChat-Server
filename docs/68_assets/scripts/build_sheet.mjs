@@ -109,7 +109,7 @@ const refThumbs = (s) => s.refs.map((r) => `<img class="ref" src="img/ref_${r}.j
 const baseline = JSON.parse(fs.readFileSync(path.join(assetsDir, "baseline.json"), "utf8"));
 const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>docs/68 씬 일러 i2i PoC — ${OUT ? "지연 재시험 시트" : "모델 비교 시트"}</title>
+<title>docs/68 씬 일러 i2i PoC — ${OUT === "medium" ? "2.5 high vs medium 시트" : OUT ? "지연 재시험 시트" : "모델 비교 시트"}</title>
 <style>
 :root{--bg:#f6f5f2;--fg:#1d1d1f;--muted:#6b6b70;--card:#fff;--line:#e3e1dc;--accent:#3b5bdb;--warn:#c92a2a}
 @media (prefers-color-scheme:dark){:root{--bg:#141416;--fg:#ececef;--muted:#9a9aa2;--card:#1e1e22;--line:#2e2e34;--accent:#7c93ff;--warn:#ff8787}}
@@ -118,7 +118,7 @@ header{padding:24px 28px 8px;max-width:1700px;margin:auto}h1{font-size:22px;marg
 .muted{color:var(--muted)}.small{font-size:12px}main{max-width:1700px;margin:auto;padding:0 28px 60px}
 table.sum{border-collapse:collapse;margin:12px 0 4px;background:var(--card)}table.sum td,table.sum th{border:1px solid var(--line);padding:6px 10px;text-align:right}table.sum th:first-child,table.sum td:first-child{text-align:left}
 section.scene{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
-.grid{display:grid;grid-template-columns:150px repeat(3,1fr);gap:12px;align-items:start}
+.grid{display:grid;grid-template-columns:150px repeat(${MODELS.length},1fr);gap:12px;align-items:start}
 .refs img.ref{width:100%;border-radius:6px;border:1px solid var(--line);background:#fff}
 .cell{margin:0}.cell img{width:100%;border-radius:6px;display:block;border:1px solid var(--line)}
 figcaption{font-size:12.5px;margin-top:6px}.obs{margin-top:4px}.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:8px;background:var(--line)}
@@ -130,7 +130,7 @@ button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid var(--ac
 @media (max-width:900px){.grid{grid-template-columns:1fr}.base{grid-template-columns:1fr}}
 </style></head><body>
 <header>
-<h1>씬 일러 i2i PoC — ${OUT ? "GPT Image 2.5 지연 재시험 (Sunburst high · Flare high · Sunburst medium)" : "모델 비교 시트"} (2026-12-10)</h1>
+<h1>씬 일러 i2i PoC — ${OUT === "medium" ? "GPT Image 2.5 high vs medium (8장면)" : OUT ? "GPT Image 2.5 지연 재시험 (Sunburst high · Flare high · Sunburst medium)" : "모델 비교 시트"} (2026-12-10)</h1>
 <p class="muted">같은 자연어 프롬프트 + 공식 스프라이트 참조로 3개 모델을 비교합니다. 아래 "관찰"은 Claude가 정지 화면에서 본 사실이며 <b>품질 판정이 아닙니다. 최종 판정은 종원님 몫</b>입니다.
 각 장면에서 "이 장면 최고"를 고르고 메모를 남긴 뒤 맨 아래 <b>판정 복사</b>로 결과를 가져가 주세요(브라우저에 자동 저장).</p>
 <table class="sum"><tr><th>모델</th><th>성공/요청</th><th>실패 시도</th><th>지연 최소·중앙·최대(s)</th><th>장당 비용(평균)</th><th>비용 근거</th></tr>
