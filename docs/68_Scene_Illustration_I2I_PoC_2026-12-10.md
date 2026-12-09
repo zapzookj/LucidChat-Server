@@ -285,3 +285,62 @@
 - `docs/68_assets/img/` — 결과 24장 + 참조 2 + 기준선 2(긴 변 1280 JPEG q85, 원본 PNG는 커밋하지 않음).
 - `docs/68_assets/meta/` — 요청별 지연·usage·`inference_time`·시도 기록(키 없음). `results.json`·`summary.json`은 집계이고, `observations.json`은 관찰 원문, `baseline.json`은 기준선이다.
 - `docs/68_assets/scripts/` — `scenes.json`(시험 세트·공통 프롬프트), `run_poc.mjs`(러너), `to_jpeg.ps1`(변환), `build_sheet.mjs`(집계·시트).
+
+## 11. 운영 구현 (2026-12-10) — 종원 “운영 구현 착수해라”
+
+§6-2 표를 기준으로 구현했다. **노브 `SCENE_I2I_ENABLED`(기본 false)를 켜기 전까지 동작은 종전과 같다.**
+
+**경로 규칙**
+- 일반(비시크릿) 방 + i2i 가동 + 참조 이미지가 있는 인물 1명 이상 → **i2i**(fal `openai/gpt-image-2.5/sunburst/edit`, `quality: medium`, 1536×864).
+- 시크릿 방, 그리고 참조 인물이 없는 배경 전용 씬 → **RunPod**(현행 태그 경로). RunPod가 미설정이면 차감 전에 막는다.
+- 그림 방식 캐릭터 잠금(docs/56 §10)은 **i2i 경로에서만 풀린다**. RunPod 경로와 참조를 못 만든 경우는 종전 잠금 그대로.
+- 인밴드 자동 경로(`trigger=auto`, 현재 휴면)는 RunPod 전용으로 남겼다.
+
+**참조 이미지**
+- 공식 캐릭터: `{SCENE_I2I_REFERENCE_BASE_URL, 기본 https://assets.lucid-chat.com}/characters/{slug}/{의상}_neutral.png`. FE `CharacterDisplay`와 같은 규약이다.
+  - 방 캐릭터는 방의 현재 의상, 스토리 방의 동석 캐릭터는 그 캐릭터의 기본 의상을 쓴다.
+  - 시크릿 전용 의상(네글리제)은 기본 의상으로 대체한다.
+- UGC(그림 방식 포함): 캐릭터 `defaultImageUrl`(https일 때만).
+- 2026-12-10 실측: CDN 두 장(`airi/date_neutral`·`rosetta/daily_neutral`) 모두 200. fal이 CDN URL을 직접 받아 R1 장면 생성 성공(18.6초) — PoC는 base64 인라인이었으므로 이 경로를 따로 확인했다.
+
+**프롬프트**
+- 씬 디렉터가 i2i 방에서만 `scene_prose`(2~4문장 자연어)를 추가로 쓴다. 외형·의상은 묘사하지 않게 지시한다(참조가 담당).
+- 머리말·꼬리말은 PoC `scenes.json` 문구 그대로다. 꼬리말이 전체 이용가 가드다. 다만 “her reference”는 남캐 대비 “their reference”로 바꿨다.
+- 캐릭터는 “Reference image N is {이름}.”으로 묶는다. `scene_prose`가 비면 태그 스펙을 문장 틀에 실어 보낸다.
+
+**렌더·과금**
+- 기존 수동 요청 흐름 그대로다: 5E 차감 → 디렉터 → PENDING 행 → `sceneRenderExecutor`에서 렌더 → 실패 시 `failRender`가 행 기반으로 환불.
+- fal 계약은 `FalGptEmotionEditClient`와 같다: 영수증 저장 후 폴링, 모호한 제출은 재시도하지 않음, 제출 422는 거절 사유만 기록.
+- 폴링은 1.5초 간격, 상한 5분(고아 스윕 20분보다 짧다).
+- 완료 후 결과 조회·R2 복사는 재과금이 없는 GET이라 일시 오류 시 3회까지 다시 시도한다. 서버 종료로 스레드가 인터럽트되면 즉시 실패 종결(환불)한다.
+- fal 요청 ID는 기존 `provider_request_id` 컬럼에 넣는다 → **마이그레이션 없음**. 공급자 구분은 `positive_prompt`(자연어 = i2i)로 식별된다.
+
+**파일**
+| 파일 | 변경 |
+|---|---|
+| `config/SceneIllustrationProperties.java` · `application.yml` | `i2i` 블록(enabled·model·quality·width·height·reference-base-url) |
+| `external/FalSceneEditClient.java`(신규) | 참조 1~2장·랜드스케이프·품질 주입 fal 큐 클라이언트(블로킹 폴링) |
+| `scene/SceneReferenceResolver.java`(신규) | (캐릭터, 방 의상) → 공개 스탠딩 URL |
+| `scene/SceneI2iPromptAssembler.java`(신규) | 자연어 프롬프트 조립 |
+| `scene/SceneRenderService.java` | `runpodReady()`·`i2iReady()` 분리, `planI2i`·`renderI2i`, `submitManual`에 참조 맵 인자 |
+| `scene/SceneRequestService.java` | 방별 경로 판정·잠금 규칙·availability |
+| `scene/SceneDirectorService.java` · `dto/chat/AiJsonOutput.java` | `scene_prose` 지시·필드 |
+| 테스트 `SceneI2iTest`(신규 13건) + 기존 씬 테스트 생성자 갱신 | |
+
+FE는 변경이 없다. 버튼 노출이 서버 `/illustrations/scenes/availability`를 따르고, 대기 문구에 초 단위 표기가 없다.
+
+**켜는 법(운영)**: 운영 `.env`에 `SCENE_I2I_ENABLED=true`. `FAL_API_KEY`는 감정 편집 경로와 공유한다.
+
+**검증**: `*Test` 971건 중 실패 1건(`StoryDirectorPromptAssemblerContractTest`) — 깨끗한 origin/master에서도 같은 실패(CRLF 비교, 이번 변경과 무관). 별도 컨텍스트 리뷰: 중요 결함 0, 지적 4건 중 3건 반영(폴링 인터럽트·결과 재시도·미사용 오버로드 삭제).
+
+**알려진 작은 어긋남(미수정)**: availability가 “가능”으로 보여도 요청이 차감 전에 400으로 막히는 경우가 둘 있다 — ① 그림 방식 캐릭터의 `defaultImageUrl`이 https가 아닐 때, ② i2i만 켜고 RunPod가 꺼진 상태의 배경 전용 스토리 장면. 과금은 없다.
+
+**로컬 끝-끝(2026-12-10, 커밋 `842a581`)**: 이 브랜치로 로컬 백엔드를 `SCENE_I2I_ENABLED=true`로 띄워 일반 방 27번(강채린, 공식, 일상복)에 API로 1회 요청했다.
+- availability `enabled:true` → 요청 200 → **COMPLETED 29.8초**(fal 생성 22.8초) → dev 버킷 저장(2.07MB) → 에너지 30→25.
+- 행: `provider_request_id`에 fal 요청 ID, `positive_prompt`에 자연어 프롬프트. 디렉터의 `scene_prose`는 1인칭 시점 손 인사 장면이었고 참조 정체성(머리·눈·의상)이 유지됐다.
+- 첫 시도는 디렉터 LLM 401이었다. 이 PC 전역 `OPENAI_API_KEY`가 `openai.api-key`를 덮어쓰는 기존 함정 때문이라 코드와 무관하다. 그 변수를 빼고 다시 띄워 성공했다.
+
+**아직 확인 못 한 것**
+- ~~로컬 끝-끝~~ → 아래 “로컬 끝-끝(2026-12-10)”에서 확인했다. 화면 표시는 FE를 띄우지 않아 보지 못했다(API·저장까지).
+- 운영 `.env`에 `FAL_API_KEY`가 실제로 있는지(SSH 확인 불가).
+- `scene_prose` 품질 — 디렉터 모델이 쓴 자연어로 그린 결과는 아직 사람 눈으로 본 적이 없다. PoC 8장면은 사람이 쓴 프롬프트였다.
