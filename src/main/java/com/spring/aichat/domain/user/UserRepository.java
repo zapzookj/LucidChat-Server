@@ -46,7 +46,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * (subscriptionTier IS NULL인 유저만 대상)
      */
     @Modifying
-    @Query("UPDATE User u SET u.freeEnergy = CASE WHEN u.freeEnergy < 30 THEN u.freeEnergy + 1 ELSE 30 END " +
+    @Query("UPDATE User u SET u.freeEnergy = CASE WHEN u.freeEnergy < " + EnergyRegenPolicy.FREE_MAX
+        + " THEN u.freeEnergy + 1 ELSE " + EnergyRegenPolicy.FREE_MAX + " END " +
         "WHERE u.subscriptionTier IS NULL")
     int regenFreeUserEnergy();
 
@@ -55,7 +56,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * (subscriptionTier IS NOT NULL인 유저만 대상)
      */
     @Modifying
-    @Query("UPDATE User u SET u.freeEnergy = CASE WHEN u.freeEnergy < 100 THEN u.freeEnergy + 1 ELSE 100 END " +
+    @Query("UPDATE User u SET u.freeEnergy = CASE WHEN u.freeEnergy < " + EnergyRegenPolicy.SUBSCRIBER_MAX
+        + " THEN u.freeEnergy + 1 ELSE " + EnergyRegenPolicy.SUBSCRIBER_MAX + " END " +
         "WHERE u.subscriptionTier IS NOT NULL")
     int regenSubscriberEnergy();
 

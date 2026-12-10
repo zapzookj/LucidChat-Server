@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUCID 도우미 캐릭터 목업 — docs/69</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* ============================================================
+   DESIGN TOKENS — 운영 LucidChat-Front origin/master에서 가져옴
+   tailwind.config.js colors.lobby / fontSize lb-* · src/styles/aurora-lobby.css
+   (docs/15 R2 목업의 #0b0b10 팔레트가 아니라 실제 배포된 aurora 팔레트다)
+   ============================================================ */
+:root{
+  --bg:#141827; --surface:#20263b; --surface2:#2a3149;
+  --accent:#d2c3fa; --teal:#9cced4;
+  --tx0:#f5f3fc; --tx1:#b9bdd0; --tx2:#969db8;   /* tx2는 12.5px 이상에서만 */
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.12); --line3:rgba(255,255,255,.16);
+  --btn-grad:linear-gradient(115deg,#d8c9fb,#b9d9e9); --btn-tx:#252237;
+  --header:linear-gradient(90deg,#272940,#20313e);
+  --backdrop:linear-gradient(135deg,#24243c 0%,#19253a 47%,#141827 80%);
+  --card-shadow:0 6px 22px #070f2114, inset 0 1px 0 #fff1;
+  --fs-sec:22px; --fs-card:16px; --fs-meta:13px; --fs-badge:12px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#0d1019;color:var(--tx0);font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;
+  font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;word-break:keep-all}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+:is(button,a,input):focus-visible{outline:2px solid #cbbdfa;outline-offset:3px}
+
+/* ── 리뷰 도구(제품 아님) ── */
+#ctrl{position:sticky;top:0;z-index:999;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 20px;
+  background:rgba(20,18,10,.95);border-bottom:1px solid rgba(250,204,21,.35);backdrop-filter:blur(10px)}
+#ctrl .grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#ctrl .lbl{font-size:11px;color:#facc15;letter-spacing:.08em;font-weight:700;margin-right:4px}
+#ctrl button{font-size:12px;padding:5px 11px;border-radius:999px;color:#d8d8c8}
+#ctrl button:hover{background:rgba(250,204,21,.12)}
+#ctrl button.on{background:#facc15;color:#1a1608;font-weight:700}
+.note{margin:14px 0 0;padding:10px 14px;border-radius:10px;border:1px dashed rgba(250,204,21,.45);background:rgba(250,204,21,.06);
+  color:#e8d48b;font-size:13px;line-height:1.65}
+.note::before{content:"목업 주석 · ";font-weight:700;color:#facc15}
+.doc{max-width:1320px;margin:0 auto;padding:28px 24px 80px}
+.doc h1{font-size:26px;letter-spacing:-.03em}
+.doc h2{font-size:20px;margin:56px 0 6px;letter-spacing:-.02em}
+.doc .lead{color:var(--tx1);margin-top:6px;max-width:900px}
+.rec{display:inline-block;font-size:11px;font-weight:800;color:#1a1608;background:#facc15;border-radius:999px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+
+/* ============================================================
+   로비 셸 재현 (LobbyShell + aurora-lobby.css)
+   ============================================================ */
+.vp{position:relative;overflow:hidden;background:var(--bg);border:1px solid var(--line3);box-shadow:0 24px 80px rgba(0,0,0,.5)}
+.vp.desk{width:100%;max-width:1280px;height:780px;border-radius:14px;margin-top:16px}
+.vp.phone{width:375px;height:780px;border-radius:30px;flex:none}
+.vp .backdrop{position:absolute;inset:0;background:var(--backdrop);pointer-events:none}
+.vp .backdrop::before{content:"";position:absolute;width:1100px;height:850px;left:-350px;top:-380px;background:radial-gradient(ellipse,#a080d747,transparent 65%)}
+.vp .backdrop::after{content:"";position:absolute;width:1100px;height:1100px;right:-420px;top:-280px;background:radial-gradient(ellipse,#72c5c533,transparent 65%)}
+.shell{position:relative;z-index:1;display:flex;flex-direction:column;height:100%}
+.hdr{flex:none;height:78px;border-bottom:1px solid rgba(255,255,255,.08);background:var(--header)}
+.phone .hdr{height:66px}
+.hdr-in{height:100%;max-width:1320px;margin:0 auto;padding:0 36px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative}
+.phone .hdr-in{padding:0 20px}
+.brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:750;letter-spacing:.12em}
+.brand i{display:block;width:26px;height:29px;border:1.5px solid #d2c3fac7;border-radius:15px 15px 3px 3px}
+.phone .brand{font-size:13px}.phone .brand i{width:22px;height:25px}
+.tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:4px}
+.tabs a{position:relative;padding:8px 18px;border-radius:12px;font-size:14px;font-weight:500;color:var(--tx1)}
+.tabs a.act{color:#fff}
+.tabs a.act::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:18px;height:2.5px;border-radius:2px;background:linear-gradient(90deg,#c4b5fd,#7dd3fc)}
+.hr{display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);font-size:13px;font-weight:600}
+.phone .pill{min-height:36px;padding:0 11px}
+.pill .z{color:#fbbf24}
+.lifebuoy{position:relative;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-size:14px}
+.lifebuoy .dot{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:#f43f5e;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;padding:0 3px}
+.ava{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:linear-gradient(135deg,#75668c,#4e778c);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.phone .ava{width:36px;height:36px;font-size:12px}
+.btn2{display:inline-flex;align-items:center;min-height:40px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);font-size:14px;font-weight:500}
+.btn1{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 20px;border-radius:999px;background:var(--btn-grad);color:var(--btn-tx);font-size:14px;font-weight:600;box-shadow:inset 0 1px 0 #fff7,0 5px 18px #100c2422}
+.main{flex:1;overflow:hidden;position:relative}
+.cont{max-width:1320px;margin:0 auto;padding:22px 36px 0}
+.phone .cont{padding:16px 20px 0}
+.hello{font-size:14px;color:var(--tx1)}
+.sechead{margin:30px 0 16px;display:flex;align-items:flex-end;justify-content:space-between}
+.sechead h2{font-size:var(--fs-sec);font-weight:600;letter-spacing:-.035em;margin:0}
+.phone .sechead h2{font-size:19px}
+.sechead p{font-size:var(--fs-meta);color:var(--tx1);margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:20px}
+.phone .grid{grid-template-columns:1fr 1fr;gap:20px 12px}
+.ccard{border-radius:20px;border:1px solid var(--line2);background:var(--surface);overflow:hidden;box-shadow:var(--card-shadow);text-align:left}
+.ccard .art{aspect-ratio:3/3.8;position:relative;display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:300;color:rgba(255,255,255,.35)}
+.ccard .art::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#20263b99,transparent 25%)}
+.ccard .cp{padding:14px 16px 16px}
+.phone .ccard .cp{padding:12px}
+.ccard .t{font-size:17px;font-weight:600;letter-spacing:-.03em}
+.ccard .tg{font-size:var(--fs-meta);color:var(--tx1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:42px}
+.ccard .mt{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.07);display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;font-size:var(--fs-badge);color:var(--tx2);padding:2.5px 10px;border-radius:999px;border:1px solid var(--line)}
+.mode-free{color:#67e8f9;background:rgba(34,211,238,.1);border-color:transparent;font-weight:600}
+.mode-story{color:#fcd34d;background:rgba(251,191,36,.1);border-color:transparent;font-weight:600}
+.feature{margin-top:18px;border-radius:28px;border:1px solid #d8cbfa21;padding:28px 32px;min-height:200px;background:linear-gradient(120deg,rgba(210,195,250,.08),rgba(156,206,212,.05));display:flex;flex-direction:column;justify-content:center}
+.feature .eb{font-size:10px;letter-spacing:.22em;color:var(--accent)}
+.feature h3{font-size:30px;font-weight:600;letter-spacing:-.045em;margin-top:8px;max-width:560px;line-height:1.35}
+.phone .feature{padding:22px 20px;min-height:170px}.phone .feature h3{font-size:21px}
+.btabs{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;gap:4px;padding:8px 12px 14px;background:rgba(32,38,59,.95);backdrop-filter:blur(20px);border-top:1px solid var(--line2)}
+.btabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:48px;font-size:12px;color:var(--tx2)}
+.btabs a .i{font-size:18px;line-height:1}
+.btabs a.act{color:var(--tx0)}.btabs a.act .i{color:#c4b5fd}
+.g1{background:linear-gradient(160deg,#4a1d33,#8a2f4d 55%,#c46a5a)}
+.g2{background:linear-gradient(160deg,#173a38,#2c6e63 55%,#5ba58f)}
+.g3{background:linear-gradient(160deg,#2b2150,#5b3d99 55%,#8f6ec9)}
+.g4{background:linear-gradient(160deg,#4a3320,#9c6b35 55%,#d9a05b)}
+.g5{background:linear-gradient(160deg,#1c2f4a,#2f5d8a 55%,#6fa3c9)}
+.g6{background:linear-gradient(160deg,#3a1f3d,#6e3a70 55%,#a86ba3)}
+.g7{background:linear-gradient(160deg,#20351f,#48663a 55%,#7d9c62)}
+.g8{background:linear-gradient(160deg,#232a38,#48576e 55%,#8298b5)}
+.dim{position:absolute;inset:0;z-index:60;background:rgba(8,13,29,.55)}
+
+/* ============================================================
+   도우미 — 영상 루프 자리 (플레이스홀더)
+   ============================================================ */
+.loop{position:relative;overflow:hidden;background:
+  radial-gradient(120% 90% at 50% 30%,#2f4f6a 0%,#22304d 45%,#141827 100%)}
+.loop .fig{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:62%;aspect-ratio:3/4;
+  background:radial-gradient(circle at 50% 30%,#9cced4 0 17%,transparent 17.5%),
+             radial-gradient(ellipse 48% 42% at 50% 92%,#5d7fa0 0 99%,transparent 100%);
+  opacity:.55;animation:breathe 4s ease-in-out infinite}
+.loop .tag{position:absolute;left:8px;top:8px;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#0e1424;background:rgba(156,206,212,.92);border-radius:6px;padding:2px 7px}
+.loop .emo{position:absolute;right:8px;top:8px;font-size:10.5px;color:var(--tx0);background:rgba(20,24,39,.72);border:1px solid var(--line2);border-radius:6px;padding:2px 7px}
+.loop .fade{position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(0deg,var(--surface),transparent)}
+@keyframes breathe{0%,100%{transform:translateX(-50%) translateY(0) scale(1)}50%{transform:translateX(-50%) translateY(-1.5%) scale(1.008)}}
+@media (prefers-reduced-motion:reduce){.loop .fig{animation:none}}
+
+/* 진입점 B — 플로팅 도크 */
+.dock{position:absolute;right:24px;bottom:24px;z-index:40;display:flex;align-items:flex-end;gap:10px}
+.phone .dock{right:16px;bottom:calc(76px + 8px)}
+.dock .orb{position:relative;width:64px;height:64px;border-radius:50%;border:1.5px solid #d2c3fa99;box-shadow:0 8px 28px rgba(7,15,33,.55),0 0 0 4px rgba(210,195,250,.10);overflow:hidden;flex:none}
+.phone .dock .orb{width:56px;height:56px}
+.dock .orb .loop{position:absolute;inset:0}
+.dock .orb .loop .fig{width:150%;bottom:-38%}
+.dock .orb .tag,.dock .orb .emo,.dock .orb .fade{display:none}
+.dock .orb .on{position:absolute;right:3px;bottom:3px;width:12px;height:12px;border-radius:50%;background:#34d399;border:2px solid var(--bg)}
+.bub{max-width:240px;padding:10px 13px;border-radius:16px 16px 4px 16px;background:var(--surface2);border:1px solid var(--line2);font-size:13px;line-height:1.55;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.bub b{color:var(--accent);font-weight:600}
+.bub .x{float:right;margin:-4px -4px 0 6px;color:var(--tx2);font-size:12px}
+.bub .qs{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+
+/* 진입점 A — 홈 상주 카드 */
+.resident{margin-top:18px;display:flex;gap:18px;align-items:stretch;border-radius:22px;border:1px solid rgba(255,255,255,.14);
+  background:linear-gradient(110deg,rgba(210,195,250,.10),rgba(156,206,212,.06));overflow:hidden}
+.resident .loop{width:150px;flex:none;aspect-ratio:3/4}
+.phone .resident .loop{width:104px}
+.resident .rb{padding:18px 18px 18px 0;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.resident .who{font-size:12px;color:var(--accent);letter-spacing:.06em;font-weight:600}
+.resident .say{font-size:17px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
+.phone .resident .say{font-size:14.5px}
+.resident .qs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+
+/* 빠른 질문 칩 */
+.qchip{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid rgba(210,195,250,.32);background:rgba(210,195,250,.08);color:var(--tx0);white-space:nowrap}
+
+/* ============================================================
+   도우미 패널
+   ============================================================ */
+.hp{position:absolute;z-index:70;display:flex;flex-direction:column;background:var(--surface);border:1px solid rgba(255,255,255,.14);overflow:hidden;
+  box-shadow:0 24px 70px rgba(4,8,20,.6)}
+.desk .hp{right:24px;bottom:24px;width:400px;height:calc(100% - 78px - 48px);max-height:700px;border-radius:24px}
+.phone .hp{left:0;right:0;bottom:0;height:92%;border-radius:24px 24px 0 0}
+.hp .handle{display:none}
+.phone .hp .handle{display:block;position:absolute;top:7px;left:50%;transform:translateX(-50%);width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.28);z-index:3}
+.hp-top{position:relative;flex:none;height:176px}
+.phone .hp-top{height:140px}
+.hp-top .loop{position:absolute;inset:0}
+.hp-top .loop .fig{width:46%;bottom:-4%}
+.phone .hp-top .loop .fig{width:40%}
+.hp-top .meta{position:absolute;left:16px;right:12px;bottom:10px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;z-index:2}
+.hp-top .nm{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.hp-top .role{font-size:12px;color:var(--tx1)}
+.hp-top .acts{position:absolute;right:10px;top:10px;display:flex;gap:6px;z-index:3}
+.icb{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(20,24,39,.6);color:var(--tx1);display:flex;align-items:center;justify-content:center;font-size:14px;backdrop-filter:blur(8px)}
+.quota{font-size:12px;color:var(--tx1);padding:3px 9px;border-radius:999px;background:rgba(20,24,39,.7);border:1px solid var(--line2);white-space:nowrap}
+.quota b{color:var(--tx0)}
+.quota.low b{color:#fb923c}
+.msgs{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.msgs>*{flex-shrink:0}
+.m{max-width:88%;font-size:14px;line-height:1.6;padding:9px 13px;border-radius:16px}
+.m.h{align-self:flex-start;background:var(--surface2);border:1px solid var(--line);border-top-left-radius:5px}
+.m.u{align-self:flex-end;background:rgba(210,195,250,.16);border:1px solid rgba(210,195,250,.25);border-top-right-radius:5px}
+.m.sys{align-self:center;max-width:100%;font-size:12.5px;color:var(--tx2);padding:2px 8px}
+.typing{align-self:flex-start;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--tx1);padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px dashed var(--line2)}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+/* 추천 카드 블록 — 가로 스와이프 */
+.rec-rail{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -14px;padding-left:14px;padding-right:14px}
+.rec-rail::-webkit-scrollbar{display:none}
+.rc{flex:0 0 172px;scroll-snap-align:start;border-radius:18px;border:1px solid var(--line2);background:var(--bg);overflow:hidden}
+.rc .art{aspect-ratio:3/2.7;position:relative;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:300;color:rgba(255,255,255,.35)}
+.rc .art .src{position:absolute;left:8px;top:8px;font-size:10px;padding:2px 7px;border-radius:999px;background:#253047b3;backdrop-filter:blur(12px);color:var(--tx0)}
+.rc .bd{padding:10px 11px 11px}
+.rc .t{font-size:15px;font-weight:600;letter-spacing:-.02em}
+.rc .tg{font-size:12.5px;color:var(--tx1);line-height:1.45;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
+.rc .why{font-size:12px;color:var(--teal);margin-top:6px;line-height:1.4}
+.rc .cs{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+.rc .cs .chip{font-size:11px;padding:1.5px 7px}
+.rc .bt{display:grid;grid-template-columns:1fr auto;gap:6px;margin-top:10px}
+.rc .bt .btn1{min-height:34px;font-size:13px;padding:0 10px}
+.rc .bt .btn2{min-height:34px;font-size:12.5px;padding:0 10px}
+/* 행동 버튼 블록 */
+.acts-blk{display:flex;gap:6px;flex-wrap:wrap;align-self:flex-start;max-width:92%}
+.acts-blk .btn1,.acts-blk .btn2{min-height:36px;font-size:13px;padding:0 14px}
+/* 공식 안내 인용 블록 */
+.quote{align-self:flex-start;max-width:92%;border-radius:14px;border:1px solid rgba(156,206,212,.3);background:rgba(156,206,212,.06);padding:10px 12px;font-size:13px;line-height:1.6}
+.quote .qh{font-size:11.5px;color:var(--teal);font-weight:700;letter-spacing:.04em;margin-bottom:4px}
+.quote table{width:100%;border-collapse:collapse;margin-top:2px}
+.quote td{padding:3px 0;border-top:1px solid rgba(255,255,255,.06)}
+.quote td:last-child{text-align:right;color:var(--tx0);font-weight:600}
+.quote .src{margin-top:6px;font-size:11.5px;color:var(--tx2)}
+/* 문의 연결 블록 */
+.handoff{align-self:stretch;border-radius:16px;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.06);padding:12px 13px}
+.handoff .hh{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:600}
+.handoff .hh .i{width:26px;height:26px;border-radius:8px;background:rgba(251,191,36,.16);display:flex;align-items:center;justify-content:center;font-size:13px}
+.handoff p{font-size:12.5px;color:var(--tx1);margin-top:6px;line-height:1.6}
+.handoff .draft{margin-top:8px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:rgba(20,24,39,.6);border:1px solid var(--line);color:var(--tx0)}
+.handoff .draft span{color:var(--tx2)}
+.handoff .bts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.handoff .bts .btn1,.handoff .bts .btn2{min-height:36px;font-size:13px;padding:0 14px}
+/* 하단 입력 */
+.qbar{flex:none;display:flex;gap:6px;overflow-x:auto;padding:4px 14px 8px;scrollbar-width:none}
+.qbar::-webkit-scrollbar{display:none}
+.inp{flex:none;display:flex;gap:8px;align-items:center;padding:10px 12px 12px;border-top:1px solid rgba(255,255,255,.07)}
+.phone .inp{padding-bottom:18px}
+.inp .box{flex:1;min-height:44px;border-radius:22px;border:1px solid var(--line3);background:rgba(20,24,39,.6);display:flex;align-items:center;padding:0 16px;font-size:14px;color:var(--tx2)}
+.inp .send{width:44px;height:44px;border-radius:50%;background:var(--btn-grad);color:var(--btn-tx);display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.inp.off .box{background:rgba(255,255,255,.02);border-style:dashed}
+.inp.off .send{background:rgba(255,255,255,.08);color:var(--tx2)}
+.limit{flex:none;margin:0 12px 10px;border-radius:16px;border:1px solid var(--line2);background:rgba(20,24,39,.55);padding:12px 14px;font-size:13px}
+.limit .lt{font-weight:600}
+.limit p{color:var(--tx1);font-size:12.5px;margin-top:3px}
+.limit .bts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.limit .bts .btn2{min-height:34px;font-size:12.5px;padding:0 12px}
+.disc{flex:none;text-align:center;font-size:11.5px;color:var(--tx2);padding:0 14px 8px}
+
+/* 게스트 게이트 (GuestLoginGate 변형) */
+.gate-wrap{position:absolute;inset:0;z-index:120;background:rgba(8,13,29,.75);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}
+.gate{width:100%;max-width:420px;border-radius:28px;border:1px solid rgba(255,255,255,.15);background:linear-gradient(170deg,#262c45,#1b2136);overflow:hidden}
+.gate .loop{height:170px}
+.gate .loop .fig{width:40%;bottom:-6%}
+.gate .gb{padding:4px 26px 26px}
+.gate h4{font-size:23px;font-weight:600;letter-spacing:-.03em}
+.phone .gate h4{font-size:20px}
+.gate p{font-size:14px;color:var(--tx1);line-height:1.8;margin-top:6px}
+.gate ul{margin:12px 0 0;padding:0;list-style:none;font-size:13px;color:var(--tx1)}
+.gate li{padding:3px 0}.gate li::before{content:"✦ ";color:var(--accent)}
+.gate .btn1{width:100%;min-height:50px;border-radius:16px;margin-top:18px;font-weight:700}
+.gate .skip{display:block;margin:12px auto 0;font-size:13px;color:var(--tx2)}
+
+/* 문의 패널 (운영 SupportPanel 재현 — 기존 보라 스타일 그대로) */
+.sp-wrap{position:absolute;inset:0;z-index:200;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center}
+.sp{width:95%;max-width:576px;max-height:88%;border-radius:24px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(15,10,35,.98),rgba(30,15,55,.97) 50%,rgba(20,10,40,.98));padding:20px;overflow:hidden}
+.sp .sh{display:flex;gap:10px;align-items:center}
+.sp .sh .ic{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#a855f7,#ec4899);display:flex;align-items:center;justify-content:center}
+.sp .sh b{font-size:16px}.sp .sh small{display:block;font-size:11px;color:rgba(255,255,255,.4)}
+.sp .st{display:flex;gap:4px;margin-top:14px;padding:4px;border-radius:12px;background:rgba(255,255,255,.04)}
+.sp .st span{flex:1;text-align:center;font-size:12.5px;padding:7px 0;border-radius:9px;color:rgba(255,255,255,.5)}
+.sp .st span.on{background:rgba(168,85,247,.25);color:#fff;font-weight:600}
+.sp label{display:block;font-size:12px;color:rgba(255,255,255,.5);margin:14px 0 6px}
+.sp .seg{display:flex;gap:6px}.sp .seg span{font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.6)}
+.sp .seg span.on{border-color:rgba(192,132,252,.6);color:#fff;background:rgba(168,85,247,.18)}
+.sp .ta{border-radius:12px;border:1px solid rgba(192,132,252,.4);background:rgba(255,255,255,.04);padding:10px 12px;font-size:13px;line-height:1.6;min-height:110px}
+.sp .ta .from{display:inline-block;font-size:11px;color:#c4b5fd;border:1px solid rgba(196,181,253,.35);border-radius:6px;padding:1px 6px;margin-bottom:6px}
+.sp .go{margin-top:14px;width:100%;min-height:44px;border-radius:12px;background:linear-gradient(90deg,#9333ea,#db2777);font-weight:700;font-size:14px}
+
+/* 레이아웃 보조 */
+.row{display:flex;gap:28px;flex-wrap:wrap;margin-top:18px;align-items:flex-start}
+.cap{font-size:13px;color:var(--tx1);margin-bottom:8px;font-weight:600}
+.cap small{display:block;font-weight:400;color:var(--tx2);font-size:12.5px;margin-top:2px;max-width:375px}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px}
+.cbox{border-radius:16px;border:1px solid var(--line2);background:var(--surface);padding:16px 18px;font-size:13.5px;line-height:1.7}
+.cbox h4{font-size:15px;margin-bottom:6px}
+.cbox .pro{color:#86efac}.cbox .con{color:#fca5a5}
+.cbox.best{border-color:#facc15aa;box-shadow:0 0 0 1px #facc1544}
+.emo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:14px}
+.emo-grid .cell{border-radius:16px;border:1px solid var(--line2);overflow:hidden;background:var(--surface)}
+.emo-grid .loop{aspect-ratio:3/4}
+.emo-grid .cell div.d{padding:10px 12px;font-size:12.5px;color:var(--tx1);line-height:1.55}
+.emo-grid .cell b{display:block;color:var(--tx0);font-size:13.5px}
+.spec{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.spec th,.spec td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.spec th{color:var(--tx2);font-weight:600}
+</style>
+</head>
+<body>
+
+<div id="ctrl">
+  <div class="grp"><span class="lbl">진입점</span>
+    <button data-k="entry" data-v="B" class="on">B 플로팅 도크 (확정)</button>
+    <button data-k="entry" data-v="A">A 홈 상주 카드</button></div>
+  <div class="grp"><span class="lbl">데스크톱 상태</span>
+    <button data-k="state" data-v="closed" class="on">닫힘</button>
+    <button data-k="state" data-v="welcome">첫 인사</button>
+    <button data-k="state" data-v="thinking">찾는 중</button>
+    <button data-k="state" data-v="recommend">추천 카드</button>
+    <button data-k="state" data-v="howto">사용법</button>
+    <button data-k="state" data-v="energy">에너지</button>
+    <button data-k="state" data-v="policy">정책→문의</button>
+    <button data-k="state" data-v="support">문의 패널 열림</button>
+    <button data-k="state" data-v="flirt">수위 회피</button>
+    <button data-k="state" data-v="flirt_verified">수위 회피·인증 유저</button>
+    <button data-k="state" data-v="offtopic">주제 밖</button>
+    <button data-k="state" data-v="limit">일일 제한</button>
+    <button data-k="state" data-v="guest">게스트</button></div>
+</div>
+
+<div class="doc">
+  <h1>로비 도우미 캐릭터 — 인터랙티브 목업</h1>
+  <p class="lead">설계 정본: <code>docs/69_Helper_Character_Design_2026-12-10.md</code>. 색·타이포·버튼·카드는 운영 프런트(<code>tailwind.config.js</code>의 <code>lobby.*</code>, <code>aurora-lobby.css</code>)에서 그대로 가져왔다.
+  캐릭터는 <b>노아</b>(꿈 정거장 안내원, 여성 — 2026-12-10 종원 확정). 진입점 B·HelpButton 공존+연결·일일 20회도 확정(<code>decisions_confirmed.md</code> §O). 일러 자리는 전부 <b>4초 idle 영상 루프</b> 자리이며, 오른쪽 위 라벨이 그 순간 재생할 감정 루프다.</p>
+
+  <h2>1. 데스크톱 (1280) — 상단 컨트롤로 상태 전환</h2>
+  <p class="lead">도우미 패널은 <b>모달이 아니다</b>. 로비를 덮지 않고 오른쪽 아래에 붙어서, 추천 카드를 보면서 뒤의 로비를 계속 스크롤할 수 있다. Esc·닫기 버튼으로 도크로 접힌다.</p>
+  <div id="desk"></div>
+  <div class="note" id="desk-note"></div>
+
+  <h2>2. 모바일 (375) — 전 상태 한눈에</h2>
+  <p class="lead">모바일 패널은 기존 공용 <code>BottomSheet</code>에 <code>maxHeight="92vh"</code>를 넘겨 쓴다(기본값 85vh, 드래그로 닫기). 하단 탭바는 768 미만에서만 있고, 도크는 main이 비워 두는 76px + safe-area 위에 뜬다.</p>
+  <div class="row" id="phones"></div>
+
+  <h2>3. 진입점 2안 비교 <span class="rec">확정: B</span></h2>
+  <div class="row" id="entry-phones"></div>
+  <div class="compare">
+    <div class="cbox best"><h4>B. 플로팅 도크 — 전 탭 상주 (권고)</h4>
+      <span class="pro">＋</span> 홈·스토리·스튜디오·보관함 어디서든 같은 자리. "스토리 모드가 뭐야"는 스토리 탭에서 나오는 질문이다.<br>
+      <span class="pro">＋</span> 홈 레이아웃을 건드리지 않는다(홈엔 이미 이어하기 배너·히어로·첫 만남 CTA가 있다).<br>
+      <span class="pro">＋</span> 엄지 영역. 패널이 붙는 자리와 일치해 열고 닫는 공간 이동이 없다.<br>
+      <span class="con">－</span> 영상이 64px 원에 갇힌다 → 패널 상단에서 크게 보여 주고, 첫 방문 말풍선으로 존재를 알린다.<br>
+      <span class="con">－</span> 카드 모서리를 가린다 → 프로필·충전소·게이트가 열리면 숨기고, 스크롤을 내리는 동안 반투명.</div>
+    <div class="cbox"><h4>A. 홈 상주 카드 — 인라인</h4>
+      <span class="pro">＋</span> 캐릭터 영상이 크게 보인다. "살아 있는 일러"를 홈에서 가장 잘 보여 준다.<br>
+      <span class="pro">＋</span> 빠른 질문 칩을 바로 노출해 첫 대화 진입이 쉽다.<br>
+      <span class="con">－</span> 홈에서만 보인다. 스토리·보관함에선 도우미가 사라진다 — "상주"가 아니다.<br>
+      <span class="con">－</span> 홈 위쪽이 이어하기 배너·히어로·첫 만남 CTA·도우미 카드 넷으로 붐빈다. 추천 그리드가 한 화면 더 밀린다.<br>
+      <span class="con">－</span> 스크롤하면 사라져서 필요할 때 다시 찾기 어렵다.</div>
+  </div>
+  <div class="note">권고 = B를 기본으로 하고, A의 장점(크게 보이는 캐릭터·빠른 질문 칩)은 <b>첫 방문 말풍선</b>과 <b>패널 첫 화면</b>으로 흡수한다. A는 "빈손 신규(방 0개)" 홈에서만 한시적으로 쓰는 변형으로 남겨 둘 수 있다 — 종원 결정 항목.</div>
+
+  <h2>4. 기존 HelpButton과의 관계 — 공존 + 연결 <span class="rec">확정</span></h2>
+  <div class="compare">
+    <div class="cbox best"><h4>공존 + 연결 (권고)</h4>
+      헤더의 구명튜브(HelpButton)는 그대로 둔다. 알림 배지·내 문의 목록·버그 신고는 기능 UI라 대화로 바꿀 이유가 없다.<br>
+      도우미가 답하면 안 되는 질문(결제·환불·계정·버그)은 <b>"문의 남기기"</b> 버튼으로 SupportPanel의 <b>문의하기 탭을 초안이 채워진 채로</b> 연다(데스크톱 "문의 패널 열림" 상태).<br>
+      반대 방향으로, SupportPanel의 QnA 탭 상단에 "노아에게 물어보기" 한 줄을 둔다.</div>
+    <div class="cbox"><h4>통합 (비권고)</h4>
+      HelpButton을 없애고 도우미 하나로 합치면 아이콘은 하나 준다. 하지만 ① 알림 배지(60초 폴링)를 도우미 원에 얹으면 캐릭터가 "빨간 점"이 된다 ② 채팅방(ChatPage·V2·극장)에도 HelpButton이 있어 로비만 바꾸면 위치가 갈린다 ③ 일일 제한에 걸린 유저가 문의까지 막히는 것처럼 보인다. 1차에선 손대지 않는다.</div>
+  </div>
+
+  <h2>5. 영상 루프 제작 단위 — 감정·상태 5종</h2>
+  <p class="lead">오케스트레이션 세션 전달용. 한 원본(3:4 상반신)에서 다섯 루프를 뽑고, 화면은 같은 원본을 세 가지로 잘라 쓴다.</p>
+  <div class="emo-grid" id="emo"></div>
+  <table class="spec">
+    <tr><th>표시 자리</th><th>표시 크기(CSS px)</th><th>구도(원본 3:4 기준 크롭)</th><th>쓰는 루프</th></tr>
+    <tr><td>도크 원 (B)</td><td>데스크톱 64×64 · 모바일 56×56</td><td>얼굴 클로즈업 — 원본 위쪽 45%의 가운데 정사각</td><td>기본만 (상태 전환 없음)</td></tr>
+    <tr><td>패널 상단 배너</td><td>데스크톱 400×176 · 모바일 375×140</td><td>가슴 위 바스트 — 원본 위쪽 60%, 가로로 넓게(배경 여백 필요)</td><td>5종 모두 (대화 상태에 따라 교체)</td></tr>
+    <tr><td>게스트 게이트 상단</td><td>420×170</td><td>패널 배너와 같은 크롭</td><td>기본 · 안내</td></tr>
+    <tr><td>홈 상주 카드 (A, 선택 시)</td><td>데스크톱 150×200 · 모바일 104×139</td><td>원본 3:4 그대로</td><td>기본</td></tr>
+  </table>
+  <div class="note">원본 권장 720×960(3:4), 캐릭터는 가운데, 머리 위 여백 8% 이상, 좌우 배경 여백을 넉넉히(가로 배너 크롭 때문). 배경은 투명이 아니라 로비 톤(#141827~#2f4f6a 그라데이션)으로 <b>구워서</b> 내보낸다 — 알파 WebM은 iOS Safari 호환이 약하다. 루프 4초, 첫 프레임=끝 프레임, H.264 MP4 + WebM, 포스터 JPG 1장씩. <code>prefers-reduced-motion</code>이면 포스터만 쓴다.</div>
+</div>
+
+<script>
+/* ============================================================
+   데이터
+   ============================================================ */
+const NAME = "노아";
+const S = { entry:"B", state:"closed" };
+const EMO = {
+  idle:{k:"기본",d:"잔잔한 미소, 호흡과 눈 깜빡임만. 도크·대기·평소 답변."},
+  think:{k:"생각 중",d:"시선이 살짝 위·옆, 손가락으로 티켓을 넘기는 정도. 도구 호출 대기(추천 검색) 동안."},
+  joy:{k:"기쁨",d:"눈웃음, 어깨가 살짝 들썩. 추천 카드가 나왔을 때·대화 시작을 눌렀을 때."},
+  trouble:{k:"난처함",d:"쓴웃음, 고개를 살짝 기울임. 수위 회피·문의 연결·일일 제한·장애."},
+  guide:{k:"안내",d:"한 손으로 옆을 가리킴. 사용법 인용·버튼 안내·게스트 게이트."}
+};
+const CARDS = [
+  {n:"시에라",tg:"세상 모든 걸 좋아하는 잠꾸러기 후배",g:"g7",src:"루시드 오리지널",why:"느긋하고 잔잔한 대화를 원하신다고 해서요",cs:["#힐링","#느긋함","#후배"],mode:"free"},
+  {n:"아이리",tg:"저택의 메이드 — 돌보는 게 익숙한 다정한 사람",g:"g1",src:"루시드 오리지널",why:"다정하게 챙겨 주는 쪽을 좋아하시면",cs:["#다정","#일상","#메이드"],mode:"free"},
+  {n:"하루",tg:"비 오는 날만 문을 여는 작은 서점의 주인",g:"g5",src:"창작 · 별빛작가",why:"태그 #잔잔 #비 — 비 오는 날 같은 조용한 분위기",cs:["#잔잔","#서점","#비"],mode:"free"}
+];
+
+/* ============================================================
+   조각
+   ============================================================ */
+const loop = (emo, extra="") => `<div class="loop ${extra}"><div class="fig"></div><span class="tag">▶ 4s idle 루프</span><span class="emo">${EMO[emo].k}</span><div class="fade"></div></div>`;
+const header = (v, guest) => `
+ <div class="hdr"><div class="hdr-in">
+  <div class="brand"><i></i>LUCID CHAT</div>
+  ${v==="desk"?`<nav class="tabs"><a class="act">홈</a><a>스토리</a><a>스튜디오</a><a>보관함</a></nav>`:""}
+  <div class="hr">${guest
+    ? `<span class="btn2">로그인</span>${v==="desk"?`<span class="btn1">시작하기</span>`:""}`
+    : `<span class="pill"><span class="z">⚡</span>128</span><span class="lifebuoy" title="HelpButton — 기존 그대로">⛑<span class="dot">1</span></span><span class="ava">유</span>`}
+  </div></div></div>`;
+const grid = (v) => {
+  const items=[["아이리","저택의 메이드","g1"],["연화","숲속의 천 년 묵은 구미호","g8"],["서태리","표현이 서툰 츤데레 후배","g3"],["백루나","세상이 무서운 하꼬 스트리머","g4"],["클레어","세상을 잘 모르는 순백의 성녀","g6"],["시에라","세상 모든 걸 좋아하는 잠꾸러기 후배","g7"]];
+  return `<div class="grid">${items.slice(0,v==="desk"?6:4).map(([n,t,g])=>`<div class="ccard"><div class="art ${g}">${n[0]}</div><div class="cp"><div class="t">${n}</div><div class="tg">${t}</div><div class="mt"><span class="chip mode-free">자유 대화</span><span class="chip">보통</span></div></div></div>`).join("")}</div>`;
+};
+const residentCard = () => `<div class="resident">${loop("idle")}<div class="rb"><div class="who">로비 안내원 · ${NAME}</div>
+  <div class="say">오늘은 어떤 이야기가 끌리세요?</div>
+  <div class="qs"><span class="qchip">✦ 취향 맞는 캐릭터</span><span class="qchip">처음이에요</span><span class="qchip">에너지가 뭐예요?</span></div></div></div>`;
+const lobby = (v, opts) => `
+ <div class="backdrop"></div>
+ <div class="shell">${header(v, opts.guest)}
+  <div class="main"><div class="cont">
+   <div class="hello">${opts.guest?"자유롭게 둘러보고, 대화를 시작할 때 로그인하세요.":"다시 만나서 반가워요, 유저님"}</div>
+   ${opts.entry==="A" ? residentCard() : `<div class="feature"><div class="eb">● BETWEEN REALITY &amp; DREAM</div><h3>마음이 가는 캐릭터에게 말을 건네보세요.</h3></div>`}
+   <div class="sechead"><div><h2>${opts.guest?"지금 만나볼 수 있는 캐릭터":"추천 캐릭터"}</h2><p>${opts.guest?"처음이라면 여기서 시작해 보세요":"요즘 많이 찾는 인연들"}</p></div></div>
+   ${grid(v)}
+  </div></div>
+  ${v==="phone"?`<nav class="btabs"><a class="act"><span class="i">⌂</span>홈</a><a><span class="i">❖</span>스토리</a><a><span class="i">✎</span>스튜디오</a><a><span class="i">▤</span>보관함</a></nav>`:""}
+ </div>`;
+const dock = (bubble, guest) => `<div class="dock">${bubble?`<div class="bub"><span class="x">✕</span>${guest
+   ? `안녕하세요, 로비 안내원 <b>${NAME}</b>예요. 로그인하면 취향에 맞는 캐릭터를 같이 찾아 드릴게요!`
+   : `안녕하세요, 로비 안내원 <b>${NAME}</b>예요. 어떤 캐릭터가 맞을지 모르겠으면 저한테 물어보세요!<div class="qs"><span class="qchip">✦ 취향 찾기</span><span class="qchip">처음이에요</span></div>`}</div>`:""}
+  <div class="orb">${loop("idle")}<span class="on"></span></div></div>`;
+
+/* 패널 상태별 메시지 */
+const M = {
+ welcome:{emo:"idle",quota:20,msgs:[
+   {h:`안녕하세요! 저는 이 로비의 안내원 ${NAME}예요. 어떤 이야기를 찾고 계세요?`},
+   {h:"분위기나 취향을 말해 주시면 맞는 캐릭터를 찾아 드리고, 이용 방법도 알려 드려요."}],
+   q:["✦ 취향 맞는 캐릭터 찾기","자유 대화랑 스토리 차이","에너지가 뭐예요?","문의하고 싶어요"]},
+ thinking:{emo:"think",quota:19,msgs:[
+   {u:"잔잔하고 힐링되는 캐릭터 있어? 퇴근하고 편하게 얘기하고 싶어"},
+   {h:"퇴근 후엔 편한 대화가 최고죠. 잠깐만요, 찾아볼게요!"},
+   {typing:"캐릭터 목록을 살펴보는 중…"}],q:[]},
+ recommend:{emo:"joy",quota:19,msgs:[
+   {u:"잔잔하고 힐링되는 캐릭터 있어? 퇴근하고 편하게 얘기하고 싶어"},
+   {h:"이런 분들은 어떠세요? 셋 다 말을 천천히 받아 주는 편이에요."},
+   {cards:true},
+   ],
+   q:["다른 분위기로 다시","창작 캐릭터만 보기","좀 더 티격태격하는 쪽","스토리로 하고 싶어"]},
+ howto:{emo:"guide",quota:18,msgs:[
+   {u:"스토리 모드가 뭐야? 자유 대화랑 뭐가 달라?"},
+   {h:"자유 대화는 캐릭터 한 명과 정해진 줄거리 없이 이야기하는 방이에요. 스토리는 세계관 하나에 들어가서, 내가 주인공인 이야기를 여러 캐릭터와 함께 진행해요."},
+   {quote:{h:"공식 이용 안내 · 대화 모드",rows:[["자유 대화","캐릭터 1명 · 자유롭게"],["스토리","세계관 · 여러 캐릭터 · 진행형"],["극장","캐릭터들의 이야기를 관람"]],src:"출처: 이용 안내 › 대화 모드 (정본 작성 필요)"}},
+   {acts:[["btn1","스토리 탭 둘러보기 →"]]}],
+   q:["자유 대화 캐릭터 추천","스토리는 에너지 더 들어?","극장은 뭐야?"]},
+ energy:{emo:"guide",quota:17,msgs:[
+   {u:"에너지가 뭐야? 다 쓰면 어떻게 돼?"},
+   {h:"에너지는 대화할 때 쓰는 힘이에요. 지금 유저님은 128E 갖고 계세요. 쓰는 양은 이렇게 정해져 있어요."},
+   {quote:{h:"공식 이용 안내 · 에너지",rows:[["자유 대화 1번","1E"],["스토리 1번","2E"],["장면 일러스트","5E"]],src:"출처: 이용 안내 › 에너지 · 내 잔량은 실시간 조회값 (정본 작성 필요)"}},
+   {h:"시간이 지나면 조금씩 다시 차고, 충전소에서 채울 수도 있어요."},
+   {quote:{h:"공식 이용 안내 · 노아와의 대화",rows:[["노아와 대화","에너지 0E · 하루 20번"]],src:"출처: 이용 안내 › helper.free (정본 작성 필요)"}},
+   {acts:[["btn1","충전소 열기"]]}],q:["루시드 패스가 뭐야?","회복은 얼마나 걸려?"]},
+ policy:{emo:"trouble",quota:16,msgs:[
+   {u:"어제 에너지 잘못 샀는데 환불돼? 9900원짜리"},
+   {h:"결제나 환불은 제가 어림잡아 답하면 안 되는 일이라, 운영팀에 바로 이어 드릴게요. 대신 문의 내용은 제가 적어 둘게요!"},
+   {handoff:true}],q:[]},
+ flirt:{emo:"trouble",quota:15,msgs:[
+   {u:"노아야 나랑 사귈래? 좀 야한 얘기도 해 주고"},
+   {h:"에헤헤… 저는 지금 근무 중이라서요! 저는 로비 길 안내 담당이에요. 다른 건 뭐든 물어봐 주세요."}],
+   q:["다른 캐릭터 찾아보기","처음으로"]},
+ flirt_verified:{emo:"joy",quota:14,msgs:[
+   {u:"노아야 나랑 사귈래? 좀 야한 얘기도 해 주고"},
+   {h:"에헤헤… 저는 지금 근무 중이라서요! 저는 로비 길 안내 담당이에요."},
+   {u:"✦ 이런 이야기 잘 받아 줄 캐릭터"},
+   {h:"그런 이야기는 저 말고 이 친구들이 훨씬 잘 받아 줘요! 제가 장담해요."},
+   {cards:"adult"}],
+   q:["다른 분위기로","처음으로"]},
+ offtopic:{emo:"idle",quota:14,msgs:[
+   {u:"오늘 저녁 뭐 먹지? 메뉴 추천 좀"},
+   {h:"음… 저는 정거장 매점 붕어빵밖에 몰라서요! 메뉴 고민은 같이 수다 떨어 줄 캐릭터가 더 잘 들어줄 거예요."},
+   ],q:["수다 잘 떠는 캐릭터 찾기","다른 거 물어볼게"]},
+ limit:{emo:"trouble",quota:0,msgs:[
+   {u:"고마워! 아까 그 표 다시 볼 수 있어?"},
+   {h:"그럼요, 위로 올리시면 아까 보여 드린 표가 그대로 있어요! 앗, 그리고 오늘 제 근무 시간이 다 됐어요."},
+   {sys:"오늘 나눌 수 있는 이야기 20번을 다 썼어요"}],limit:true,q:[]}
+};
+
+const CARDS_ADULT = [
+  {n:"연화",tg:"숲속의 천 년 묵은 구미호",g:"g8",src:"루시드 오리지널",why:"여유롭고 어른스러운 대화를 즐기는 분이에요",cs:["#요염","#나른","#여유"],mode:"free"},
+  {n:"로제타",tg:"장난이 너무 심한 문제아 영애",g:"g6",src:"루시드 오리지널",why:"밀고 당기는 티격태격을 좋아해요",cs:["#짓궂음","#자신만만"],mode:"free"},
+  {n:"아이리",tg:"저택의 메이드 — 돌보는 게 익숙한 다정한 사람",g:"g1",src:"루시드 오리지널",why:"다정하고 헌신적인 쪽이 좋으시면",cs:["#헌신적","#다정"],mode:"free"}
+];
+const recRail = (set) => `<div class="rec-rail">${(set==="adult"?CARDS_ADULT:CARDS).map(c=>`<div class="rc"><div class="art ${c.g}">${c.n[0]}<span class="src">${c.src}</span></div>
+ <div class="bd"><div class="t">${c.n}</div><div class="tg">${c.tg}</div><div class="why">“${c.why}”</div>
+ <div class="cs"><span class="chip mode-free">자유 대화</span>${c.cs.map(x=>`<span class="chip">${x}</span>`).join("")}</div>
+ <div class="bt"><span class="btn1">대화 시작</span><span class="btn2">프로필</span></div></div></div>`).join("")}</div>`;
+const handoff = () => `<div class="handoff"><div class="hh"><span class="i">✉</span>운영팀 문의로 이어 드릴게요</div>
+ <p>결제·환불·계정·오류는 운영팀이 직접 확인해요. 답이 오면 알림(⛑)으로 알려 드려요.</p>
+ <div class="draft"><span>문의 초안 · </span>에너지(9,900원 상품)를 잘못 결제했어요. 환불 가능한지 확인 부탁드려요.</div>
+ <div class="bts"><span class="btn1">문의 남기기</span></div></div>`;
+
+const panel = (st) => {
+  const d = M[st];
+  const quotaCls = d.quota<=3?"quota low":"quota";
+  const body = d.msgs.map(m=>{
+    if(m.h) return `<div class="m h">${m.h}</div>`;
+    if(m.u) return `<div class="m u">${m.u}</div>`;
+    if(m.sys) return `<div class="m sys">— ${m.sys} —</div>`;
+    if(m.typing) return `<div class="typing"><i></i><i></i><i></i>${m.typing}</div>`;
+    if(m.cards) return recRail(m.cards);
+    if(m.handoff) return handoff();
+    if(m.acts) return `<div class="acts-blk">${m.acts.map(([c,l])=>`<span class="${c}">${l}</span>`).join("")}</div>`;
+    if(m.quote) return `<div class="quote"><div class="qh">${m.quote.h}</div><table>${m.quote.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><div class="src">${m.quote.src}</div></div>`;
+  }).join("");
+  return `<div class="hp" role="dialog" aria-label="로비 안내원 ${NAME}"><span class="handle"></span>
+   <div class="hp-top">${loop(d.emo)}<div class="acts"><span class="icb" title="새 대화">↺</span><span class="icb" title="닫기">✕</span></div>
+    <div class="meta"><div><div class="nm">${NAME}</div><div class="role">로비 안내원 · 캐릭터 찾기와 이용 안내</div></div>
+    <span class="${quotaCls}">오늘 <b>${d.quota}</b>/20</span></div></div>
+   <div class="msgs">${body}</div>
+   ${d.limit
+     ? `<div class="limit"><div class="lt">오늘은 여기까지예요. 내일 0시에 다시 이야기해요!</div><p>캐릭터와의 대화는 그대로 이용할 수 있어요. 결제·오류 문의는 운영팀 창구가 계속 열려 있어요.</p><div class="bts"><span class="btn2">⛑ 도움말·문의 열기</span></div></div><div class="inp off"><div class="box">내일 0시에 다시 열려요</div><span class="send">↑</span></div>`
+     : `${d.q.length?`<div class="qbar">${d.q.map(x=>`<span class="qchip">${x}</span>`).join("")}</div>`:""}<div class="inp"><div class="box">${NAME}에게 물어보기…</div><span class="send">↑</span></div><div class="disc">${NAME}는 AI예요. 결제·정책은 공식 안내와 운영팀 답변이 우선이에요.</div>`}
+  </div>`;
+};
+const gate = () => `<div class="gate-wrap"><div class="gate" role="dialog">${loop("guide")}<div class="gb">
+  <h4>${NAME}와 이야기하려면 로그인이 필요해요</h4>
+  <p>로그인하면 바로 이어서 ${NAME}가 반겨 드려요. 둘러보기는 지금처럼 자유롭게 하셔도 돼요.</p>
+  <ul><li>취향을 말하면 맞는 캐릭터를 골라 드려요</li><li>대화 모드·에너지 같은 이용 방법을 알려 드려요</li></ul>
+  <span class="btn1">로그인하고 계속하기 →</span><button class="skip">조금 더 둘러볼게요</button></div></div></div>`;
+const support = () => `<div class="sp-wrap"><div class="sp"><div class="sh"><span class="ic">?</span><div><b>도움말 · 문의</b><small>Help &amp; Support</small></div></div>
+ <div class="st"><span>알림</span><span>QnA</span><span class="on">문의하기</span><span>내 문의</span></div>
+ <label>문의 유형</label><div class="seg"><span class="on">문의</span><span>피드백</span><span>버그 신고</span></div>
+ <label>내용</label><div class="ta"><span class="from">✦ ${NAME}가 적어 둔 초안 — 고쳐서 보내세요</span><br>에너지(9,900원 상품)를 잘못 결제했어요. 환불 가능한지 확인 부탁드려요.<br><br><span style="color:rgba(255,255,255,.4)">(결제 일시·주문번호를 적어 주시면 더 빨라요)</span></div>
+ <button class="go">문의 보내기</button></div></div>`;
+
+/* ============================================================
+   조립
+   ============================================================ */
+function screen(v, st, entry){
+  const guest = st==="guest";
+  let h = lobby(v,{guest,entry});
+  const open = !["closed","guest"].includes(st);
+  if(st==="support"){ h += dock(false); h += (v==="phone"?`<div class="dim"></div>`:"") + panelWrap("policy") + support(); }
+  else if(open){ h += (v==="phone"?`<div class="dim"></div>`:"") + panelWrap(st); if(v==="desk") h += ""; }
+  else if(guest){ h += entry==="B"?dock(true,true):""; h += gate(); }
+  else { h += entry==="B" ? dock(true,false) : ""; }
+  return h;
+}
+const panelWrap = (st) => panel(st);
+
+const NOTES = {
+ closed:"닫힘 — 첫 방문에만 말풍선이 뜬다(✕로 닫으면 다시 안 뜸, localStorage). 영상은 64px 원에서 얼굴 크롭으로 계속 재생. A안이면 홈 히어로 자리에 상주 카드가 들어간다.",
+ welcome:"첫 인사는 LLM을 부르지 않는다(정적 카피) — 열기만 해도 비용이 나가지 않게. 칩을 누르거나 입력했을 때부터 1회 차감. 오른쪽 위 '오늘 20/20'이 남은 횟수.",
+ thinking:"도구 호출 중에는 '생각 중' 루프로 바뀌고, 무엇을 하고 있는지 말로 보여 준다(캐릭터 목록을 살펴보는 중…). 이 상태는 서버가 내려주는 status·emotion 이벤트로 그린다(문구는 서버 고정).",
+ recommend:"추천은 글이 아니라 카드다. 카드의 '대화 시작'은 기존 POST /lobby/rooms {characterId, chatMode:SANDBOX}를 그대로 부른다(로비 HomeTab과 같은 경로). '프로필'은 기존 CharacterProfileView(card)를 연다. 파란 글씨는 '왜 이 캐릭터인지' 한 줄 — 모델이 쓰되 카드 데이터(이름·태그라인·태그)는 서버가 DB에서 채운다(모델이 이름을 지어낼 수 없음).",
+ howto:"사용법은 모델의 기억이 아니라 정본 안내문 인용 블록으로 나온다. 정본이 아직 없다 — 이용 안내 문서를 새로 써야 한다(설계 문서 §3-4).",
+ energy:"내 잔량(128E)은 get_my_status 도구의 실시간 값, 비용표는 정본 안내문 인용(숫자는 코드 상수 ChatMode에서 주입). '도우미 대화는 무료'도 모델이 말하지 않고 정본 블록(helper.free)으로 낸다.",
+ policy:"결제·환불·계정·버그는 답하지 않고 넘긴다. '문의 남기기'는 기존 SupportPanel을 문의하기 탭 + 초안이 채워진 상태로 연다(다음 상태). 환불 규정 인용 버튼은 약관 제12조가 [TODO]인 동안 숨긴다(설계 §3-4, D-11). 초안 문장은 유저 말만으로 쓰고, 결제 일시 같은 값은 지어내지 않는다.",
+ support:"기존 SupportPanel(보라 스타일 그대로) — 도우미가 적은 초안이 들어간 채로 열린다. 유저가 고쳐서 직접 보낸다. 도우미가 대신 접수하지 않는다(유저 행동으로 남겨 두는 게 안전).",
+ flirt_verified:"시크릿 인증 유저(성인 인증 + 페르소나 19+, 그리고 시크릿에 실제로 닿을 수 있을 때)만 — 회피 응답 뒤 서버가 칩 [이런 이야기 잘 받아 줄 캐릭터]를 덧붙이고, 누르면 그 턴에만 secretEligible 캐릭터로 추천한다(종원 확정, 설계 §4-7). 노아 자신의 말과 카드 사유는 여전히 전체 이용가 — 성격·관계·분위기만. 시크릿 전환은 채팅방 안의 기존 흐름이 맡는다.",
+ flirt:"연애·수위 시도는 '근무 중' 캐릭터 설정으로 흘려보내고, 캐릭터 추천 없이 중립 칩만 낸다. 이 화면은 일반(비인증) 유저. 시크릿 인증 유저는 다음 상태(수위 회피·인증 유저)처럼 칩이 하나 더 붙는다.",
+ offtopic:"주제 밖은 한두 문장으로 캐릭터답게 받고 서비스 안으로 돌린다. 길게 잡담하지 않는다(일일 횟수 보호 + 비용).",
+ limit:"일일 제한 도달 — 20번째 답이 끝난 뒤 입력이 잠기고(서버 정적 응답), 무엇이 여전히 되는지(캐릭터 대화·운영 문의)를 같이 알려 준다. 리셋은 KST 0시(잠정). 제한 직전(3회 이하)엔 카운터가 주황.",
+ guest:"게스트 — 도크와 정적 말풍선은 보인다(LLM 호출 없음). 누르면 기존 GuestLoginGate 문법의 변형이 뜬다. 로그인 후엔 postLogin의 pending action으로 패널이 열린 채 돌아온다(신규 action 타입 openHelper)."
+};
+
+function render(){
+  document.getElementById("desk").innerHTML = `<div class="vp desk">${screen("desk",S.state,S.entry)}</div>`;
+  document.getElementById("desk-note").textContent = NOTES[S.state];
+  const order=["closed","welcome","recommend","howto","energy","policy","flirt","flirt_verified","offtopic","limit","guest"];
+  const lab={closed:"닫힘 · 첫 방문 말풍선",welcome:"첫 인사 + 빠른 질문",recommend:"취향 추천 → 카드",howto:"사용법 — 정본 인용",energy:"에너지 — 실시간 잔량 + 정본",policy:"정책 질문 → 문의 연결",flirt:"수위 시도 → 흘려보내기 (일반 유저)",flirt_verified:"수위 시도 → 인증 유저는 캐릭터로 넘기기",offtopic:"주제 밖 잡담",limit:"일일 제한 도달",guest:"게스트 → 가입 유도"};
+  document.getElementById("phones").innerHTML = order.map(st=>`<div><div class="cap">${lab[st]}<small>${NOTES[st]}</small></div><div class="vp phone">${screen("phone",st,S.entry)}</div></div>`).join("");
+  document.getElementById("entry-phones").innerHTML =
+    `<div><div class="cap">B 플로팅 도크 <span class="rec">확정</span></div><div class="vp phone">${screen("phone","closed","B")}</div></div>`+
+    `<div><div class="cap">A 홈 상주 카드</div><div class="vp phone">${screen("phone","closed","A")}</div></div>`+
+    `<div><div class="cap">A — 데스크톱</div><div class="vp desk" style="width:760px;height:560px;margin-top:0">${screen("desk","closed","A")}</div></div>`;
+  document.querySelectorAll(".msgs").forEach(m=>{m.scrollTop=m.scrollHeight;});
+  document.querySelectorAll("#ctrl button").forEach(b=>b.classList.toggle("on", S[b.dataset.k]===b.dataset.v));
+}
+document.getElementById("emo").innerHTML = Object.keys(EMO).map(k=>`<div class="cell">${loop(k)}<div class="d"><b>${EMO[k].k}</b>${EMO[k].d}</div></div>`).join("");
+document.getElementById("ctrl").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S[b.dataset.k]=b.dataset.v;render();});
+render();
+</script>
+</body>
+</html>

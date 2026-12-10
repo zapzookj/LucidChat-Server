@@ -178,6 +178,19 @@ claude-console:
   credit-cooldown-sec: 600
   error-cooldown-sec: 30
 
+# [docs/69 · decisions_confirmed §O] 로비 도우미(노아) — Claude 직결(키는 위 CLAUDE_API_KEY 공유), 폴백 없음(장애 시 정적 응답).
+#   CLAUDE.md §2-4 관례: 기본값은 꺼짐. 롤아웃 = enabled=true + admin-only=true(관리자만) → admin-only=false(전체).
+#   ⚠ env 노브라 바꾸려면 컨테이너 재생성 필요(D-14). 운영 .env가 helper.* 를 덮는지 배포 전 printenv로 확인(docs/69 §11-10).
+helper:
+  enabled: ${HELPER_ENABLED:false}
+  admin-only: ${HELPER_ADMIN_ONLY:true}
+  model: ${HELPER_MODEL:claude-haiku-5-5}
+  effort: ${HELPER_EFFORT:low}
+  thinking: ${HELPER_THINKING:disabled}
+  daily-limit: ${HELPER_DAILY_LIMIT:20}                       # D-5 확정: 20회/일, KST 0시, 구독자 동일
+  global-daily-message-cap: ${HELPER_GLOBAL_DAILY_CAP:3000}    # 전역 안전판(0=무제한). 초과 시 HELPER_UNAVAILABLE
+  output-filter-enabled: ${HELPER_OUTPUT_FILTER_ENABLED:true}  # moderation.chat-enabled와 분리된 별도 노브(§4-5)
+
 # Fal.ai
 fal:
   api-key: ${FAL_API_KEY}
