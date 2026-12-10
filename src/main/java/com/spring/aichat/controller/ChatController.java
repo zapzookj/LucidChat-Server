@@ -208,7 +208,9 @@ public class ChatController {
             doc.getId(), doc.getRole(), doc.getRawContent(), doc.getCleanContent(),
             doc.getEmotionTag(), doc.getCreatedAt(), doc.getRating(), doc.getDislikeReason(),
             doc.hasInnerThought(), visibleInnerThought, doc.isThoughtUnlocked(),
-            doc.getScenesJson(), doc.getDialogueOptionsJson(), ordinal, doc.isImported());
+            doc.getScenesJson(), doc.getDialogueOptionsJson(), ordinal, doc.isImported(),
+            // [docs/70 M-15] 시크릿 축은 싣지 않는다 — 이 조회는 방의 시크릿 상태를 확인하지 않는다.
+            com.spring.aichat.domain.chat.TurnStatDelta.withoutSecret(doc.getStatDeltas()));
     }
 
     // [2026-09-11] RoomPersonaRequest 제거 — 짝이 되는 PATCH /rooms/{id}/persona가

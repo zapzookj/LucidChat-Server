@@ -26,5 +26,8 @@ public record StoryV2SendResponse(
     SendChatResponse.LocationTransition locationTransition,
     List<String> dialogueOptions,
     boolean hasInnerThought,
-    String assistantLogId
+    String assistantLogId,
+    // [docs/70 M-15] 이 턴에 실제로 바뀐 관계 수치(인물별 · 시크릿 축 제외). 없으면 null.
+    //   지난 대화가 방금 오간 턴에도 변화를 보여 주려면 기록 조회를 기다리지 않고 여기서 받아야 한다.
+    List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas
 ) {}

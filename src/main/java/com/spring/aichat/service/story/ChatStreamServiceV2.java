@@ -289,10 +289,11 @@ public class ChatStreamServiceV2 {
             if (parsed == null) return;
 
             // ── 8. TX-2 ──
+            final java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas = new java.util.ArrayList<>(); // [docs/70 M-15]
             StoryV2SendResponse response;
             try {
                 response = txTemplate.execute(status -> processV2Updates(
-                    roomId, parsed, effectiveSecretMode));
+                    roomId, parsed, effectiveSecretMode, statDeltas));
             } catch (Exception e) {
                 log.error("❌ [V2-TX-2] failed | roomId={}", roomId, e);
                 compensateFullRollback(rollbackCtx);
@@ -303,7 +304,7 @@ public class ChatStreamServiceV2 {
             committed = true;
 
             // ── 9. MongoDB ASSISTANT 저장 ──
-            String assistantLogId = persistAssistantLog(roomId, parsed);
+            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas);
             cacheService.evictRoomInfo(roomId);
 
             // ── 10. 오프스크린 알림 처리 ──
@@ -316,7 +317,7 @@ public class ChatStreamServiceV2 {
             // ── 12. SSE final_result (모든 씬 포함) ──
             AiJsonOutputV2.SceneV2 lastSceneAi = parsed.aiOutput().lastScene();
             boolean hasInnerThought = lastSceneAi != null && lastSceneAi.hasInnerThought();
-            sendFinalResult(emitter, response, hasInnerThought, assistantLogId, locationTransition);
+            sendFinalResult(emitter, response, hasInnerThought, assistantLogId, locationTransition, statDeltas);
             emitter.complete();
 
             log.info("⏱ [V2-STREAM] DONE: {}ms | sceneCount={}",
@@ -433,9 +434,10 @@ public class ChatStreamServiceV2 {
             if (parsed == null) return;
 
             // ── TX-2 상태 반영 (오프닝은 stat/time/ending/promotion 미변경 — 프롬프트로 제약, BGM 등만 반영) ──
+            final java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas = new java.util.ArrayList<>(); // [docs/70 M-15]
             StoryV2SendResponse response;
             try {
-                response = txTemplate.execute(status -> processV2Updates(roomId, parsed, effectiveSecretMode));
+                response = txTemplate.execute(status -> processV2Updates(roomId, parsed, effectiveSecretMode, statDeltas));
             } catch (Exception e) {
                 log.error("❌ [V2-OPENING-TX2] failed | roomId={}", roomId, e);
                 compensateFullRollback(rollbackCtx);
@@ -444,7 +446,7 @@ public class ChatStreamServiceV2 {
             }
 
             // ── ASSISTANT(오프닝) 영속 + 스트리밍 ──
-            String assistantLogId = persistAssistantLog(roomId, parsed);
+            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas);
             cacheService.evictRoomInfo(roomId);
 
             processOffscreenNotifications(room, parsed);
@@ -452,7 +454,7 @@ public class ChatStreamServiceV2 {
 
             AiJsonOutputV2.SceneV2 lastSceneAi = parsed.aiOutput().lastScene();
             boolean hasInnerThought = lastSceneAi != null && lastSceneAi.hasInnerThought();
-            sendFinalResult(emitter, response, hasInnerThought, assistantLogId, locationTransition);
+            sendFinalResult(emitter, response, hasInnerThought, assistantLogId, locationTransition, statDeltas);
             emitter.complete();
 
             log.info("⏱ [V2-OPENING] DONE: {}ms | sceneCount={}",
@@ -821,7 +823,9 @@ public class ChatStreamServiceV2 {
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
     private StoryV2SendResponse processV2Updates(Long roomId, ParsedV2Result parsed,
-                                                 boolean effectiveSecretMode) {
+                                                 boolean effectiveSecretMode,
+                                                 java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltaSink) {
+        statDeltaSink.clear();   // [docs/70 M-15] 트랜잭션이 다시 돌아도 한 번 치만 남게
         ChatRoom freshRoom = chatRoomRepository.findWithMemberAndWorldById(roomId)
             .orElseThrow(() -> new NotFoundException("채팅방이 존재하지 않습니다."));
         AiJsonOutputV2.SystemUpdates sysUpdates = parsed.aiOutput().systemUpdates();
@@ -857,7 +861,7 @@ public class ChatStreamServiceV2 {
             routingService.applyCharacterMovements(freshRoom, movements);
         }
         // (f) 캐릭터별 스탯 갱신 (응답 전체 단위)
-        applyHeroineStatChanges(freshRoom, sysUpdates, effectiveSecretMode);
+        applyHeroineStatChanges(freshRoom, sysUpdates, effectiveSecretMode, statDeltaSink);
 
         // (g) 멀티 씬 화자별 갱신
         applyMultiSceneSpeakerUpdates(freshRoom, parsed.aiOutput());
@@ -993,7 +997,8 @@ public class ChatStreamServiceV2 {
     }
 
     private void applyHeroineStatChanges(ChatRoom room, AiJsonOutputV2.SystemUpdates sysUpdates,
-                                         boolean effectiveSecretMode) {
+                                         boolean effectiveSecretMode,
+                                         java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltaSink) {
         if (sysUpdates == null || sysUpdates.statChanges() == null) {
             log.info("[V2-STATS] no stat_changes in this turn (sysUpdates={} )", sysUpdates == null ? "null" : "present");
             return;
@@ -1026,6 +1031,7 @@ public class ChatStreamServiceV2 {
             AiJsonOutput.StatChanges sc = entry.getValue()
                 .scaledGains(h.getCharacter().getDifficultyOrDefault());
             int beforeAff = h.getStatAffection(), beforePlay = h.getStatPlayfulness();
+            int[] statsBefore = heroineStatArray(h);   // [docs/70 M-15]
             h.applyNormalStatChanges(sc.safeIntimacy(), sc.safeAffection(),
                 sc.safeDependency(), sc.safePlayfulness(), sc.safeTrust());
             log.info("[V2-STATS] applied charId={} ΔAff={} ΔPlay={} | aff {}→{} play {}→{}",
@@ -1034,7 +1040,19 @@ public class ChatStreamServiceV2 {
             if (effectiveSecretMode) {
                 h.applySecretStatChanges(sc.safeLust(), sc.safeCorruption(), sc.safeObsession());
             }
+            // [docs/70 M-15] 실제로 달라진 값만 — 지난 대화에 인물별 변화를 남긴다.
+            com.spring.aichat.domain.chat.TurnStatDelta delta = com.spring.aichat.domain.chat.TurnStatDelta.between(
+                h.getCharacter().getId(), h.getCharacter().getName(), statsBefore, heroineStatArray(h));
+            com.spring.aichat.domain.chat.TurnStatDelta.addMerged(statDeltaSink, delta);   // 같은 인물은 한 줄로
         }
+    }
+
+    /** {@link com.spring.aichat.domain.chat.TurnStatDelta#KEYS} 순서의 8칸. */
+    private static int[] heroineStatArray(ChatRoomHeroine h) {
+        return new int[] {
+            h.getStatIntimacy(), h.getStatAffection(), h.getStatDependency(),
+            h.getStatPlayfulness(), h.getStatTrust(),
+            h.getStatLust(), h.getStatCorruption(), h.getStatObsession() };
     }
 
     /**
@@ -1105,7 +1123,8 @@ public class ChatStreamServiceV2 {
             null,                            // locationTransition — sendFinalResult에서 주입
             parsed.aiOutput().dialogueOptions(),  // V2 디렉터 선택지 (chip UI)
             false,                           // hasInnerThought — sendFinalResult에서 주입
-            null                             // assistantLogId — sendFinalResult에서 주입
+            null,                            // assistantLogId — sendFinalResult에서 주입
+            null                             // statDeltas — sendFinalResult에서 주입 (docs/70 M-15)
         );
     }
 
@@ -1423,7 +1442,8 @@ public class ChatStreamServiceV2 {
         return transition;
     }
 
-    private String persistAssistantLog(Long roomId, ParsedV2Result parsed) {
+    private String persistAssistantLog(Long roomId, ParsedV2Result parsed,
+                                       java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas) {
         AiJsonOutputV2.SceneV2 lastScene = parsed.aiOutput().lastScene();
         String innerThought = lastScene != null ? lastScene.innerThought() : null;
         if (innerThought != null && innerThought.isBlank()) innerThought = null;
@@ -1438,6 +1458,7 @@ public class ChatStreamServiceV2 {
         ChatLogDocument doc = ChatLogDocument.assistantWithThought(
             roomId, parsed.cleanJson(), parsed.combinedContent(),
             parsed.lastEmotion(), null, innerThought, parsed.scenesJson(), dialogueOptionsJson);
+        doc.attachStatDeltas(statDeltas);   // [docs/70 M-15]
         ChatLogDocument saved = chatLogPersister.saveWithRetry(doc);
         if (saved != null) return saved.getId();
 
@@ -1447,7 +1468,8 @@ public class ChatStreamServiceV2 {
 
     private void sendFinalResult(SseEmitter emitter, StoryV2SendResponse response,
                                  boolean hasInnerThought, String assistantLogId,
-                                 LocationTransition locationTransition) {
+                                 LocationTransition locationTransition,
+                                 java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas) {
         try {
             // [E-2] V2 전용 DTO 재구성 — locationTransition/hasInnerThought/assistantLogId만 이 시점에 주입.
             //   JSON 키(scenes/dialogueOptions/topicConcluded/locationTransition)는 그대로라 프론트 무수정.
@@ -1458,7 +1480,8 @@ public class ChatStreamServiceV2 {
                 locationTransition,
                 response.dialogueOptions(),
                 hasInnerThought,
-                assistantLogId);
+                assistantLogId,
+                com.spring.aichat.domain.chat.TurnStatDelta.withoutSecret(statDeltas));
             ttsService.onResponse(response.roomId(), assistantLogId);
             emitter.send(SseEmitter.event().name("final_result")
                 .data(objectMapper.writeValueAsString(finalResponse)));
