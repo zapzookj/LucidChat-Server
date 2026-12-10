@@ -403,6 +403,7 @@ blockquote{margin:0;padding:4px 0 4px 14px;border-left:3px solid var(--cast);fon
   <div class="row"><span class="lab">관계 진입점</span><button data-entry="a" class="on">A · 대사 옆 심박 알약</button><button data-entry="b">B · 캐릭터 옆 관계 오브</button></div>
   <div class="row"><span class="lab">모션 안</span><button data-mv="now">지금 (운영 재현)</button><button data-mv="a" class="on">후보 A</button><button data-mv="b">후보 B</button><span class="sub">관계 변화 · 응답 대기 · 속마음 · 승급 · 씬 일러 열기에 적용 (B가 없는 자리는 A)</span></div>
   <div class="row"><span class="lab">감정 연출</span><button data-ev="now">지금 (운영 재현)</button><button data-ev="new" class="on">개선안</button><button data-ev="r2">없음 (교차만)</button><span class="sub">아래 감정을 눌러 비교. "한 턴"에도 적용된다</span></div>
+  <div class="row"><span class="lab">스탠딩 종류</span><button data-cast="png" class="on">그림 (정지 스탠딩)</button><button data-cast="video">움직이는 일러</button><span class="sub">움직이는 일러는 그림 자체가 연기하므로 몸짓·기호를 끄고 무대 빛과 이름표만 남긴다 (목업은 정지 그림으로 대신 보여 준다)</span></div>
   <div class="row" id="emos"><span class="lab">감정</span></div>
   <div class="row" id="acts"><span class="lab">흐름</span>
     <button data-a="enter">방 입장</button><button data-a="turn">한 턴 (보내기→답)</button><button data-a="gain">관계 변화</button><button data-a="thought">속마음</button><button data-a="promo">단계 승급</button><button data-a="choices">선택지</button><button data-a="art">씬 일러</button><button data-a="noenergy">에너지 부족</button></div>
@@ -470,7 +471,7 @@ const I={back:'<path d="M15 6l-6 6 6 6"/>',chev:'<path d="M9 6l6 6-6 6"/>',down:
 const ic=n=>`<svg viewBox="0 0 24 24">${I[n]}</svg>`;
 const icons=r=>r.querySelectorAll("[data-icon]").forEach(e=>{e.innerHTML=ic(e.dataset.icon)});
 const CDN="https://assets.lucid-chat.com";
-const spr=e=>`${CDN}/characters/airi/maid_${e}.png`,yspr=`${CDN}/characters/yeonhwa/hanbok_neutral.png`;
+const SPRALIAS={disgust:"sulking",frightened:"panic",dumbfounded:"surprise",pleading:"sad"};const spr=e=>`${CDN}/characters/airi/maid_${SPRALIAS[e]||e}.png`,yspr=`${CDN}/characters/yeonhwa/hanbok_neutral.png`;
 const BG={day:`${CDN}/backgrounds/airi/bg_livingroom_day.png`,night:`${CDN}/backgrounds/airi/bg_livingroom_night.png`,garden:`${CDN}/backgrounds/airi/bg_garden_day.png`};
 const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,reduce?Math.min(ms,30):ms));
@@ -483,7 +484,7 @@ const NARR={intimacy:["","아이리는 필요한 말만 한다 — 대화가 끊
  playfulness:["","아이리는 진지한 대화를 선호한다 — 농담에는 짧게 웃고 만다.","아이리는 가끔 농담을 받아친다 — 분위기가 풀리면 표정이 부드러워진다."],
  trust:["","아이리는 당신의 말을 한 번 더 재본다 — 확답을 피하고 여지를 남긴다.","아이리는 대체로 당신을 믿는다 — 다만 중요한 일은 스스로 확인한다."]};
 const bandOf=v=>v<=-40?0:v<=9?1:v<=39?2:v<=79?3:4;
-const st={vp:"m",mode:"free",entry:"a",stageIdx:1,pulse:0,energy:28,stats:{intimacy:22,affection:36,dependency:6,playfulness:14,trust:18},prev:null,last:{},mv:"a",ev:"new",thoughtOpen:false,queue:[],busy:false,emo:"neutral",art:false};
+const st={vp:"m",mode:"free",entry:"a",stageIdx:1,pulse:0,energy:28,stats:{intimacy:22,affection:36,dependency:6,playfulness:14,trust:18},prev:null,last:{},mv:"a",ev:"new",cast:"png",thoughtOpen:false,queue:[],busy:false,emo:"neutral",art:false};
 const PULSE=[["잔잔","1.05s"],["두근",".72s"],["쿵쾅",".46s"]];
 const WAITS=["아이리가 당신의 말을 듣고 있어요","어떻게 답할지 고르는 중","말을 다듬고 있어요"];
 const LINES=[{n:"아이리가 찻잔을 내려놓고 고개를 든다.",t:"어서 오세요. 오늘은 조금 늦으셨네요.",e:"neutral"},{t:"기다린 건 아니에요. …정말로요.",e:"sulking"}];
@@ -551,6 +552,35 @@ const FX={
  panic:(c,a)=>{[[-16,-6,-34,-22],[-18,1,-40,4],[16,-6,34,-22],[18,1,40,4]].forEach(([x,y,tx,ty],i)=>mark("drop",c,x,y,4*a,[{opacity:0,transform:"translate(-50%,-50%) scale(.3)"},{opacity:1,transform:`translate(calc(-50% + ${tx*.5}px),calc(-50% + ${ty*.6}px)) scale(1) rotate(${tx>0?-50:50}deg)`,offset:.3},{opacity:0,transform:`translate(calc(-50% + ${tx}px),calc(-50% + ${ty+18}px)) scale(.8) rotate(${tx>0?-50:50}deg)`}],{duration:760,delay:i*70}))},
  heated:(c,a)=>{[[-10,-13,0],[0,-16,160],[10,-13,320]].forEach(([x,y,dl])=>mark("steam",c,x,y,6*a,rise(-56,0,0),{duration:1500,delay:dl}))}
 };
+/* ── 2차 수정(종원 피드백): 얼굴 부위에 맞춰야 하는 기호를 없애고, 기호는 머리 옆·위의 느슨한 자리에만 둔다 ── */
+Object.assign(SVGM,{
+ gloom:c=>`<svg viewBox="0 0 30 30"><g stroke="${c}" stroke-width="2.4" stroke-linecap="round"><path d="M4 2V24"/><path d="M11 2V29"/><path d="M18 2V20"/><path d="M25 2V26"/></g></svg>`,
+ note:c=>`<svg viewBox="0 0 24 24"><path d="M9 18V5l10-2v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6.5" cy="18" rx="3.2" ry="2.5" fill="#fff"/><ellipse cx="16.5" cy="15.5" rx="3.2" ry="2.5" fill="#fff"/></svg>`,
+ huff:c=>`<svg viewBox="0 0 26 24"><g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M24 9H17"/><path d="M24 15H17"/><path d="M13 5C6 3 4 10 9 12C3 13 5 21 13 19"/></g></svg>`,
+ tick:c=>`<svg viewBox="0 0 24 24"><g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M3 21L9 13"/><path d="M13 23L14 15"/></g></svg>`,
+ dot:c=>`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#fff"/></svg>`,
+ ques:c=>`<svg viewBox="0 0 24 24"><path d="M7 8C7 2 17 2 17 8C17 12 12 11.5 12 16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="21" r="2.3" fill="#fff"/></svg>`
+});
+const FADE=[{opacity:0},{opacity:.95,offset:.18},{opacity:.95,offset:.7},{opacity:0}];
+Object.assign(FX,{
+ shy:(c,a)=>{mark("steam",c,-6,-15,6*a,rise(-46,6,8),{duration:1500,delay:200});mark("steam",c,5,-17,5*a,rise(-40,-4,-8),{duration:1500,delay:420})},
+ sad:(c,a)=>{mark("gloom","#aab8f0",-13,-9,11*a,FADE.map((k,i)=>({...k,transform:`translate(-50%,calc(-50% + ${[-10,0,6,12][i]}px))`})),{duration:1900,delay:200})},
+ surprise:(c,a)=>{mark("bang",c,17,-11,9*a,POP,{duration:1000,delay:40})},
+ relax:(c,a)=>{mark("note",c,17,-9,7*a,rise(-34,10,10),{duration:1900,delay:300})},
+ flirt:(c,a)=>{mark("heart",c,15,-6,8*a,rise(-52,14,14),{duration:1500,delay:200});mark("heart",c,20,1,5*a,rise(-40,22,-10),{duration:1400,delay:420})},
+ sulk:(c,a)=>{mark("huff",c,-20,1,8*a,rise(-4,-34,0),{duration:1000,delay:600});mark("vein",c,15,-11,6*a,POP,{duration:1100,delay:100})},
+ disgust:(c,a)=>{mark("gloom","#9fd09f",14,-10,9*a,FADE.map((k,i)=>({...k,transform:`translate(-50%,calc(-50% + ${[-8,0,4,8][i]}px))`})),{duration:1500,delay:150})},
+ fright:(c,a)=>{mark("gloom","#aab8f0",-13,-10,11*a,FADE.map((k,i)=>({...k,transform:`translate(-50%,calc(-50% + ${[-10,0,6,12][i]}px))`})),{duration:1500,delay:120});mark("drop",c,17,-6,4*a,POP,{duration:900,delay:200})},
+ dumb:(c,a)=>{mark("ques",c,17,-11,8*a,POP,{duration:1300,delay:80})},
+ plead:(c,a)=>{mark("drop",c,17,-7,4*a,POP,{duration:1000,delay:260})}
+});
+Object.assign(EV,{
+ disgust:{c:"#7fc27f",fam:"m",d:1100,k:[[0,0,0,0,1,1],[.25,-1.1,0,-1.5,.99,.99],[.6,-.7,0,-.8,.993,.993],[1,0,0,0,1,1]],fx:"disgust",tint:"edge",spr:"sulking"},
+ frightened:{c:"#8f9ad8",fam:"m",d:900,k:[[0,0,0,0,1,1],[.12,0,-.7,0,.975,.975],[.24,-.6,-.3,0,.975,.975],[.36,.6,-.3,0,.975,.975],[.48,-.5,-.2,0,.98,.98],[.6,.4,-.1,0,.985,.985],[.78,-.2,0,0,.99,.99],[1,0,0,0,1,1]],fx:"fright",tint:"edge",spr:"panic"},
+ dumbfounded:{c:"#fbbf24",fam:"s",d:1200,k:[[0,0,0,0,1,1],[.2,0,1.3,-1.6,1,.975],[.5,0,.6,.9,1,.99],[.75,0,.3,-.3,1,.995],[1,0,0,0,1,1]],fx:"dumb",spr:"surprise"},
+ pleading:{c:"#c4b5fd",fam:"p",d:1000,k:[[0,0,0,0,1,1],[.18,0,-1.1,0,1.01,1.02],[.36,0,0,0,1,1],[.54,0,-.7,0,1.008,1.012],[.72,0,0,0,1,1],[1,0,0,0,1,1]],fx:"plead",spr:"sad"}
+});
+EMOS.push(["disgust","혐오*"],["frightened","겁먹음*"],["dumbfounded","어이없음*"],["pleading","애원*"]);
 function tint(c,kind,amp){const t=$("etint");t.style.background=kind==="edge"?`radial-gradient(75% 65% at 50% 45%,transparent 45%,${c} 130%)`:`radial-gradient(60% 46% at 50% 34%,${c} 0,transparent 72%)`;emoAnims.push(t.animate([{opacity:0},{opacity:.55*amp,offset:.16},{opacity:.4*amp,offset:.55},{opacity:0}],{duration:1600,easing:"ease-out"}));const nb=$("name");if(nb){nb.style.setProperty("--emo",c);nb.classList.remove("emoflash");void nb.offsetWidth;nb.classList.add("emoflash")}}
 function emoNew(e,prev){const v=EV[e]||EV.neutral;if(!v.k||reduce)return;const pf=(EV[prev]||EV.neutral).fam;const amp=(pf===v.fam&&prev!==e)?.6:1;const kf=v.k.map(([o,x,y,r,sx,sy])=>({offset:o,transform:`translate(${x*amp}%,${y*amp}%) rotate(${r*amp}deg) scale(${1+(sx-1)*amp},${1+(sy-1)*amp})`,easing:"cubic-bezier(.3,.1,.3,1)"}));emoAnims.push($("mot").animate(kf,{duration:v.d}));emoTimers.push(setTimeout(()=>{FX[v.fx]&&FX[v.fx](v.c,amp<1?.8:1);tint(v.c,v.tint,amp)},v.d*.12))}
 function sampleK(arr,t){const n=arr.length-1,f=Math.min(n,t*n),i=Math.min(n-1,Math.floor(f));return arr[i]+(arr[i+1]-arr[i])*(f-i)}
@@ -558,7 +588,7 @@ function kfFrom(spec){const offs=new Set([0,1]);for(const a of Object.values(spe
 function emoNow(e){const v=NOWV[e]||NOWV.neutral,m=$("mot");const idle=()=>emoAnims.push(m.animate(kfFrom(v.i),{duration:v.id,iterations:Infinity}));if(v.p){const a=m.animate(kfFrom(v.p),{duration:v.pd});emoAnims.push(a);emoTimers.push(setTimeout(idle,v.pd+150))}else idle();
   const g1=document.createElement("div"),g2=document.createElement("div");g1.className="gnow";g2.className="gnow s";g1.style.background=g2.style.background=v.g;$("fxb").append(g1,g2);emoAnims.push(g1.animate([{transform:`translate(-50%,-50%) scale(${v.gi})`,opacity:.5},{transform:`translate(-50%,-50%) scale(${v.gi*1.12})`,opacity:.8},{transform:`translate(-50%,-50%) scale(${v.gi})`,opacity:.5}],{duration:4000,iterations:Infinity,easing:"ease-in-out"}));emoAnims.push(g2.animate([{opacity:.3},{opacity:.6},{opacity:.3}],{duration:3000,delay:1000,iterations:Infinity}));
   if(v.em){const em=[...v.em];for(let i=0;i<v.n;i++){const p=document.createElement("div");p.className="pnow";p.textContent=em[i%em.length];p.style.left=(25+Math.random()*50)+"%";p.style.top=(30+Math.random()*30)+"%";$("fxf").appendChild(p);const up=80+Math.random()*120,dr=(Math.random()-.5)*60;emoAnims.push(p.animate([{opacity:0,transform:"translate(0,0) scale(.3)"},{opacity:.9,transform:`translate(${dr*.3}px,${-up*.3}px) scale(1)`,offset:.3},{opacity:.7,transform:`translate(${dr*.7}px,${-up*.7}px) scale(1)`,offset:.7},{opacity:0,transform:`translate(${dr}px,${-up}px) scale(.5)`}],{duration:2500+Math.random()*2000,delay:Math.random()*2500,iterations:Infinity}))}}}
-function emote(e,force){if(e===st.emo&&!force)return;const prev=st.emo;st.emo=e;if(e!==prev||!$("sprA").src){const a=$("sprA"),b=$("sprB");const top=a.classList.contains("b")?a:b,bot=top===a?b:a;top.src=spr(e);top.classList.remove("b");bot.classList.add("b")}clearEmo();const s=$("slot");s.classList.toggle("snap",st.ev==="new");if(st.ev==="now")return emoNow(e);if(st.ev==="new")return emoNew(e,prev);s.classList.remove("pop");void s.offsetWidth;s.classList.add("pop");setTimeout(()=>s.classList.remove("pop"),560)}
+function emote(e,force){if(e===st.emo&&!force)return;const prev=st.emo;st.emo=e;if(e!==prev||!$("sprA").src){const a=$("sprA"),b=$("sprB");const top=a.classList.contains("b")?a:b,bot=top===a?b:a;top.src=spr(e);top.classList.remove("b");bot.classList.add("b")}clearEmo();const s=$("slot");s.classList.toggle("snap",st.ev==="new");if(st.ev==="now")return emoNow(e);if(st.ev==="new"){if(st.cast==="video"){const v=EV[e]||EV.neutral;if(v.k&&!reduce)tint(v.c,v.tint,1);return}return emoNew(e,prev)}s.classList.remove("pop");void s.offsetWidth;s.classList.add("pop");setTimeout(()=>s.classList.remove("pop"),560)}
 let typing=null;
 function type(text,cls,done){clearInterval(typing);st.typingText=text;const el=$("line");el.className="line"+(cls?" "+cls:"");if(reduce){el.textContent=text;done&&done();return}let n=0;el.textContent="";typing=setInterval(()=>{n++;el.textContent=text.slice(0,n);if(n>=text.length){clearInterval(typing);typing=null;done&&done()}},cls?38:24)}
 function finishType(){if(typing){clearInterval(typing);typing=null;$("line").textContent=st.typingText||"";if(!st.thoughtOpen&&st.onTyped)st.onTyped();return true}return false}
@@ -698,7 +728,7 @@ async function enter(){closeSheet();closeArt();closeNotice();hideThought();setTa
 function hint(){document.querySelectorAll(".hint").forEach(e=>e.remove());const t=(st.entry==="a"?$("pulse"):$("orb")).getBoundingClientRect(),sr=stage.getBoundingClientRect();const h=document.createElement("div");h.className="hint";h.textContent="여기서 아이리와의 사이를 볼 수 있어요";h.style.right=Math.max(8,sr.right-t.right-4)+"px";h.style.top=(t.top-sr.top-46)+"px";stage.appendChild(h);setTimeout(()=>h.remove(),4800)}
 
 /* ── 설명 ── */
-const NOTE={emo:"<b>감정 연출</b> — <b>지금</b>: 감정이 바뀌면 몸짓 한 번 뒤 같은 흔들림이 계속 돌고, 뒤에 색 빛 2겹과 이모지가 계속 떠오른다(운영 코드 값 그대로). <b>개선안</b>: 표정이 빠르게 바뀌고(0.17초) 감정마다 다른 몸짓을 한 번만 한다. 그린 기호가 머리 옆에 한 번 나타났다 사라지고, 무대 빛과 이름표가 감정색으로 잠깐 물든다. 끝나면 숨쉬기만 남는다. 직전과 같은 계열의 감정이면 0.6배로 작게 한다. <span class='un'>스탠딩이 통짜 그림이라 팔·머리만 따로 움직일 수는 없다. 기호 위치는 아이리 얼굴 기준으로 맞춘 값이고, 캐릭터마다 얼굴 위치 값이 필요하다.</span>",enter:"<b>방 입장</b> — 배경이 먼저 밝아지고, 캐릭터가 아래에서 올라오며 나타난 뒤, 상단 바와 대사 층이 차례로 들어온다. 이름표의 색 막대가 아래에서 솟는다.",
+const NOTE={emo:"<b>감정 연출</b> — <b>지금</b>: 감정이 바뀌면 몸짓 한 번 뒤 같은 흔들림이 계속 돌고, 뒤에 색 빛 2겹과 이모지가 계속 떠오른다(운영 코드 값 그대로). <b>개선안</b>: 표정이 빠르게 바뀌고(0.17초) 감정마다 다른 몸짓을 한 번만 한다. 그린 기호가 머리 <b>옆·위</b>에 한 번 나타났다 사라지고, 무대 빛과 이름표가 감정색으로 잠깐 물든다. 끝나면 숨쉬기만 남는다. 같은 계열의 감정이 이어지면 0.6배로 작게 한다. <b>얼굴 위에 얹는 기호(홍조·눈물)는 없앴다</b> — 기호는 얼굴에 닿지 않는 자리에만 두므로 캐릭터마다 눈·볼 위치를 맞출 필요가 없다. <b>연출은 표정 그림이 아니라 감정 계열(15종)에 붙는다</b> — 빌더 캐릭터의 고유 표정도 서버가 15종 중 가까운 감정을 함께 내려 주므로 그대로 적용된다. *표 4종은 아이리에게 그림이 없어 비슷한 표정으로 대신 보여 준다. <span class='un'>머리 높이는 아이리 기준 값이다. 구현에서는 스탠딩 그림의 윤곽 꼭대기를 재서 자동으로 잡아야 한다(확인 필요). 스탠딩이 통짜 그림이라 팔·머리만 따로 움직일 수는 없다.</span>",enter:"<b>방 입장</b> — 배경이 먼저 밝아지고, 캐릭터가 아래에서 올라오며 나타난 뒤, 상단 바와 대사 층이 차례로 들어온다. 이름표의 색 막대가 아래에서 솟는다.",
  turn:"<b>한 턴</b> — 보내기 버튼이 눌렸다 튀고, 보낸 말이 입력창에서 위로 올라가 남는다. 에너지 숫자가 굴러 내려간다. 기다리는 동안 무대에 캐릭터색 빛이 지나가고 문구가 바뀐다(대기 문구는 서버 진행 단계와 연결하지 않은 고정 순환이다). 답이 오면 감정이 바뀌며 캐릭터가 살짝 튀고, 관계 변화 칩이 솟았다가 관계 표시로 날아가 흡수된다. 마지막 대사 뒤에 속마음 말풍선이 뜬다.",
  gain:"<b>관계 변화</b> — (진입점 B의 고리는 호감도를 보여 주는 새 표시다. 운영에는 없다.)  점 → 알약으로 늘어남 → 글자가 나타남(1.2초 머묾) → 관계 표시로 포물선을 그리며 날아가 흡수 → 표시가 한 번 튀고 심박 라벨이 넘어간다. 지금 운영은 '+n' 알약이 떴다 사라질 뿐 어디로도 이어지지 않는다.",
  thought:"<b>속마음</b> — 말풍선에 이름과 비용을 적었다(운영은 아이콘뿐이고 비용은 마우스를 올려야 보인다). 누르면 흔들린 뒤 깨지며 빛이 퍼지고, 대사창이 보라색 속마음으로 바뀐다. 캐릭터는 어두워진다. '대사 / 속마음' 탭으로 오간다.",
@@ -721,6 +751,7 @@ document.querySelectorAll("[data-entry]").forEach(b=>b.onclick=()=>{st.entry=b.d
 document.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{st.mv=b.dataset.mv;document.querySelectorAll("[data-mv]").forEach(x=>x.classList.toggle("on",x===b))});
 EMOS.forEach(([k,l])=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>{closeArt();emote(k,true);say("emo")};$("emos").appendChild(b)});
 document.querySelectorAll("[data-ev]").forEach(b=>b.onclick=()=>{st.ev=b.dataset.ev;document.querySelectorAll("[data-ev]").forEach(x=>x.classList.toggle("on",x===b));emote(st.emo,true);say("emo")});
+document.querySelectorAll("[data-cast]").forEach(b=>b.onclick=()=>{st.cast=b.dataset.cast;document.querySelectorAll("[data-cast]").forEach(x=>x.classList.toggle("on",x===b));emote(st.emo,true);say("emo")});
 $("foldBtn").onclick=()=>{const c=$("rig").classList.toggle("closed");$("foldBtn").textContent=c?"조작 펼치기":"조작 접기"};
 $("body").onclick=advance;$("send").onclick=()=>{const v=$("field").value.trim();if(v){if(st.energy<1)return noEnergy();turn(v)}else advance()};
 $("field").oninput=sync;$("field").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("send").click()}};
