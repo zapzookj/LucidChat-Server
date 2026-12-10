@@ -1,0 +1,14 @@
+[
+  {
+    "id": 3,
+    "img": "img/baseline_3.jpg",
+    "prompt": "masterpiece, best quality, newest, absurdres, highly detailed, anime style, sfw, 1girl, standing, looking at viewer, multicolored eyes, blue eyes, yellow eyes, gradient eyes, pink hair, short hair, medium hair, bangs, slight smile, kind, looking at viewer, maid uniform, long dress, hand gesture, guiding, arm out, standing, full body, mansion lobby, luxury interior, chandelier, warm lighting, marble floor, indoor, night",
+    "obs": "태그에 maid uniform이 있으나 앞치마·머리장식 없는 검은 고딕 롱드레스로 그려짐. 머리띠 없음, 눈이 단색 청회색(그라데이션 눈 미반영). 인물이 화면 대비 작음."
+  },
+  {
+    "id": 4,
+    "img": "img/baseline_4.jpg",
+    "prompt": "masterpiece, best quality, newest, absurdres, highly detailed, anime style, sfw, 1girl, sitting on bed, close-up, indoor, multicolored eyes, blue eyes, yellow eyes, gradient eyes, pink hair, short hair, bangs, maid, maid headdress, rabbit hair ornament, black ribbon, black dress, white apron, frilled apron, maid apron, puffy short sleeves, black bowtie, wrist cuffs, blush, wide eyes, nervous, embarrassed, mouth slightly open, maid uniform, sitting on edge of bed, knees together, hands clasped between legs, hunched shoulders, looking at camera, mansion bedroom, luxury interior, soft lighting, large bed, silk sheets",
+    "obs": "메이드복·토끼 머리핀은 반영. 'looking at camera' 태그가 문자 그대로 해석돼 화면 오른쪽에 카메라를 든 손이 생김. 침대 위에 맥락 없는 거미줄. 'hands clasped between legs' 포즈 미반영."
+  }
+]

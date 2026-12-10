@@ -1,0 +1,24 @@
+{
+  "model": "gpt25med",
+  "slug": "openai/gpt-image-2.5/sunburst/edit",
+  "scene": "D1_duo_parfait",
+  "ok": true,
+  "elapsedSec": 21.486,
+  "requestId": "01a25c1d-ca7b-7222-9386-db8702b5fe3e",
+  "providerMetrics": {
+    "inference_time": 19.97099995613098
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:43:28.631Z",
+      "ok": true,
+      "elapsedSec": 21.486
+    }
+  ]
+}

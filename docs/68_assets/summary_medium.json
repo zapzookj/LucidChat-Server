@@ -1,0 +1,24 @@
+[
+  {
+    "model": "gpt25",
+    "n": 8,
+    "ok": 8,
+    "failedAttempts": 0,
+    "latMin": 31.31,
+    "latMed": 34.108,
+    "latMax": 39.847,
+    "costAvg": 0.047999999999999994,
+    "costKind": "fal 공식 표 기반 추정(usage 미제공)"
+  },
+  {
+    "model": "gpt25med",
+    "n": 8,
+    "ok": 8,
+    "failedAttempts": 0,
+    "latMin": 14.58,
+    "latMed": 19.575,
+    "latMax": 28.533,
+    "costAvg": 0.0195,
+    "costKind": "fal 공식 표 기반 추정(2.6 medium ÷ 3.3, usage 미제공)"
+  }
+]

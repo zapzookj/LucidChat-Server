@@ -281,7 +281,7 @@ class CharacterPromptFragmentGoldenTest {
         LegacyFeatureProperties legacyProps = new LegacyFeatureProperties();
         legacyProps.getUnlock().setRelationGated(ctx.relationGated());
         SceneIllustrationProperties illust = new SceneIllustrationProperties(ctx.autoIllustration(),
-            ctx.autoIllustration() ? "auto" : "manual", null, null, null, null);
+            ctx.autoIllustration() ? "auto" : "manual", null, null, null, null, null);
         PromptInjectionGuard guard = new PromptInjectionGuard();
         return new Fixture(
             new LegacyCharacterPromptAssembler(guard, worldRepo, ugcRepo, locRepo, illust, legacyProps),

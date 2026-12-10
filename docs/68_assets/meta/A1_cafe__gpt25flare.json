@@ -1,0 +1,24 @@
+{
+  "model": "gpt25flare",
+  "slug": "openai/gpt-image-2.5/flare/edit",
+  "scene": "A1_cafe",
+  "ok": true,
+  "elapsedSec": 22.636,
+  "requestId": "01a25c1c-b96a-7810-86b8-89127a352909",
+  "providerMetrics": {
+    "inference_time": 18.986999988555908
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:42:18.153Z",
+      "ok": true,
+      "elapsedSec": 22.636
+    }
+  ]
+}

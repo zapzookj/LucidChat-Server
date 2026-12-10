@@ -1,0 +1,24 @@
+{
+  "model": "gpt25med",
+  "slug": "openai/gpt-image-2.5/sunburst/edit",
+  "scene": "R1_cafe",
+  "ok": true,
+  "elapsedSec": 14.58,
+  "requestId": "01a25c26-b249-7ef0-a09f-10e3a70a1a34",
+  "providerMetrics": {
+    "inference_time": 13.373999834060669
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:53:05.320Z",
+      "ok": true,
+      "elapsedSec": 14.58
+    }
+  ]
+}

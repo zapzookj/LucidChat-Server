@@ -1,0 +1,35 @@
+[
+  {
+    "model": "gpt25",
+    "n": 4,
+    "ok": 4,
+    "failedAttempts": 0,
+    "latMin": 31.31,
+    "latMed": 36.545,
+    "latMax": 39.75,
+    "costAvg": 0.048,
+    "costKind": "fal 공식 표 기반 추정(usage 미제공)"
+  },
+  {
+    "model": "gpt25flare",
+    "n": 4,
+    "ok": 4,
+    "failedAttempts": 0,
+    "latMin": 22.636,
+    "latMed": 24.075499999999998,
+    "latMax": 28.538,
+    "costAvg": 0.048,
+    "costKind": "fal 공식 표 기반 추정(usage 미제공)"
+  },
+  {
+    "model": "gpt25med",
+    "n": 4,
+    "ok": 4,
+    "failedAttempts": 0,
+    "latMin": 17.501,
+    "latMed": 20.4755,
+    "latMax": 28.533,
+    "costAvg": 0.019500000000000003,
+    "costKind": "fal 공식 표 기반 추정(2.6 medium ÷ 3.3, usage 미제공)"
+  }
+]

@@ -1,0 +1,554 @@
+[
+  {
+    "scene": "A1_cafe",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.75,
+    "inferenceSec": 36.80900001525879,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A1_cafe",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 36.303,
+    "inferenceSec": 33.11299991607666,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A1_cafe",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 16.739,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 3515,
+      "total_input_tokens": 1373,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 253
+        },
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1022,
+      "initial_input_tokens": 1373
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.0433245,
+      "basis": "in 1373·img-out 1120·thought 1022"
+    }
+  },
+  {
+    "scene": "A2_rain_busstop",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 33.166,
+    "inferenceSec": 29.20300006866455,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A2_rain_busstop",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.654,
+    "inferenceSec": 37.248000144958496,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A2_rain_busstop",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 27.386,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 5077,
+      "total_input_tokens": 1392,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 272
+        },
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 2565,
+      "initial_input_tokens": 1392
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.0549255,
+      "basis": "in 1392·img-out 1120·thought 2565"
+    }
+  },
+  {
+    "scene": "A3_pose_shift",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 31.725,
+    "inferenceSec": 29.848000049591064,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A3_pose_shift",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 34.557,
+    "inferenceSec": 33.825000047683716,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "A3_pose_shift",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 21.408,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 4328,
+      "total_input_tokens": 1356,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 236
+        },
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1852,
+      "initial_input_tokens": 1356
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.049524,
+      "basis": "in 1356·img-out 1120·thought 1852"
+    }
+  },
+  {
+    "scene": "R1_cafe",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 32.589,
+    "inferenceSec": 29.0310001373291,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R1_cafe",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 35.015,
+    "inferenceSec": 33.12899994850159,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R1_cafe",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 17.945,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 4055,
+      "total_input_tokens": 1372,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 252
+        },
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1563,
+      "initial_input_tokens": 1372
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.0473805,
+      "basis": "in 1372·img-out 1120·thought 1563"
+    }
+  },
+  {
+    "scene": "R2_rain_busstop",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 38.04,
+    "inferenceSec": 36.74399995803833,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R2_rain_busstop",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.684,
+    "inferenceSec": 37.073999881744385,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R2_rain_busstop",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 24.208,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 4692,
+      "total_input_tokens": 1392,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 272
+        },
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 2180,
+      "initial_input_tokens": 1392
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.052038,
+      "basis": "in 1392·img-out 1120·thought 2180"
+    }
+  },
+  {
+    "scene": "R3_pose_shift",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 35.05,
+    "inferenceSec": 32.74899983406067,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R3_pose_shift",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 36.316,
+    "inferenceSec": 35.25100016593933,
+    "usage": null,
+    "nRefs": 1,
+    "costEst": {
+      "lo": 0.044,
+      "hi": 0.048
+    }
+  },
+  {
+    "scene": "R3_pose_shift",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 16.141,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 3924,
+      "total_input_tokens": 1364,
+      "input_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        },
+        {
+          "modality": "text",
+          "tokens": 244
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1440,
+      "initial_input_tokens": 1364
+    },
+    "nRefs": 1,
+    "cost": {
+      "usd": 0.046446,
+      "basis": "in 1364·img-out 1120·thought 1440"
+    }
+  },
+  {
+    "scene": "D1_duo_parfait",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 31.31,
+    "inferenceSec": 28.016000032424927,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D1_duo_parfait",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 38.728,
+    "inferenceSec": 36.42400002479553,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D1_duo_parfait",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 14.108,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 4714,
+      "total_input_tokens": 2502,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 262
+        },
+        {
+          "modality": "image",
+          "tokens": 2240
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1092,
+      "initial_input_tokens": 2502
+    },
+    "nRefs": 2,
+    "cost": {
+      "usd": 0.045543,
+      "basis": "in 2502·img-out 1120·thought 1092"
+    }
+  },
+  {
+    "scene": "D2_duo_festival",
+    "model": "gpt25",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 39.847,
+    "inferenceSec": 36.84099984169006,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D2_duo_festival",
+    "model": "gpt26",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 40.147,
+    "inferenceSec": 38.26400017738342,
+    "usage": null,
+    "nRefs": 2,
+    "costEst": {
+      "lo": 0.052,
+      "hi": 0.056
+    }
+  },
+  {
+    "scene": "D2_duo_festival",
+    "model": "nb3",
+    "ok": true,
+    "attempts": 1,
+    "failures": [],
+    "elapsedSec": 17.234,
+    "inferenceSec": null,
+    "usage": {
+      "total_tokens": 5308,
+      "total_input_tokens": 2502,
+      "input_tokens_by_modality": [
+        {
+          "modality": "text",
+          "tokens": 262
+        },
+        {
+          "modality": "image",
+          "tokens": 2240
+        }
+      ],
+      "total_cached_tokens": 0,
+      "total_output_tokens": 1120,
+      "output_tokens_by_modality": [
+        {
+          "modality": "image",
+          "tokens": 1120
+        }
+      ],
+      "total_tool_use_tokens": 0,
+      "total_thought_tokens": 1686,
+      "initial_input_tokens": 2502
+    },
+    "nRefs": 2,
+    "cost": {
+      "usd": 0.049998,
+      "basis": "in 2502·img-out 1120·thought 1686"
+    }
+  }
+]

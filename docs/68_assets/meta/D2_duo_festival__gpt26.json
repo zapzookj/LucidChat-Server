@@ -1,0 +1,24 @@
+{
+  "model": "gpt26",
+  "slug": "openai/gpt-image-2.6/sunburst/edit",
+  "scene": "D2_duo_festival",
+  "ok": true,
+  "elapsedSec": 40.147,
+  "requestId": "01a25bf8-42e8-7641-b35f-13cbd903b6f3",
+  "providerMetrics": {
+    "inference_time": 38.26400017738342
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:02:47.823Z",
+      "ok": true,
+      "elapsedSec": 40.147
+    }
+  ]
+}

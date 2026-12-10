@@ -128,7 +128,9 @@ public record AiJsonOutput(
     public record SceneIllustrationSpec(
         @JsonProperty("location_description") String locationDescription,
         @JsonProperty("action_description") String actionDescription,
-        List<SceneCast> cast
+        List<SceneCast> cast,
+        // [2026-12-10 docs/68] i2i 경로용 자연어 장면 묘사 — 씬 디렉터가 i2i 방에서만 채운다(그 외 null).
+        @JsonProperty("scene_prose") String sceneProse
     ) {}
 
     /**

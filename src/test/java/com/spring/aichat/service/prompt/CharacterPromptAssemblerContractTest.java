@@ -281,7 +281,7 @@ class CharacterPromptAssemblerContractTest {
     private static CharacterPromptAssembler assembler(boolean auto) {
         return new CharacterPromptAssembler(new PromptInjectionGuard(), mock(WorldRepository.class),
             mock(UgcWorldRepository.class), mock(UgcWorldLocationRepository.class),
-            new SceneIllustrationProperties(auto, auto ? "auto" : "manual", null, null, null, null), new LegacyFeatureProperties());
+            new SceneIllustrationProperties(auto, auto ? "auto" : "manual", null, null, null, null, null), new LegacyFeatureProperties());
     }
 
     private static Character character(String slug) {

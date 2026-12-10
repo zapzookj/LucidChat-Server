@@ -1,0 +1,24 @@
+{
+  "model": "gpt25flare",
+  "slug": "openai/gpt-image-2.5/flare/edit",
+  "scene": "R2_rain_busstop",
+  "ok": true,
+  "elapsedSec": 23.58,
+  "requestId": "01a25c1d-1246-7921-b098-1767e222bf1b",
+  "providerMetrics": {
+    "inference_time": 22.460999965667725
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:42:43.177Z",
+      "ok": true,
+      "elapsedSec": 23.58
+    }
+  ]
+}

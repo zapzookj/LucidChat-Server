@@ -1,0 +1,24 @@
+{
+  "model": "gpt26",
+  "slug": "openai/gpt-image-2.6/sunburst/edit",
+  "scene": "D1_duo_parfait",
+  "ok": true,
+  "elapsedSec": 38.728,
+  "requestId": "01a25bf7-a252-72b3-a206-d34afc93ed79",
+  "providerMetrics": {
+    "inference_time": 36.42400002479553
+  },
+  "outMeta": {
+    "width": null,
+    "height": null,
+    "extraKeys": []
+  },
+  "usage": null,
+  "attempts": [
+    {
+      "at": "2026-12-09T18:02:05.584Z",
+      "ok": true,
+      "elapsedSec": 38.728
+    }
+  ]
+}
