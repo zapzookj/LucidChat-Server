@@ -496,9 +496,20 @@ C = Σ_call [ 캐시프리픽스 × 캐시읽기단가 + 신규입력 × 입력�
 - **형식(제작 세션 전달)**: H.264 MP4 **720×1928**, 24fps, 88프레임(3.67초), 무음. 위 절반(720×964) = 색(검정 위 미리 곱해진 값), 아래 절반 = 알파(회색조). 루프 이음매는 파일 안에서 처리돼 `loop` 재생만 한다.
 - **배경은 굽지 않는다(투명)**. 무대 그라데이션(#141827 ~ #2f4f6a)은 CSS가 그리고 캐릭터만 WebGL 캔버스로 합성한다. 일반 `<video>`로는 투명이 안 된다. 패널 하단 surface(#20263b) 페이드도 CSS.
 - **크로스페이드 0.5초** — 두 루프 텍스처를 셰이더에서 mix(smoothstep). 새 감정 루프는 처음부터 재생.
-- **포스터**: 720×964 투명 PNG(`*_poster.png`). `prefers-reduced-motion`·WebGL 불가·영상 오류/재생 거절·CORS 누락·컨텍스트 손실이면 포스터로 대체.
-- 파일 이름 `<FILE>_st.mp4`·`<FILE>_poster.png`, IDLE 상태 = NEUTRAL 파일. 용량 NEUTRAL 472KB · THINKING 440KB · JOY 477KB · TROUBLED 213KB · GUIDE 599KB(합 2.1MB). 배너는 패널을 열 때 5종을 미리 받고, 도크는 NEUTRAL 하나.
-- **자산 위치·배포는 종원 결정 대기** — FE는 `VITE_HELPER_ART_BASE`(파일 폴더 경로/URL)로 받고, 비어 있으면 실루엣 자리표시자. CDN(교차 출처)에 두면 **CORS 헤더 필수**(없으면 포스터로 내려간다).
+- **포스터**: 720×964 투명. 제작 원본은 PNG(~600KB)였고 탑재본은 **WebP 품질 88·알파 유지(~90–105KB)**. `prefers-reduced-motion`·WebGL 불가·영상 오류/재생 거절·CORS 누락·컨텍스트 손실이면 포스터로 대체.
+- 파일 이름 `<FILE>_st.mp4`·`<FILE>_poster.webp`, IDLE 상태 = NEUTRAL 파일. 용량 NEUTRAL 472KB · THINKING 440KB · JOY 477KB · TROUBLED 213KB · GUIDE 599KB(합 2.1MB). 배너는 패널을 열 때 5종을 미리 받고, 도크·게이트는 보이는 루프 하나만.
+
+#### 7-2-1. 자산 위치·배포 (2026-12-11 결정)
+
+> **종원(원문, 오케스트레이션 세션 전달)**: "적당한 위치에 둬라".
+
+- **위치 = FE 리포 `public/helper/noa/`**(커밋 `3209e56`, `feature/helper-noa`). 앱과 **같은 출처**로 서빙된다 — `https://<FE 도메인>/helper/noa/<파일>`.
+- **R2 CDN을 고르지 않은 이유(실측)**: `assets.lucid-chat.com`의 기존 자산(`characters/airi/thumbnail.png`)에 `Origin` 헤더로 요청하면 200이지만 **`Access-Control-Allow-Origin`이 없다.** WebGL 텍스처는 교차 출처면 CORS가 필수라, CDN에 두면 루프가 **늘 포스터로 내려간다.** 같은 출처는 이 의존이 없다.
+- 그래서 FE 코드는 이 경로에 `assetUrl()`(상대 경로에 CDN 주소를 붙인다)을 **쓰지 않는다.** 다른 위치로 옮기려면 `VITE_HELPER_ART_BASE`(폴더 URL; CORS를 연 CDN 절대 URL 등)로 덮는다. `off`면 아트를 끄고 실루엣.
+- **배포**: 별도 업로드 없음 — FE 배포(Vercel)에 `dist/helper/noa/`로 함께 나간다. Vercel 리라이트(`/(.*) → /index.html`)는 정적 파일이 먼저라 영향 없음(`/logo.png`와 같은 경로). 프로덕션 빌드에서 10개 파일이 `dist/helper/noa`에 들어가고 번들 경로에 CDN 접두가 없음을 확인했다.
+- **교체 절차**: 같은 이름으로 `public/helper/noa/`의 파일을 바꿔 FE 커밋·배포. 브라우저 캐시 때문에 즉시 바뀌어야 하면 파일 이름에 버전을 붙이고 `helperConfig.js`의 `ART_FILE`·접미사를 함께 바꾼다.
+- 리포 비용: 2.7MB(MP4 2.25MB + WebP 0.47MB). `public/characters/` 등 CDN 원본 사본은 `.gitignore` 대상이지만, 이 폴더는 **배포물 그 자체**라 추적한다.
+- 나중에 R2에 CORS 규칙을 여는 작업(채팅 무대 개편도 선행 조건으로 갖고 있다)이 끝나면 CDN으로 옮길 수 있다 — 그때 위 env만 바꾸면 된다.
 - ⚠ 미측정: 사파리·iOS·모바일 재생과 성능. NEUTRAL만 원본이 8px 작아 720×964로 맞췄고 정렬 보정은 안 해 전환 때 미세하게 어긋날 수 있다(제작 세션 전달).
 
 ---
