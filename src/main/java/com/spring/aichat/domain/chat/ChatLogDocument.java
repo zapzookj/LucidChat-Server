@@ -144,6 +144,13 @@ public class ChatLogDocument {
     @Field("importedFromRoomId")
     private Long importedFromRoomId;
 
+    /**
+     * [채팅 무대 · docs/70 M-15] 이 턴에 실제로 바뀐 관계 수치(ASSISTANT만). 바뀐 것이 없거나 구 문서면 null.
+     * 지난 대화에 "호감 +4" 같은 표시를 다시 보여 주는 데 쓴다. 과거 문서에는 없다(소급 계산하지 않는다).
+     */
+    @Field("statDeltas")
+    private java.util.List<TurnStatDelta> statDeltas;
+
     @CreatedDate
     @Field("createdAt")
     private LocalDateTime createdAt;
@@ -169,6 +176,11 @@ public class ChatLogDocument {
      */
     public void updateDislikeReason(String reason) {
         this.dislikeReason = reason;
+    }
+
+    /** [docs/70 M-15] 저장 전에 이 턴의 관계 수치 변화를 붙인다. 비어 있으면 칸을 두지 않는다(null). */
+    public void attachStatDeltas(java.util.List<TurnStatDelta> deltas) {
+        this.statDeltas = (deltas == null || deltas.isEmpty()) ? null : java.util.List.copyOf(deltas);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -332,6 +344,7 @@ public class ChatLogDocument {
             .thoughtUnlocked(src.isThoughtUnlocked())
             .scenesJson(src.getScenesJson())
             .dialogueOptionsJson(src.getDialogueOptionsJson())
+            .statDeltas(src.getStatDeltas())
             .hidden(false)
             .importedFromRoomId(src.getRoomId())
             .createdAt(src.getCreatedAt())

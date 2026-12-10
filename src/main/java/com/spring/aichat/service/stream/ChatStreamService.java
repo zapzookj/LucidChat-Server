@@ -10,6 +10,7 @@ import com.spring.aichat.domain.world.WorldRepository;
 import com.spring.aichat.domain.user.EnergySplit;
 import com.spring.aichat.domain.user.User;
 import com.spring.aichat.domain.user.UserRepository;
+import com.spring.aichat.domain.chat.TurnStatDelta;
 import com.spring.aichat.dto.chat.AiJsonOutput;
 import com.spring.aichat.dto.chat.SendChatResponse;
 import com.spring.aichat.dto.chat.SendChatResponse.*;
@@ -287,6 +288,7 @@ public class ChatStreamService {
             boolean wasEventActive = jpa.room().isEventActive();
 
             // ── TX-2 ──
+            final java.util.concurrent.atomic.AtomicReference<List<TurnStatDelta>> statDeltaRef = new java.util.concurrent.atomic.AtomicReference<>(); // [docs/70 M-15]
             SendChatResponse response;
             try {
                 response = txTemplate.execute(status -> {
@@ -308,7 +310,7 @@ public class ChatStreamService {
                     // 스탯 적용 (이벤트 ONGOING 중에는 스탯 동결)
                     boolean suppressStats = freshRoom.isEventActive() && !isUserIntervention;
                     if (!suppressStats) {
-                        applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode);
+                        statDeltaRef.set(applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode));
                     }
 
                     // [Phase 5.5-Director] 디렉터 constraint 소비 (일회성)
@@ -392,6 +394,7 @@ public class ChatStreamService {
             ChatLogDocument assistantLog = ChatLogDocument.assistantWithThought(
                 roomId, parsed.cleanJson(), parsed.combinedDialogue(),
                 parsed.mainEmotion(), null, innerThoughtToSave, parsed.scenesJson());
+            assistantLog.attachStatDeltas(statDeltaRef.get());   // [docs/70 M-15] 이 턴에 실제로 바뀐 관계 수치
             ChatLogDocument saved = chatLogPersister.saveWithRetry(assistantLog);
             if (saved != null) {
                 assistantLogId = saved.getId();
@@ -648,7 +651,7 @@ public class ChatStreamService {
             }
             committed = true;   // [D-2.b] 이후 구간은 보상 면제
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed);
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, null);   // 이 경로는 스탯을 바꾸지 않는다
             cacheService.evictRoomInfo(roomId);
 
             sendFinalResult(emitter, response, false, assistantLogId, false, null);
@@ -748,13 +751,14 @@ public class ChatStreamService {
             if (parsed == null) return;
 
             // ── TX-2: 일반적 스탯 적용 + topic 리셋 ──
+            final java.util.concurrent.atomic.AtomicReference<List<TurnStatDelta>> statDeltaRef = new java.util.concurrent.atomic.AtomicReference<>(); // [docs/70 M-15]
             SendChatResponse response;
             try {
                 response = txTemplate.execute(status -> {
                     ChatRoom freshRoom = chatRoomRepository.findWithMemberAndCharacterById(roomId)
                         .orElseThrow(() -> new NotFoundException("채팅방이 존재하지 않습니다."));
 
-                    applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode);
+                    statDeltaRef.set(applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode));
                     freshRoom.updateLastActive(parsed.mainEmotion());
                     freshRoom.updateSceneState(parsed.lastBgm(), parsed.lastLoc(),
                         parsed.lastOutfit(), parsed.lastTime());
@@ -787,7 +791,7 @@ public class ChatStreamService {
             }
             committed = true;   // [D-2.b] 이후 구간은 보상 면제
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed);
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get());
             cacheService.evictRoomInfo(roomId);
 
             //   // ★ [Phase 5.5-Illust] 시간 넘기기에서도 장소 전환 가능 ★
@@ -1173,11 +1177,13 @@ public class ChatStreamService {
      * {@code ChatModePolicy.supportsInnerThought} 게이트도 함께 우회했다. 그래서 모드를 인자로 받는다
      * — §2-6대로 구 2-인자 오버로드는 남기지 않는다(컴파일러가 호출부를 전수로 드러내야 한다).
      */
-    private String saveAssistantLog(Long roomId, ChatMode mode, ParsedLlmResult parsed) {
+    private String saveAssistantLog(Long roomId, ChatMode mode, ParsedLlmResult parsed,
+                                    List<TurnStatDelta> statDeltas) {
         String inner = ChatModePolicy.supportsInnerThought(mode) ? parsed.innerThought() : null;
         ChatLogDocument doc = ChatLogDocument.assistantWithThought(
             roomId, parsed.cleanJson(), parsed.combinedDialogue(),
             parsed.mainEmotion(), null, inner, parsed.scenesJson());
+        doc.attachStatDeltas(statDeltas);   // [docs/70 M-15]
         ChatLogDocument saved = chatLogPersister.saveWithRetry(doc);
         if (saved != null) return saved.getId();
 
@@ -1255,8 +1261,13 @@ public class ChatStreamService {
         }
     }
 
-    private void applyStatChanges(ChatRoom room, AiJsonOutput.StatChanges sc, boolean isSecretMode) {
-        if (sc == null) return;
+    /**
+     * 스탯을 적용하고, <b>실제로 달라진 값</b>을 돌려준다(없으면 null) — 지난 대화에 턴별 변화를 남기기 위함(docs/70 M-15).
+     * 돌려주는 값은 난이도 배율·상한/하한이 반영된 뒤의 차이다.
+     */
+    private List<TurnStatDelta> applyStatChanges(ChatRoom room, AiJsonOutput.StatChanges sc, boolean isSecretMode) {
+        if (sc == null) return null;
+        int[] before = statArray(room);
         // [2026-07-31 난이도] 이중 게이트 결정론 층 — 양수 델타 확률 반올림 배율(음수는 통과)
         if (room.getCharacter() != null) {
             sc = sc.scaledGains(room.getCharacter().getDifficultyOrDefault());
@@ -1266,6 +1277,16 @@ public class ChatStreamService {
         if (isSecretMode) {
             room.applySecretStatChanges(sc.safeLust(), sc.safeCorruption(), sc.safeObsession());
         }
+        TurnStatDelta delta = TurnStatDelta.between(null, null, before, statArray(room));
+        return delta == null ? null : List.of(delta);
+    }
+
+    /** {@link TurnStatDelta#KEYS} 순서의 8칸. */
+    private static int[] statArray(ChatRoom room) {
+        return new int[] {
+            room.getStatIntimacy(), room.getStatAffection(), room.getStatDependency(),
+            room.getStatPlayfulness(), room.getStatTrust(),
+            room.getStatLust(), room.getStatCorruption(), room.getStatObsession() };
     }
 
     private StatsSnapshot buildStatsSnapshot(ChatRoom room, boolean isSecretMode) {
@@ -1769,6 +1790,7 @@ public class ChatStreamService {
             }
 
             // ── TX-2: 상태 업데이트 ──
+            final java.util.concurrent.atomic.AtomicReference<List<TurnStatDelta>> statDeltaRef = new java.util.concurrent.atomic.AtomicReference<>(); // [docs/70 M-15]
             SendChatResponse response;
             try {
                 response = txTemplate.execute(status -> {
@@ -1783,7 +1805,7 @@ public class ChatStreamService {
                             parsed.eventStatus() != null ? parsed.eventStatus() : "ONGOING");
                     } else {
                         // INTERLUDE/TRANSITION: 일반 스탯 적용 + constraint 클리어
-                        applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode);
+                        statDeltaRef.set(applyStatChanges(freshRoom, parsed.statChanges(), effectiveSecretMode));
                         freshRoom.clearDirectorInterlude();
                     }
 
@@ -1901,7 +1923,7 @@ public class ChatStreamService {
             // [Phase 6-Illust] illustration_scene_hint 영속화
             applyParsedToRoom(roomId, parsed);
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed);
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get());
             cacheService.evictRoomInfo(roomId);
 
             sendFinalResult(emitter, response, false, assistantLogId, false, locationTransition);
