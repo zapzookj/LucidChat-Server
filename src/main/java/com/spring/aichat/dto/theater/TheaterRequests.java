@@ -39,7 +39,7 @@ public final class TheaterRequests {
         String avatarName,
 
         /** 자유 텍스트 페르소나 */
-        @Size(max = 500)
+        @Size(max = 3000)
         String personaText,
 
         /**
@@ -199,7 +199,7 @@ public final class TheaterRequests {
     public record UpdateAvatarRequest(
         String avatarName,
         AvatarProfile profile,
-        @Size(max = 500)
+        @Size(max = 3000)
         String personaText
     ) {}
 
