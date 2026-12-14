@@ -2,7 +2,7 @@
 
 > 종원 요청(원문): "현재 앱의 LLM 라우팅 방식은 OpenRouter, Cluade API가 있는데 여기에 Google AI Studio API의 라우팅을 추가했으면 한다. (…) 각 모드나 토글 별 1순위, 2순위(폴백), 3순위(폴백) 경로를 어드민 페이지에서 직접 설정할 수 있었으면 한다."
 >
-> 상태: **백엔드 1차(채팅 8칸) 구현·테스트 완료, 미배포.** 어드민 화면은 목업 컨펌 대기(`docs/74_assets/llm_routing_admin_mockup.html`). 워크트리 `MuseLab\aichat-llm-routing`(브랜치 `feature/llm-routing`, `origin/master` b263f88 기준), 어드민 `LucidChat-Admin-llm-routing`.
+> 상태: **백엔드 1차(채팅 8칸)·어드민 화면 구현 완료, 로컬 커밋, 미푸시·미배포.** BE 워크트리 `MuseLab\aichat-llm-routing`, 어드민 워크트리 `LucidChat-Front\LucidChat-Admin-llm-routing` (둘 다 브랜치 `feature/llm-routing`). 목업(종원 컨펌 2026-12-15) `docs/74_assets/llm_routing_admin_mockup.html`.
 
 ## 1. 현행 실측 (2026-12-15, `origin/master` b263f88 코드 기준)
 
@@ -107,6 +107,16 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 | `service/promptlab/ChatModelChain.runRouted` | 저장된 순위대로 시도·폴백 |
 | `db/migration/V45__llm_routing.sql` | `llm_route_versions` |
 
+**어드민(LucidChat-Admin)**
+
+| 파일 | 역할 |
+|---|---|
+| `src/pages/LlmRoutesPage.jsx` | `/llm-routes` 화면 — 호출 지점별 순위 표, 순위별 연결 시험, 저장(사유)·변경 이력·되돌리기·전부 비우기. 판정은 전부 서버(`/validate`, 저장 시 연결 시험) |
+| `src/components/llmroute/api.js` | API 모듈·오류 본문 해석(`issues`·`pings`는 본문 최상위) |
+| `src/components/llmroute/RoutingNotice.jsx` | 프롬프트 실험실 모델 탭의 "라우팅이 관리 중인 칸" 안내 |
+
+목업과 다른 점: 극장·보조 호출 행은 서버에 없어 표에서 빼고 문구로 대신했다(§6-1). 순위마다 "연결 시험" 버튼과 변경 이력의 "설정 보기"를 더했다.
+
 설정 JSON 예:
 
 ```json
@@ -158,10 +168,11 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 | 폴백 순서 | 1순위 Claude 실패 → 2순위 Google 실패 → 3순위 OpenRouter 응답 / 2순위 응답 시 3순위 미호출 / 전부 실패 = 턴 실패 / 첫 씬 중복 없음 — 테스트 통과(1·2순위 실패는 모의, 3순위는 실제 OpenRouter 클라이언트가 로컬 서버로) |
 | Google 직결 실제 호출 | 통과 — 3개 모델 스트림+일반(`GoogleAiClientLiveTest`, 개발기 키) |
 | Google 클라이언트 파싱 | 실서버 캡처(`src/test/resources/google-ai`) 재생 통과. 차단·잘림 본문은 합성(미관측) |
-| Claude 직결·OpenRouter 실제 호출 | **미측정** — 개발기 Claude 키는 401, OpenRouter 잔액 부족(메모리 기록). 운영 배포 후 어드민 연결 시험으로 확인 |
-| 실제 서버에서의 폴백(운영 키로 1순위 강제 실패) | **미측정** — 배포 후: 1순위에 없는 모델 ID는 연결 시험이 막으므로, 유효한 순위를 저장한 뒤 `.env` 키를 잠시 빼는 방식은 쓰지 말고 로그의 자연 발생 폴백 또는 스테이징성 시험 방으로 확인 |
-| 어드민 API 통합(실 DB) | **미측정** — 서비스 단위만. 로컬 기동 검증은 어드민 화면 구현 때 같이 |
+| Claude 직결·OpenRouter 실제 호출 | 통과(2026-12-15, 개발기 키) — 어드민 연결 시험으로 `claude-haiku-5-5`·`claude-sonnet-5-5`, `google/gemini-3-flash-preview`·`google/gemini-3.8-flash`, `anthropic/claude-haiku-5.5`(자동 라우팅) 응답. 운영 키로는 배포 후 연결 시험으로 다시 확인 |
+| 실제 서버에서의 폴백(1순위 강제 실패) | 통과(2026-12-15, 로컬 워크트리 서버 + 격리 DB 복제본, 실제 채팅 턴) — 저장된 순위 Google → Claude → OpenRouter에서 ① Google 키를 틀리게 넣고 기동: 1순위 `auth` 실패 → 2순위 Claude 응답, 실행 기록 `fallback_reason=route:google=auth` ② 바로 다음 턴: 1순위 `key_cooldown`으로 건너뜀 → 2순위 응답 ③ Claude 키도 틀리게: `route:google=auth>claude=auth` → 3순위 OpenRouter 응답. 세 턴 모두 유저 쪽 SSE는 `first_scene` 1회 + `final_result` 1회. 화면 집계(2순위로·3순위로·마지막 사유)도 맞게 올랐다. 운영 서버에서는 미측정 |
+| 어드민 API·화면 통합(실 DB) | 통과(로컬, 격리 DB) — 화면에서 순위 입력 → 서버 검증 표시 → 순위별 연결 시험 → 저장(v1) → 재기동 후 로드 → 없는 모델 저장 차단(PING_FAILED) → 다른 저장과 충돌(409) → 되돌리기(v3) → 읽기 전용 계정(입력 전부 잠김, 연결 시험 거절). V45 SQL은 격리 DB에 직접 적용해 생성 확인(Flyway 경유 적용은 운영 배포 때 처음) |
 | 스프링 컨텍스트 기동(빈 연결) | 통과 — `AichatApplicationTests.contextLoads`(로컬 DB, Flyway 끔·더미 JWT 비밀). 로그 `[LLM-ROUTE] 런타임 켜짐`·`GOOGLE_AI_STUDIO_API_KEY 없음 — 직결 경로 비활성` 확인. 로컬 DB에 `llm_route_versions`가 ddl-auto로 생겼다 |
 | 전체 테스트 | 1037건 중 실패 2 — 둘 다 기존 환경 문제(로컬 DB Flyway 체크섬, CRLF 픽스처 `StoryDirectorPromptAssemblerContractTest`). 검토 반영 뒤에는 대상 묶음만 재실행(통과) |
 | 별도 컨텍스트 검토 | Opus 검토 1회 — 지적 13건 중 11건 코드 반영(극장 턴 제외·비Google OpenRouter 고정 해제·스트림 누수·연결 시험 권한/검증·사고 수준 재시험·실패 결과의 프로바이더 표기·TTFT 재시도 사유 보존·강등 뒤 409 등), 2건은 문서화(조기 감시 귀속, 시크릿 칸 Google 직결 약관 — §6). 미설정 경로·서킷·트랜잭션·키 노출에서는 지적 없음 |
+| 어드민 화면 별도 검토 | Opus 검토 1회 — 높음 2건(새로 고침 뒤 남의 저장을 되돌릴 수 있음, 프로바이더를 바꾸면 뒤 순위가 지워짐)·중간 7건 전부 반영, 낮음 8건 중 6건 반영. 안 한 것: 탈락한 저장 순위를 칸에 미리 표시(배너와 "적용 안 됨" 칩으로만 보인다), 뒤로 가기 버튼에 대한 미저장 경고(앱이 BrowserRouter라 링크 클릭만 잡는다). 읽기 전용·킬 스위치·강등 화면 중 킬 스위치·강등은 **미측정**(코드만) |
 | Google 시간 초과·쿨다운(429·5xx) | **미측정** — 테스트 없음(실응답 미관측) |

@@ -201,6 +201,7 @@ public class LlmRouteAdminService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("provider", s.provider());
         m.put("model", s.model());
+        m.put("thinking", s.thinking());   // 화면이 (프로바이더, 모델, 사고 수준)으로 결과를 칸에 붙인다
         m.put("ok", false);
         m.put("blocking", true);
         m.put("reason", why);
@@ -256,6 +257,7 @@ public class LlmRouteAdminService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("provider", s.provider());
         m.put("model", s.model());
+        m.put("thinking", s.thinking());   // 화면이 (프로바이더, 모델, 사고 수준)으로 결과를 칸에 붙인다
         m.put("ok", ok);
         m.put("blocking", blocking);
         m.put("reason", reason);
