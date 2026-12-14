@@ -1062,7 +1062,8 @@ public class ChatStreamService {
         com.spring.aichat.service.promptlab.ChatModelChain.Outcome llm = modelChain.run(
             com.spring.aichat.service.promptlab.PromptLabCatalog.FREE, assembled.applied(),
             effectiveSecretMode, Boolean.TRUE.equals(room.getUser().getBoostMode()),
-            messages, onFirstScene, onEventStatus, room.getId(), "V1");
+            messages, onFirstScene, onEventStatus, room.getId(), "V1",
+            recordRun);   // [LLM 라우팅 · docs/74] 극장 방의 난입 턴은 라우팅 범위 밖 — 예전 흐름만
         if (!llm.ok()) {
             if (recordRun) modelChain.record(llm, null);   // [프롬프트 실험실 1c] 실행 기록(비동기 큐, 예외 없음)
             compensateFullRollback(rollbackCtx);

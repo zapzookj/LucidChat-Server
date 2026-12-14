@@ -8,6 +8,7 @@ import com.spring.aichat.external.LlmCircuitBreaker;
 import com.spring.aichat.external.LlmCircuitBreaker.TtftTimeoutException;
 import com.spring.aichat.external.OpenRouterStreamClient;
 import com.spring.aichat.external.OpenRouterStreamClient.StreamResult;
+import com.spring.aichat.service.promptlab.PromptLabConfig.ClaudeStage;
 import com.spring.aichat.service.promptlab.PromptLabConfig.EffectiveSlot;
 import com.spring.aichat.service.promptlab.PromptLabConfig.OpenRouterStage;
 import lombok.RequiredArgsConstructor;
@@ -69,10 +70,30 @@ public class ChatModelChain {
     @org.springframework.beans.factory.annotation.Autowired
     public ChatModelChain(ClaudeChatStreamClient claudeStreamClient, OpenRouterStreamClient streamClient,
                           LlmCircuitBreaker llmCircuitBreaker, SlotCodeDefaults codeDefaults,
-                          PromptLabRunRecorder recorder, PromptLabEarlyWatch earlyWatch, PromptLabRuntime runtime) {
+                          PromptLabRunRecorder recorder, PromptLabEarlyWatch earlyWatch, PromptLabRuntime runtime,
+                          com.spring.aichat.service.llmroute.LlmRouteRuntime routeRuntime,
+                          com.spring.aichat.external.GoogleAiClient googleClient,
+                          com.spring.aichat.service.llmroute.LlmRouteStats routeStats) {
         this(claudeStreamClient, streamClient, llmCircuitBreaker, codeDefaults, recorder, earlyWatch,
             runtime == null ? null : (java.util.function.BooleanSupplier) runtime::isEnabled);
+        this.routeRuntime = routeRuntime;
+        this.googleClient = googleClient;
+        this.routeStats = routeStats;
     }
+
+    /** [LLM 라우팅 · docs/74] 테스트용 — 라우팅 의존성을 따로 꽂는다. */
+    void routing(com.spring.aichat.service.llmroute.LlmRouteRuntime routeRuntime,
+                 com.spring.aichat.external.GoogleAiClient googleClient,
+                 com.spring.aichat.service.llmroute.LlmRouteStats routeStats) {
+        this.routeRuntime = routeRuntime;
+        this.googleClient = googleClient;
+        this.routeStats = routeStats;
+    }
+
+    /** [LLM 라우팅 · docs/74] 호출 지점별 1~3순위 — null이거나 그 호출 지점에 설정이 없으면 아래 예전 흐름 그대로(바이트 동일). */
+    private com.spring.aichat.service.llmroute.LlmRouteRuntime routeRuntime;
+    private com.spring.aichat.external.GoogleAiClient googleClient;
+    private com.spring.aichat.service.llmroute.LlmRouteStats routeStats;
 
     ChatModelChain(ClaudeChatStreamClient claudeStreamClient, OpenRouterStreamClient streamClient,
                    LlmCircuitBreaker llmCircuitBreaker, SlotCodeDefaults codeDefaults,
@@ -134,12 +155,30 @@ public class ChatModelChain {
     public Outcome run(String mode, PromptLabRuntime.LiveSnapshot live, boolean secret, boolean boost,
                        List<OpenAiMessage> messages, Consumer<String> onFirstScene, Consumer<String> onEventStatus,
                        Long roomId, String logTag) {
+        return run(mode, live, secret, boost, messages, onFirstScene, onEventStatus, roomId, logTag, true);
+    }
+
+    /**
+     * @param routable false면 LLM 라우팅(docs/74)을 보지 않고 예전 흐름만 탄다 — 극장(THEATER) 방의 난입 턴처럼 FREE 칸을 빌려 쓰지만
+     *                 라우팅 범위 밖인 호출용(실험실이 그 턴을 코드 경로로 두는 것과 같은 이유).
+     */
+    public Outcome run(String mode, PromptLabRuntime.LiveSnapshot live, boolean secret, boolean boost,
+                       List<OpenAiMessage> messages, Consumer<String> onFirstScene, Consumer<String> onEventStatus,
+                       Long roomId, String logTag, boolean routable) {
         long start = System.currentTimeMillis();
         // [1단계 수리 · 하-9] 킬 스위치가 꺼져 있으면 어떤 라이브 스냅샷이 넘어와도 순수 코드 기본값(실험실 오버라이드 전부 생략)
         if (live != null && labEnabled != null && !labEnabled.getAsBoolean()) live = null;
         String slot = SlotCodeDefaults.slotOf(secret, boost);
         int versionNo = live == null ? 0 : live.versionNo();
         EffectiveSlot eff = effectiveSlot(mode, live, slot);
+
+        // [LLM 라우팅 · docs/74] 이 호출 지점에 순위가 저장돼 있으면 그 순서대로. 없으면(기본) 아래 예전 흐름을 한 글자도 바꾸지 않고 탄다.
+        java.util.List<com.spring.aichat.service.llmroute.LlmRouteConfig.Step> route = !routable || routeRuntime == null ? null
+            : routeRuntime.route(com.spring.aichat.service.llmroute.LlmRouteCatalog.key(mode, slot));
+        if (route != null) {
+            return runRouted(route, mode, slot, versionNo, eff, secret, messages, onFirstScene, onEventStatus, roomId, logTag)
+                .finish(mode, null, System.currentTimeMillis() - start);
+        }
 
         // ── [Claude 직결 1차] 성공하면 끝. 실패·크레딧 소진·시크릿·칸에 Claude 없음이면 아래 OpenRouter 경로 ──
         // 시크릿 칸은 Claude 단계가 없다(해석기가 제거) — 여기서도 null로 고정(이중 방어, 클라이언트도 secret이면 건너뛴다)
@@ -194,6 +233,138 @@ public class ChatModelChain {
             return openRouterStep(t, code, false, reason);
         }
         return o;
+    }
+
+    /**
+     * [LLM 라우팅 · docs/74 §4] 저장된 순위대로 시도한다. 한 순위가 실패하면(오류·시간 초과·쿨다운·못 쓰는 응답) 다음 순위로.
+     * <ul>
+     *   <li>모델·순서는 라우팅이, 그 밖의 값(사고·effort·maxTokens·온도·패널티·JSON 모드·OpenRouter 서킷 라우팅)은 칸 실효값(프롬프트 실험실)이 정한다.</li>
+     *   <li>앞 순위가 first_scene·event_status를 이미 내보낸 뒤 끊겼으면 뒤 순위는 다시 쏘지 않는다(예전 Claude→OpenRouter 폴백과 같은 규칙).</li>
+     *   <li>시크릿 칸의 Claude·허용 목록 밖 OpenRouter 모델은 저장 검증이 막지만 여기서도 건너뛴다(이중 방어).</li>
+     *   <li>OpenRouter 순위가 코드 기본 단계와 같으면 예전처럼 전역 서킷에 기록하고, 다르면 기록하지 않는다(실험실 단계와 같은 격리).</li>
+     * </ul>
+     * 결과의 {@code fallbackReason}은 실패한 앞 순위들("route:claude=timeout_connect>google=rate_limit"), 응답한 순위는 {@code provider}.
+     */
+    private Outcome runRouted(java.util.List<com.spring.aichat.service.llmroute.LlmRouteConfig.Step> route, String mode,
+                              String slot, int versionNo, EffectiveSlot eff, boolean secret, List<OpenAiMessage> messages,
+                              Consumer<String> onFirstScene, Consumer<String> onEventStatus, Long roomId, String logTag) {
+        String point = com.spring.aichat.service.llmroute.LlmRouteCatalog.key(mode, slot);
+        boolean[] emitted = new boolean[2];   // [0]=first_scene, [1]=event_status
+        Consumer<String> fs = s -> { if (!emitted[0]) { emitted[0] = true; if (onFirstScene != null) onFirstScene.accept(s); } };
+        Consumer<String> es = s -> { if (!emitted[1]) { emitted[1] = true; if (onEventStatus != null) onEventStatus.accept(s); } };
+        OpenRouterStage codeOr = codeDefaults.forMode(mode).get(slot).openrouter();
+        OpenRouterStage effOr = eff.openrouter();
+        int maxTokens = effOr.maxTokens() != null ? effOr.maxTokens() : SlotCodeDefaults.defaultMaxTokens(mode);
+        StringBuilder trail = new StringBuilder();
+        boolean claudeAttempted = false;
+        Outcome last = null;          // 마지막으로 실제 시도한 순위의 실패(건너뛴 순위 제외)
+        int attempted = 0;
+
+        for (int i = 0; i < route.size(); i++) {
+            com.spring.aichat.service.llmroute.LlmRouteConfig.Step step = route.get(i);
+            int rank = i + 1;
+            String provider = step.provider().toLowerCase(java.util.Locale.ROOT);
+            String fallbackReason = trail.length() == 0 ? null : clip80("route:" + trail);
+            String failure;
+            Outcome o = null;
+            switch (step.provider()) {
+                case com.spring.aichat.service.llmroute.LlmRouteConfig.CLAUDE -> {
+                    if (secret) {
+                        failure = "secret_skip";
+                    } else {
+                        ClaudeStage cl = eff.claude();
+                        // 사고·effort·maxTokens는 모델에 묶인 값이다 — 칸의 Claude 모델과 같을 때만 칸 값을 쓰고, 다르면 코드 규칙(모델명 규칙·properties·모드 기본값)
+                        boolean same = cl != null && step.model().equals(cl.model());
+                        ClaudeCall call = codeDefaults.claudeCall(mode, slot, new EffectiveSlot(new ClaudeStage(step.model(),
+                            same ? cl.thinking() : null, same ? cl.effort() : null, same ? cl.maxTokens() : null), effOr));
+                        ClaudeChatStreamClient.Attempt a = claudeStreamClient.tryStream(call, false, messages, fs, es);
+                        if (!ClaudeChatStreamClient.wasSkipped(a)) claudeAttempted = true;
+                        if (!a.succeeded() && !ClaudeChatStreamClient.wasSkipped(a)) {
+                            attempted++;
+                            last = new Outcome(null, Failure.FAILED, slot, versionNo, provider, step.model(), true, null,
+                                a.failureReason(), null);
+                        }
+                        if (a.succeeded())
+                            o = new Outcome(a.result(), Failure.NONE, slot, versionNo, provider, step.model(), claudeAttempted,
+                                fallbackReason, null, null);
+                        failure = a.failureReason() == null ? ClaudeChatStreamClient.FAIL_ERROR : a.failureReason();
+                    }
+                }
+                case com.spring.aichat.service.llmroute.LlmRouteConfig.GOOGLE -> {
+                    if (googleClient == null) {
+                        failure = "skipped";
+                    } else {
+                        com.spring.aichat.external.GoogleAiClient.Attempt a = googleClient.tryStream(
+                            new com.spring.aichat.external.GoogleAiClient.GoogleCall(step.model(), step.thinking(), maxTokens,
+                                !SlotCodeDefaults.JSON_NONE.equals(effOr.jsonMode())), messages, fs, es);
+                        if (a.succeeded())
+                            o = new Outcome(a.result(), Failure.NONE, slot, versionNo, provider, step.model(), claudeAttempted,
+                                fallbackReason, null, null);
+                        failure = a.failureReason() == null ? "error" : a.failureReason();
+                        if (!a.succeeded() && !a.skipped()) {
+                            attempted++;
+                            last = new Outcome(null, Failure.FAILED, slot, versionNo, provider, step.model(), claudeAttempted,
+                                null, clip40(failure), null);
+                        }
+                    }
+                }
+                default -> {
+                    if (secret && !secretPolicy().allows(step.model())) {
+                        failure = "secret_skip";
+                    } else {
+                        // 서킷 라우팅(google_circuit)은 요청을 AI Studio·Vertex로 고정한다 — Google 모델이 아니면 그 고정이 404를 부르므로 자동 라우팅으로
+                        String routing = step.model().toLowerCase(java.util.Locale.ROOT).startsWith("google/") ? effOr.routing()
+                            : PromptLabValidator.ROUTING_OPENROUTER_AUTO;
+                        OpenRouterStage or = new OpenRouterStage(step.model(), effOr.temperature(), effOr.frequencyPenalty(),
+                            effOr.presencePenalty(), effOr.maxTokens(), effOr.jsonMode(), effOr.reasoningEffort(), routing);
+                        Turn t = new Turn(mode, slot, versionNo, messages, fs, es, claudeAttempted, fallbackReason, roomId, logTag);
+                        Outcome r = openRouterStep(t, or, !or.equals(codeOr), fallbackReason);
+                        if (r.ok()) o = r;
+                        else { last = r; attempted++; }
+                        failure = r.errorKind() == null ? "error" : r.errorKind();
+                    }
+                }
+            }
+            if (o != null) {
+                if (routeStats != null) routeStats.record(point, rank);
+                if (rank > 1) log.info("🧭 [{}-ROUTE] {} {}순위 {} {} 응답 | 앞 순위 실패: {} | roomId={}", logTag, point, rank,
+                    provider, step.model(), trail, roomId);
+                return o;
+            }
+            if (trail.length() > 0) trail.append('>');
+            trail.append(provider).append('=').append(failure);
+            if (routeStats != null) routeStats.failure(point, rank, step.provider(), failure);
+            log.warn("🧭 [{}-ROUTE] {} {}순위 {} {} 실패({}) — {} | roomId={}", logTag, point, rank, provider, step.model(),
+                failure, rank < route.size() ? "다음 순위로" : "남은 순위 없음", roomId);
+        }
+        if (routeStats != null) routeStats.record(point, 0);
+        String reason = clip80("route:" + trail);
+        Step0 lastStep = new Step0(route.get(route.size() - 1));
+        if (last != null)
+            return new Outcome(null, attempted > 1 ? Failure.FALLBACK_FAILED : Failure.FAILED, slot, versionNo,
+                last.provider(), last.requestModel(), claudeAttempted, reason, last.errorKind(), last.error());
+        return new Outcome(null, Failure.FAILED, slot, versionNo,
+            lastStep.provider(), lastStep.model(), claudeAttempted, reason, "route_exhausted", null);
+    }
+
+    private record Step0(String provider, String model) {
+        Step0(com.spring.aichat.service.llmroute.LlmRouteConfig.Step s) {
+            this(s.provider().toLowerCase(java.util.Locale.ROOT), s.model());
+        }
+    }
+
+    private static String clip40(String s) {
+        return s.length() <= 40 ? s : s.substring(0, 40);
+    }
+
+    /** TTFT 초과 → Vertex 재시도의 사유. 라우팅 순위 흔적("route:…")이 있으면 지우지 않고 뒤에 붙인다(그 밖엔 예전 값 그대로). */
+    private static String vertexReason(String fallbackReason) {
+        return fallbackReason != null && fallbackReason.startsWith("route:") ? clip80(fallbackReason + "+ttft_vertex") : "ttft_vertex";
+    }
+
+    /** 실행 기록 fallback_reason 열(VARCHAR 80)에 맞춘다. */
+    private static String clip80(String s) {
+        return s.length() <= 80 ? s : s.substring(0, 80);
     }
 
     private SecretModelPolicy secretPolicy() {
@@ -251,11 +422,11 @@ public class ChatModelChain {
                 StreamResult r = streamClient.streamCompletion(fb, t.onFirstScene(), t.onEventStatus(), 0); // Vertex는 데드라인 없음
                 log.info("✅ [{}-CIRCUIT] Vertex 폴백 성공 | TTFT={}ms | roomId={}", t.logTag(), r.ttft(), t.roomId());
                 return new Outcome(r, Failure.NONE, t.slot(), t.versionNo(), "openrouter", or.model(), t.claudeAttempted(),
-                    "ttft_vertex", null, null);
+                    vertexReason(fallbackReason), null, null);
             } catch (Exception fbEx) {
                 log.error("❌ [{}-CIRCUIT] Vertex 폴백마저 실패 | slot={} | roomId={}", t.logTag(), t.slot(), t.roomId(), fbEx);
                 return new Outcome(null, Failure.FALLBACK_FAILED, t.slot(), t.versionNo(), "openrouter", or.model(),
-                    t.claudeAttempted(), "ttft_vertex", LlmCircuitBreaker.failureKind(fbEx), fbEx);
+                    t.claudeAttempted(), vertexReason(fallbackReason), LlmCircuitBreaker.failureKind(fbEx), fbEx);
             }
 
         } catch (Exception e) {

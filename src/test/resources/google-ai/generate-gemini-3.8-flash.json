@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\"reasoning\":\"사용자가 오늘 날씨에 대해 한 문장으로 물어보았으므로, 가상의 맑고 화창한 날씨를 한 문장으로 요약하여 답변을 구성합니다.\",\"scenes\":[{\"dialogue\":\"오늘은 맑고 화창하며 선선한 바람이 불어 외출하기에 딱 좋은 날씨입니다.\"}]}",
+            "thoughtSignature": "EqwBCqkBAVjVB3set5Xbag2BuRcBbb2dkBC1LEwo/bXIN9iKf3WazmN4gygRchij3ZXEEqvck1wehM72yaAMFc/i6fv8hwWEIlY18HZfS+xY2bbIBnsZYyBFLIZs8S3JS0/hhXmOwoyrtGFA/vLvih2NAcdC9sb9hZwxeH+Z/feQZrK1HXA7snCS3KY9pjbdlVUn+sSi331aR5532PHz+1YwcFvHSZaY33mKSRKfMg=="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 76,
+    "candidatesTokenCount": 76,
+    "totalTokenCount": 152,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 76
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.8-flash",
+  "responseId": "RT0ga9-tCq3LrfcPwLmOiAc"
+}

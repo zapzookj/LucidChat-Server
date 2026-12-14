@@ -178,6 +178,16 @@ claude-console:
   credit-cooldown-sec: 600
   error-cooldown-sec: 30
 
+# [LLM 라우팅 · docs/74] Google AI Studio(Gemini API 직결). 키가 비면 꺼진다(라우팅에서 고를 수 없고 런타임도 건너뛴다).
+# ⚠ 프리픽스 gemini·google 금지(OS 환경변수 GEMINI_API_KEY·GOOGLE_API_KEY에 가려진다).
+google-ai-studio:
+  api-key: ${GOOGLE_AI_STUDIO_API_KEY:}
+  first-text-deadline-ms: ${GOOGLE_AI_STUDIO_FIRST_TEXT_DEADLINE_MS:20000}
+
+# [LLM 라우팅 · docs/74] 호출 지점별 1~3순위 경로. false면 저장된 라우팅을 읽지도 적용하지도 않는다(전 호출 지점 코드 경로 — 재시작만으로 비상 탈출).
+llm-routing:
+  enabled: ${LLM_ROUTING_ENABLED:true}
+
 # [docs/69 · decisions_confirmed §O] 로비 도우미(노아) — Claude 직결(키는 위 CLAUDE_API_KEY 공유), 폴백 없음(장애 시 정적 응답).
 #   CLAUDE.md §2-4 관례: 기본값은 꺼짐. 롤아웃 = enabled=true + admin-only=true(관리자만) → admin-only=false(전체).
 #   ⚠ env 노브라 바꾸려면 컨테이너 재생성 필요(D-14). 운영 .env가 helper.* 를 덮는지 배포 전 printenv로 확인(docs/69 §11-10).
