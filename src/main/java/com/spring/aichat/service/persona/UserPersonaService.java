@@ -131,6 +131,41 @@ public class UserPersonaService {
     @Transactional
     public UserPersona saveCard(String username) {
         User user = findUser(username);
+        UserPersona card = personaRepository.save(UserPersona.snapshotOf(slotLock(user)));
+        log.info("[PERSONA] 카드 저장: userId={} cardId={} name={}", user.getId(), card.getId(), card.getName());
+        return card;
+    }
+
+    /** [docs/76] 프로필을 건드리지 않고 새 카드를 만든다 — 이야기에 들어갈 사람을 그 자리에서 만들 때. 렌즈는 중립. */
+    @Transactional
+    public UserPersona createCard(String username, ProfilePayload p) {
+        User user = findUser(username);
+        Validated v = validate(p);
+        UserPersona profile = slotLock(user);
+        // 이야기 모드의 사람들은 이름으로 기억한다 — 이름이 같으면 두 사람이 한 사람이 된다
+        if (v.name().equals(profile.getName()) || personaRepository.findByUserIdAndProfileFalseOrderByUpdatedAtDesc(user.getId()).stream().anyMatch(x -> v.name().equals(x.getName()))) {
+            throw new BadRequestException("같은 이름의 페르소나가 이미 있어요. 다른 이름을 지어 주세요.");
+        }
+        UserPersona card = personaRepository.save(UserPersona.createCard(user.getId(), v.name(), v.age(), v.gender(), v.text()));
+        log.info("[PERSONA] 카드 생성: userId={} cardId={}", user.getId(), card.getId());
+        return card;
+    }
+
+    /** [docs/76] 나이가 비어 있는 프로필·카드에 나이를 적는다. 이미 적힌 나이는 바꾸지 않는다. */
+    @Transactional
+    public UserPersona fillAge(String username, Long personaId, Integer age) {
+        User user = findUser(username);
+        if (age == null || age < 1 || age > AGE_MAX) {
+            throw new BadRequestException("나이는 1~%d 사이로 입력해 주세요.".formatted(AGE_MAX));
+        }
+        UserPersona p = personaRepository.findById(personaId).filter(x -> x.isOwnedBy(user.getId()))
+            .orElseThrow(() -> new NotFoundException("페르소나를 찾을 수 없어요."));
+        p.fillAge(age);
+        return p;
+    }
+
+    /** 슬롯 상한을 확인하고, 같은 유저의 동시 저장을 줄 세운다. 잠근 프로필을 돌려준다. */
+    private UserPersona slotLock(User user) {
         getOrCreateProfile(user);
         // [리뷰픽스] 슬롯 상한 check-then-insert 레이스 — 유저당 1행인 프로필 행을 락 앵커로
         // 동시 저장을 직렬화(카드 행엔 DB 제약이 없어 락 없이는 동시 요청이 상한을 초과한다).
@@ -147,9 +182,7 @@ public class UserPersonaService {
             throw new BadRequestException(
                 "페르소나 카드는 최대 %d장까지 보관할 수 있어요.".formatted(limit));
         }
-        UserPersona card = personaRepository.save(UserPersona.snapshotOf(profile));
-        log.info("[PERSONA] 카드 저장: userId={} cardId={} name={}", user.getId(), card.getId(), card.getName());
-        return card;
+        return profile;
     }
 
     /** 카드 로드 — 카드 내용을 프로필로 복사(카드 보존). */

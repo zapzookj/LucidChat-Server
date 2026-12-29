@@ -203,6 +203,16 @@ story:
     max-tokens: 1024
     daily-start-limit: ${STORY_SIM_DAILY_START_LIMIT:30}   # 유저 1인당 하루 가정 시작 상한(넘으면 429 SIM_DAILY_LIMIT)
 
+# [docs/76] 이야기(소설 한 편에 끼어드는 스토리 타임라인) — 기본 꺼짐(엔드포인트 전부 404). 켤 때 CLAUDE_API_KEY가 있어야 한다.
+novel:
+  enabled: ${NOVEL_ENABLED:false}
+  plan-model: ${NOVEL_PLAN_MODEL:claude-opus-5-6}       # 이야기 짜기·뒤 장 다시 쓰기·살 붙이기
+  scene-model: ${NOVEL_SCENE_MODEL:claude-sonnet-5-6}   # 장면 턴
+  judge-model: ${NOVEL_JUDGE_MODEL:claude-sonnet-5-6}   # 장면 끝 정리
+  chapters: ${NOVEL_CHAPTERS:6}
+  turn-energy: ${NOVEL_TURN_ENERGY:1}
+  make-energy: ${NOVEL_MAKE_ENERGY:0}
+
 # Fal.ai
 fal:
   api-key: ${FAL_API_KEY}

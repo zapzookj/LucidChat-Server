@@ -119,6 +119,21 @@ public class UserPersona {
         return p;
     }
 
+    /** 프로필을 거치지 않고 바로 만드는 카드(이야기에 들어갈 때 새로 만드는 페르소나). 중립 렌즈. */
+    public static UserPersona createCard(Long userId, String name, Integer age, CharacterGender gender, String personaText) {
+        UserPersona card = createProfile(userId, name);
+        card.profile = false;
+        card.age = age;
+        card.gender = gender;
+        card.personaText = personaText;
+        return card;
+    }
+
+    /** 비어 있던 나이를 적는다. */
+    public void fillAge(int age) {
+        if (this.age == null) this.age = age;
+    }
+
     /** 카드 저장 — 프로필의 스냅샷 사본(세이브 슬롯). */
     public static UserPersona snapshotOf(UserPersona source) {
         UserPersona card = new UserPersona();
