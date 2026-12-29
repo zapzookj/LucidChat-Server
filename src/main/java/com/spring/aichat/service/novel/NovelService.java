@@ -253,7 +253,7 @@ public class NovelService {
     }
 
     private Outline outline(Setup s, int total) {
-        Outline o = llm.json("이야기 설계", props.planModel(), props.planEffort(), 64000, NovelPrompts.outlineSystem(),
+        Outline o = llm.json("이야기 설계", props.planModel(), props.planEffort(), 96000, NovelPrompts.outlineSystem(),
             NovelPrompts.outlineUser(s, total), NovelSchemas.outline(total), Outline.class, null);
         if (NovelBook.nn(o.chapters()).size() != total) throw new IllegalArgumentException("설계도의 장이 " + NovelBook.nn(o.chapters()).size() + "개입니다");
         for (Step c : o.chapters()) if (NovelBook.nn(c.episodes()).size() < 2) throw new IllegalArgumentException("설계도 " + c.no() + "장에 고를 장면이 모자랍니다");

@@ -55,7 +55,7 @@ public class NovelLlmClient {
     public NovelLlmClient(ClaudeConsoleProperties claude, NovelProperties props, ObjectMapper om) {
         this.om = om;
         this.quick = claude.enabled() ? client(claude, Duration.ofSeconds(100)) : null;
-        this.longRun = claude.enabled() ? client(claude, Duration.ofMinutes(12)) : null;
+        this.longRun = claude.enabled() ? client(claude, Duration.ofMinutes(18)) : null;
         log.info("📖 [NOVEL] enabled={} key={} | plan={} scene={} judge={}", props.enabled(), claude.enabled(),
             props.planModel(), props.sceneModel(), props.judgeModel());
     }
