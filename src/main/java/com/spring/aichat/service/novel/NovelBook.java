@@ -262,7 +262,7 @@ public class NovelBook {
             Episode e = c.episodes().get(i);
             if (blank(e.title()) || blank(e.pre()) || blank(e.def())) throw new IllegalArgumentException(no + "장 에피소드 " + (i + 1) + "이(가) 비었습니다");
             List<String> who = nn(e.who()).stream().filter(cast::contains).distinct().toList();
-            String lead = cast.contains(e.lead()) ? e.lead() : who.isEmpty() ? "" : who.get(0);
+            String lead = who.contains(e.lead()) ? e.lead() : who.isEmpty() ? "" : who.get(0);   // 그 자리에 없는 사람을 세우지 않는다
             List<Door> doors = new ArrayList<>();
             for (Door d : nn(e.doors())) {
                 if (blank(d.title())) continue;

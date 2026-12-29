@@ -209,7 +209,7 @@ novel:
   plan-model: ${NOVEL_PLAN_MODEL:claude-opus-5-6}       # 이야기 짜기·뒤 장 다시 쓰기·살 붙이기
   scene-model: ${NOVEL_SCENE_MODEL:claude-sonnet-5-6}   # 장면 턴
   judge-model: ${NOVEL_JUDGE_MODEL:claude-sonnet-5-6}   # 장면 끝 정리
-  chapters: ${NOVEL_CHAPTERS:6}
+  chapters: ${NOVEL_CHAPTERS:20}   # 4부로 나누어 나란히 쓴다
   turn-energy: ${NOVEL_TURN_ENERGY:1}
   make-energy: ${NOVEL_MAKE_ENERGY:0}
 

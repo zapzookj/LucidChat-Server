@@ -15,9 +15,14 @@ public final class NovelDocs {
     /** original: 원작을 그대로 옮긴 이야기. def에 주인공('나')이 원작에서 한 일까지 적혀 있다. 없으면 def는 주인공이 없을 때의 결과다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Setup(String line, String blurb, String tone, World world, Me me, List<Cast> cast, List<Place> places,
-                        List<String> bans, Boolean original) {
+                        List<String> bans, Boolean original, List<Folk> folks) {
         public boolean fromOriginal() { return Boolean.TRUE.equals(original); }
+        Setup with(List<Folk> more) { return new Setup(line, blurb, tone, world, me, cast, places, bans, original, more); }
     }
+
+    /** 이야기를 설계하며 세운 조연 — 캐릭터가 아니라 그림도 근황도 없다. 장면을 쓰는 쪽이 같은 이름·속셈으로 부르게 여기 적어 둔다. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Folk(String name, String who, String want) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record World(String kind, String ref, String name, String brief, List<String> rules) {}
@@ -49,12 +54,35 @@ public final class NovelDocs {
 
     // ── plan ──
 
+    /** truth = 이야기가 시작되기 전에 벌어진 일의 진상(서술자만 안다). 옛 이야기와 원작을 옮긴 이야기에는 없다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Plan(String title, String spine, List<Chapter> chapters) {}
+    public record Plan(String title, String spine, List<Chapter> chapters, String truth) {}
+
+    // ── 설계도 (저장하지 않는다. 여기서 장을 쓰고, 큰 줄기만 Plan에 남긴다) ──
+
+    /**
+     * 이야기 전체의 설계도. 부(部)들은 이것만 보고 나란히 쓰인다 — 그래서 장마다 무슨 일이 어떻게 끝나는지까지 여기서 정한다.
+     *
+     * @param force  맞서는 힘이 누구고 무엇을 왜, 어떤 차례로 하려는가
+     * @param threads 심어 둔 것과 거두는 곳
+     * @param chapters 장마다 벌어지는 일. keep = 그 장이 끝난 때의 시간·물건·아는 것(부끼리 어긋나지 않게)
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Outline(String title, String question, String truth, String force, String spine, List<Folk> folks, List<Status> arcs,
+                   List<Clue> threads, List<Step> chapters) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Clue(String what, int plant, int pay) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Step(int no, String name, String date, String move, List<Scene> episodes, String keep) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Scene(String title, List<String> who, String run) {}
 
     /** people·news·away는 이 장이 <b>끝난 뒤</b>의 모습(주인공이 없었을 때)이다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Chapter(int no, String name, String date, List<Episode> episodes, List<News> news,
+    public record Chapter(@com.fasterxml.jackson.annotation.JsonAlias("chapterNo") int no, String name, String date, List<Episode> episodes, List<News> news,
                           List<Status> people, List<Away> away) {}
 
     /** def = 주인공이 없으면 이렇게 된다(지나간 뒤에만 보인다). hint = 그 전에 보이는 조짐. question = 이 자리에서 갈리는 것. */

@@ -133,6 +133,9 @@ public class Novel {
         this.energyPaid = charge == null ? 0 : charge.fromPaid();
     }
 
+    /** 처음부터 다시 쓸 때 — 예전 설정의 장 수로 멈춘 이야기도 지금 규격으로 쓴다. */
+    public void setTotal(int total) { this.total = total; }
+
     public void progress(int made) { this.made = Math.min(made, total); }
 
     public void made(String title, String planJson, int total) {
@@ -158,6 +161,7 @@ public class Novel {
         return back;
     }
 
+    public void setSetupJson(String setupJson) { this.setupJson = setupJson; }
     public void setState(String stateJson) { this.stateJson = stateJson; }
     public void moveTo(int openNo) { this.openNo = openNo; }
     public void rename(String title) { this.title = title; }

@@ -1,5 +1,6 @@
 package com.spring.aichat.service.novel;
 
+import com.spring.aichat.config.NovelProperties;
 import com.spring.aichat.service.novel.NovelDocs.*;
 
 import java.util.List;
@@ -39,6 +40,10 @@ final class NovelPrompts {
         String me = s.fromOriginal() ? "플레이어" : players.stream().anyMatch(r -> r.same(Role.of(s.me()))) ? s.me().name() : null;
         sb.append("\n# 인물\n");
         for (Cast c : s.cast()) if (!c.key().equals(played)) sheet(sb, c, me);
+        if (!NovelBook.nn(s.folks()).isEmpty()) {
+            sb.append("\n# 그 밖의 사람들 (조연)\n");
+            for (Folk f : s.folks()) sb.append("- ").append(f.name()).append(": ").append(nz(f.who())).append(" 바라는 것: ").append(nz(f.want())).append('\n');
+        }
         sb.append("\n# 장소\n");
         for (Place p : s.places()) sb.append("- ").append(p.name()).append(" (key: ").append(p.key()).append("): ").append(nz(p.desc())).append('\n');
         if (!NovelBook.blank(s.tone())) sb.append("\n# 분위기\n").append(s.tone()).append('\n');
@@ -90,17 +95,42 @@ final class NovelPrompts {
         3. 한 장의 에피소드는 하나만 고르기 아까워야 한다. 서로 다른 인물, 다른 걸린 것, 다른 맛(위험·다정함·비밀·우스움)으로 짝을 짓는다. 놓친 쪽의 결과가 아파야 한다.
         4. def에서 생긴 일은 뒤 장에서 반드시 쓰인다. 앞 장의 결과가 뒤 장의 전제가 되고, 던져 둔 것은 거둔다.
         5. pre는 결정적인 순간 직전에서 끊는다. hint는 결과가 아니라 조짐이다("칼집이 비어 있다"는 조짐, "그가 배신한다"는 결과).
-        6. question은 플레이어의 행동으로 갈릴 수 있는 구체적인 일이다. 어느 쪽으로 가도 잃는 것이 있어야 한다.
-        7. doors 2개는 서로 다른 사람 곁으로 들어가는 자리다. 어느 문으로 들어가느냐에 따라 알게 되는 것이 다르다.
+        6. question은 플레이어의 행동으로 갈릴 수 있는 구체적인 일이다. 어느 쪽으로 가도 잃는 것이 있어야 한다. "~할 수 있을까"처럼 구경하며 점치는 물음이 아니라, 인물이 이렇게 할지 저렇게 할지로 묻는다. '밝힐까 숨길까'만 되풀이하지 않는다. 이미 결정이 난 뒤의 자리를 고르지 않는다.
+        7. doors 2개는 서로 다른 사람 곁으로 들어가는 자리다. 어느 문으로 들어가느냐에 따라 알게 되는 것이 다르다. 마주치는 방식도 장마다 다르다. 혼자 무언가를 만지작거리다 발소리에 놀라 숨기는 등장을 되풀이하지 않는다.
         8. 가운데 장에서 판이 한 번 뒤집히고, 마지막 장은 처음에 건 질문에 답한다.
         9. 근황(people)은 화면에 늘 떠 있는 한 줄이다. 마음과 처지가 함께 보이게 쓴다("진 뒤로 말없이 검만 휘두른다").
         """;
 
     private static final String STYLE = """
         # 문장
-        - 눈에 보이는 것으로 쓴다. 물건, 손, 날씨, 거리. 추상어(운명, 진실, 어둠, 그림자)로 분위기를 때우지 않는다.
+        - 눈에 보이는 것으로 쓴다. 물건, 몸짓, 날씨, 거리. 추상어(운명, 진실, 어둠, 그림자)로 분위기를 때우지 않는다.
         - 짧은 문장과 긴 문장을 섞는다. "~가 아니라 ~였다", "마치 ~처럼"을 되풀이하지 않는다.
-        - 제목은 물건이나 사건 이름으로 짓는다(예: 맹주의 찻잔). "운명의 선택" 같은 제목은 쓰지 않는다.
+        - 장과 에피소드의 제목은 물건이나 장소, 사건 이름으로 짓는다(예: 맹주의 찻잔). "운명의 선택" 같은 제목은 쓰지 않는다. 들어가기 전에 보이는 글이니 거기서 하게 될 일이나 결과가 드러나면 안 된다("끄지 않은 카메라"가 아니라 "천막의 카메라").
+        - 감정을 떨리는 손, 하얗게 질린 손끝, 구겨 쥔 소매로 때우지 않는다. 그 인물만 할 법한 행동이나 말로 보인다.
+        - 물건은 진짜 쓸모가 있을 때만 다시 꺼낸다.
+        """;
+
+    /** 단편 소재가 아니라 작품 한 편의 큰 줄거리가 나오게 한다 — 이것이 없으면 '장 하나짜리 소동'을 내놓는다(docs/76 12절). */
+    private static final String SAGA = """
+        # 장편의 뼈대
+        지금 짜는 것은 4부로 이어지는 장편 소설 한 편이다. 소동 하나, 물건 하나, 하룻밤의 일은 장 하나의 감이지 작품 한 편의 감이 아니다.
+        1. 작품 전체를 끌고 가는 질문이 하나 있다. 첫머리에서 걸리고, 부마다 답이 뒤집히는 듯하다가, 마지막에 값을 치르고 답이 난다.
+        2. 두 층이 맞물린다. 바깥에서는 이 세계의 판(세력, 제도, 오래된 약속, 감춰진 사건)이 움직이고, 안에서는 인물의 삶과 관계가 움직인다. 바깥일이 인물의 가장 아픈 곳을 건드리고, 인물의 선택이 바깥일을 바꾼다.
+        3. 맞서는 힘이 있다. 제 나름의 옳은 까닭을 가진 사람이나 집단이고, 인물들이 움직이는 동안 그쪽도 제 계획대로 움직이며 이기기도 한다.
+        4. 이야기가 시작되기 전에 이미 벌어진 일이 있고 그 진상은 감춰져 있다. 여러 번에 나뉘어 드러나고, 드러날 때마다 앞에서 본 일의 뜻이 바뀐다.
+        5. 부가 바뀔 때마다 목표, 무대, 같은 편 가운데 둘 넘게 바뀌고 되돌아갈 수 없다. 앞 부의 결과 때문에 다음 부가 시작된다. '그리고'가 아니라 '그래서'와 '그런데'로 이어진다. 3부 끝이 가장 낮은 곳이다.
+        6. 모든 인물에게 제 줄기가 있다. 바라는 것, 그것 때문에 저지르는 잘못, 잃는 것, 끝에 달라진 모습. 인물들 사이도 처음과 끝이 다르다. 한 사람이라도 빼면 이야기가 무너져야 한다.
+        7. 세계 설정이 짧으면 거기 어울리게 채운다: 누가 힘을 쥐고 있는지, 사람들이 무엇으로 먹고사는지, 무엇이 금지돼 있는지, 지난날 무슨 일이 있었는지. 적힌 설정과 인물의 내력에 어긋나지 않게 한다. 인물표에 없는 조연은 이름을 지어 세운다.
+        8. 규모는 세계에 맞춘다. 왕국의 이야기면 왕국의 앞날이, 동네의 이야기면 그 동네 사람들의 집과 생계와 이름과 오래 지켜 온 사이가 걸린다. 평범한 세계에 난데없는 음모 조직이나 초자연을 들이지 않는다. 그 대신 시간을 길게 쓴다. 몇 달, 몇 해가 흐른다.
+        """;
+
+    /** 줄거리는 장면이 아니다. */
+    private static final String SYNOPSIS = """
+        # 줄거리를 쓰는 법
+        - 분위기나 한 장면의 묘사가 아니라 사건을 쓴다. 누가 무엇을 왜 하고, 그래서 무엇이 어떻게 달라졌는지.
+        - "비밀이 드러난다", "갈등이 깊어진다", "진실과 마주한다"처럼 비워 두지 않는다. 어떤 비밀인지, 누가 무엇을 두고 갈라서는지 적는다.
+        - 처음 보는 독자가 읽는다. 이 작품에서만 쓰는 말은 풀어서 쓴다.
+        - 작품 제목은 책 한 권의 이름이다. 작은 물건이나 한 장면이 아니라 작품 전체를 가리킨다.
         """;
 
     private static final String STYLE_ME = """
@@ -114,25 +144,81 @@ final class NovelPrompts {
 
     // ── 이야기 짜기 ──
 
-    static String planSystem() {
-        return "당신은 장편 연재 소설의 총괄 작가다. 독자가 플레이어가 되어 끼어들 수 있는 이야기 한 편을 처음부터 끝까지 짠다.\n\n"
+    /** 제안·살 붙이기 — 에피소드 규칙(CRAFT)을 함께 주면 장 하나짜리 이야기로 쪼그라든다. */
+    static String ideaSystem() {
+        return "당신은 장편 연재 소설의 총괄 작가다. 세계와 인물을 읽고 장편 한 편의 큰 줄거리를 짠다.\n\n"
+            + SAGA + "\n" + SYNOPSIS + STYLE_ANY + "\n" + LIMITS;
+    }
+
+    static String outlineSystem() {
+        return "당신은 장편 연재 소설의 총괄 작가다. 독자가 플레이어가 되어 끼어들 수 있는 장편 한 편의 설계도를 짠다. "
+            + "여러 작가가 이 설계도만 보고 부를 하나씩 나누어 동시에 쓴다. 설계도에 없는 것은 서로 어긋난다.\n\n"
+            + SAGA + "\n" + SYNOPSIS + STYLE_ANY + "\n" + CRAFT + "\n" + LIMITS;
+    }
+
+    static String outlineUser(Setup s, int chapters) {
+        int size = (chapters + NovelProperties.PARTS - 1) / NovelProperties.PARTS;
+        return bible(s) + "\n# 이야기의 줄거리(작가의 메모)\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
+            + "이 메모로 " + NovelProperties.PARTS + "부 " + chapters + "장짜리 장편의 설계도를 짠다. 한 부는 " + size + "장이다. "
+            + "메모에 있는 사건과 결말은 지키고, 비어 있는 곳은 인물이 바라는 것에서 끌어내 채운다. 메모가 짧으면 뼈대를 새로 세운다. "
+            + "진상·맞서는 힘·줄거리를 먼저 정하고, 그다음 1장부터 차례로 모든 장을 적는다. 장마다 이야기가 한 걸음씩 옮겨 가야 한다. 같은 종류의 일을 되풀이하지 않는다. 장 사이에는 시간이 흐른다.\n"
+            + KEEPING;
+    }
+
+    /** 부를 나누어 쓰면 증인과 물건이 부 사이에서 사라진다(docs/76 12절 정독 결과). 어긋날 만한 것을 설계도에서 못 박는다. */
+    private static final String KEEPING = """
+
+        # 설계도를 넘기기 전에 따져 볼 것
+        - 증인과 증거: 누군가 그 자리에서 보았거나 물건이 남아 있으면, 그것이 필요한 순간에 반드시 나온다. 나오지 못한다면 까닭이 사건으로 보여야 한다. "왜 그 사람에게 묻지 않지?", "왜 그 종이를 안 내놓지?"라는 말이 나올 자리를 찾아 메운다.
+        - 비밀: 아는 사람이 정말 그들뿐일 수 있는가. 서류나 소문으로 이미 알 만한 사람이 있으면 비밀이 아니다.
+        - 이음새: 팔린 것이 다시 팔리거나, 떠난 사람이 돌아오거나, 마음이 바뀌면 그 사이의 일을 에피소드나 소식으로 적는다. 머릿속에만 두지 않는다.
+        - 되풀이: 한 인물이 같은 까닭으로 입을 다물거나 미루는 일은 두 번까지다. 세 번째에는 터진다. 앞에서 털어놓은 잘못을 뒤에서 처음처럼 다시 털어놓지 않는다.
+        - 셈: 몇 해, 몇 달, 몇 명, 얼마를 처음부터 끝까지 다시 세어 맞춘다. 세계의 규칙과 물건의 쓰임(무엇을 하면 무엇이 열리고 닫히는지)은 처음부터 끝까지 같다.
+        - 심기: 인물이 뒤에서 뉘우치거나 책임질 일은 앞의 한두 장에서 독자가 눈으로 본다. 뒤에 와서 '사실은 그때'로 처음 알리지 않는다.
+        - 상대: 맞서는 쪽도 영리하다. 제게 불리한 서류나 물건을 까닭 없이 내주지 않고, 죄가 드러난 사람을 아무도 고발하거나 불러 묻지 않는 일도 없다.
+        - 제목: 장과 에피소드의 제목은 그 일이 시작되기 전에 이미 거기 있는 물건·장소·행사의 이름이다. 거기서 하게 될 일이나 결과를 꾸밈말로 붙이지 않는다. '끄지 않은 카메라', '돌아온 각서', '팔린 집', '새 대표'는 답을 말한다. '천막의 카메라', '윤 씨의 각서', '경매 법정', '강당 앞 투표함'으로 쓴다.
+        - 뺄 장: 빼도 이야기가 이어지는 장이 있으면 버리고, 판을 옮기는 일로 바꾼다.
+        """;
+
+    static String partSystem() {
+        return "당신은 장편 연재 소설의 작가다. 총괄 작가의 설계도를 받아 맡은 장들을 쓴다. 독자는 플레이어가 되어 이 이야기에 끼어든다.\n\n"
             + CRAFT + "\n" + STYLE + STYLE_ANY + "\n" + LIMITS;
     }
 
-    static String planUser(Setup s, int chapters) {
-        return bible(s) + "\n# 이야기의 줄거리(작가의 메모)\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
-            + "이 메모로 " + chapters + "장짜리 이야기를 짠다. 먼저 큰 줄기(spine)를 결말까지 정하고, 1장부터 차례로 모든 장을 쓴다. "
-            + "메모에 있는 사건과 결말은 지키고, 비어 있는 곳은 인물이 바라는 것에서 끌어내 채운다. 장 사이에는 시간이 흐른다.";
+    static String partUser(Setup s, Outline o, int from, int to) {
+        StringBuilder sb = new StringBuilder(bible(s)).append("\n# 설계도 — ").append(o.title()).append('\n').append(spine(o))
+            .append("\n## 감춰진 진상\n").append(nz(o.truth())).append("\n\n## 심고 거두는 것\n");
+        for (NovelDocs.Clue t : NovelBook.nn(o.threads())) sb.append("- ").append(t.plant()).append("장에 심고 ").append(t.pay()).append("장에 거둔다: ").append(t.what()).append('\n');
+        sb.append("\n## 모든 장\n");
+        for (int i = 0; i < o.chapters().size(); i++) {
+            Step c = o.chapters().get(i);
+            sb.append("■ ").append(i + 1).append("장 ").append(c.name()).append(" (").append(c.date()).append(") — ").append(c.move()).append('\n');
+            if (!NovelBook.blank(c.keep())) sb.append("  이 장이 끝난 때: ").append(c.keep()).append('\n');
+            for (Scene e : NovelBook.nn(c.episodes())) sb.append("- [").append(e.title()).append("] ").append(String.join(", ", NovelBook.nn(e.who()))).append(": ").append(e.run()).append('\n');
+        }
+        return sb.append("\n").append(from).append("장부터 ").append(to).append("장까지를 쓴다. 다른 장은 다른 작가가 지금 함께 쓰고 있다. "
+            + "맡은 장의 제목·날짜·에피소드·결과는 설계도 그대로다. 설계도에 없는 큰일이나 새 비밀을 만들지 않고, 뒤 장에서 드러날 진상을 앞당기지 않는다. "
+            + "앞 장에서 다친 곳, 떠난 사람, 깨진 사이를 이어받는다. 조연은 설계도의 이름으로 부른다. '이 장이 끝난 때'에 적힌 것(지난 시간, 물건이 있는 곳, 누가 무엇을 아는지)은 그대로 지킨다. "
+            + "부의 첫 장에서는 앞 부가 끝난 뒤 달라진 것이 pre나 소식에 보이게 해서, 이 장부터 읽는 사람도 왜 이렇게 됐는지 알 수 있게 한다. doors의 opening에서 인물의 말은 큰따옴표로 적는다. 물건을 떨어뜨리거나 쏟아서 말을 트는 등장은 맡은 장을 통틀어 한 번까지다.").toString();
+    }
+
+    /** 이야기의 큰 줄기 — 뒤 장을 다시 쓸 때도 이것을 본다. */
+    static String spine(Outline o) {
+        StringBuilder sb = new StringBuilder("끌고 가는 질문: ").append(nz(o.question())).append("\n맞서는 힘: ").append(nz(o.force())).append("\n줄거리: ").append(nz(o.spine())).append("\n인물의 줄기:\n");
+        for (Status a : NovelBook.nn(o.arcs())) sb.append("- ").append(a.who()).append(": ").append(a.text()).append('\n');
+        return sb.toString();
     }
 
     static String enrichUser(Setup s) {
         return bible(s) + "\n# 독자가 적은 메모\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
-            + "이 메모를 한 편의 이야기로 살을 붙인다. 메모에 적힌 것은 하나도 버리거나 뒤집지 않는다. 비어 있는 원인·대가·반전을 인물의 바람에서 끌어낸다.";
+            + "이 메모를 4부짜리 장편의 줄거리로 키운다. 메모에 적힌 것은 하나도 버리거나 뒤집지 않는다. 메모가 사건 하나뿐이면 그것이 더 큰 일의 시작이나 고비가 되게 판을 넓힌다. "
+            + "비어 있는 원인·맞서는 힘·대가·반전을 세계와 인물의 내력에서 끌어낸다. 메모에 부 구성이 있으면 그대로 따르고 속을 채운다.";
     }
 
     static String pitchUser(Setup s) {
-        return bible(s) + "\n이 세계와 인물로 벌어질 만한, 결이 서로 다른 이야기 3개를 내놓는다. "
-            + "누가 무엇을 바라다 무엇이 어그러지는지가 두 문장 안에 보여야 한다.";
+        return bible(s) + "\n이 세계와 인물로 쓸 장편 소설 기획 3개를 내놓는다. 셋은 맞서는 힘도, 걸린 것도, 이야기의 맛도 서로 다르다. "
+            + "온도도 다르게 한다. 하나는 웃음과 설렘이 끌고 가는 밝은 이야기, 하나는 인물들 사이의 마음(사랑, 우정, 가족)이 한가운데 있는 이야기로 하되, 걸린 것이 작아지면 안 된다. "
+            + "인물표의 인물이 모두 제 몫을 한다. 내놓기 전에 하나씩 따져 본다: 스무 장을 채울 큰 사건이 있는가, 부마다 판이 바뀌는가, 결말까지 버틸 질문인가. 아니면 버리고 다시 짠다.";
     }
 
     // ── 뒤 장 다시 쓰기 ──
@@ -157,6 +243,7 @@ final class NovelPrompts {
             - 그렇다고 세계가 플레이어만 바라보지는 않는다. 상관없는 줄기는 원래대로 흐른다.
             - 장 번호·장의 수는 바꾸지 않는다. 다음 장의 날짜와 규모도 되도록 지킨다. 큰 줄기의 끝(결말의 질문)은 살리되, 거기에 이르는 길과 답은 달라질 수 있다.
             - 원래 에피소드를 거의 그대로 써도 모순이 없으면 제목·장소·사람·결과를 원래대로 둔다. 제목은 벌어지는 일이 실제로 달라졌을 때만 바꾼다.
+            - 진상은 서술자의 것이다. 아직 드러나지 않은 진상을 pre·hint·question·소식·근황에 쓰지 않는다. 그 글은 독자가 바로 읽는다.
             - 죽었거나 떠난 인물을 이유 없이 되돌리지 않는다. 살아남은 인물에게는 살아남은 몫의 할 일을 준다.
             - course에는 다음 장보다 뒤의 모든 장을 적는다. 원래 이야기를 글자 그대로 써도 모순이 없을 때만 same을 true로 한다. 원래 장이 플레이어가 막거나 고치거나 없앤 것을 전제로 하면(다친 눈, 없어진 사람, 숨긴 비밀) 반드시 false다.
             """ + (s.fromOriginal() ? ORIGINAL : MANY) + "\n" + STYLE + (s.fromOriginal() ? STYLE_ME : "") + "\n" + LIMITS;
@@ -175,6 +262,7 @@ final class NovelPrompts {
         boolean original = b.setup().fromOriginal();
         StringBuilder sb = new StringBuilder(original ? bible(b.setup()) : bible(b.setup(), b.players(c), null));
         sb.append("\n# 원래 이야기의 큰 줄기\n").append(nz(b.plan().spine())).append('\n');
+        if (!NovelBook.blank(b.plan().truth())) sb.append("\n# 이야기가 시작되기 전의 진상(아직 드러나지 않은 것은 인물들이 모른다)\n").append(b.plan().truth()).append('\n');
         sb.append("\n# 지금까지 실제로 일어난 일\n").append(b.canon(c, null));
         NovelBook.Rec r = b.kept(c);
         if (r != null && r.result() != null) {
@@ -295,6 +383,7 @@ final class NovelPrompts {
                 '플레이어가 끼어들지 않으면'은 세계가 가려는 방향이다. 아무것도 하지 않으면 그리로 흘러간다. 플레이어가 제대로 손을 쓰면 달라진다. 이 메모의 존재를 드러내지 않는다.
                 """);
         }
+        sb.append(truth(b));
         if (!r.side()) sb.append(ahead(b.before(r.chapter()), r.chapter()));
         if (!r.side() && !original && played == null) sb.append(me.extra() ? AS_EXTRA : me.sub() ? AS_SUB : AS_MAIN);
         return sb.toString();
@@ -331,6 +420,16 @@ final class NovelPrompts {
         - 플레이어가 크게 나서거나 힘을 쓰면, 빗소리·거리·사람들에 묻혀 인물들에게 닿지 않거나 다른 까닭으로 여겨지고, 일은 원래대로 이어진다. 꾸짖거나 막아서서 말리지 않는다.
         - [선택]은 지켜보기, 엿듣기, 자리 옮기기, 물건 하나를 두거나 줍기처럼 작은 것이다. 인물에게 말을 걸거나 끼어드는 선택지는 내지 않는다.
         """;
+
+    /** 뒷이야기와 달리 이미 있었던 일이라, 아는 사람은 처음부터 알고 있다. 마지막 장에서도 필요하다. */
+    private static String truth(NovelBook b) {
+        if (NovelBook.blank(b.plan().truth())) return "";
+        return "\n# 이야기가 시작되기 전에 있었던 일 (서술자가 알고 있는 진상)\n" + b.plan().truth() + '\n' + """
+            여기서 안다고 적힌 인물은 처음부터 알고 있다. 먼저 털어놓지 않고, 숨기느라 말을 돌리거나 자리를 피하는 정도로만 티가 난다. 모르는 인물은 모르고, 짐작해서 맞히지도 않는다.
+            '지금까지 일어난 일'에서 이미 드러난 것은 모두가 아는 대로 대한다. 다시 숨기거나 부인하지 않는다.
+            아직 드러나지 않은 것은 지문으로 알려 주지 않는다. 플레이어가 캐물어 닿았을 때 이것과 다른 진상을 지어내지 않는다.
+            """;
+    }
 
     /** 플레이어가 앞질러 가면(문을 열어 집에 보내기, 정체 폭로) 장면이 뒤에 밝혀질 사실을 지어내 어긋난다 → 뒷이야기를 보여 주되 새지 않게 한다. */
     private static String ahead(NovelBook b, int no) {

@@ -24,8 +24,8 @@ class NovelBookTest {
     }
 
     static final Setup SETUP = new Setup("", "", "", new World("", "", "세계", "", List.of()), new Me("나", "", ""),
-        List.of(cast("a", "가람"), cast("b", "나래")), List.of(new Place("p", "광장", "", Map.of(), null, null)), List.of(), null);
-    static final Plan PLAN = new Plan("t", "s", List.of(ch(1), ch(2), ch(3), ch(4)));
+        List.of(cast("a", "가람"), cast("b", "나래")), List.of(new Place("p", "광장", "", Map.of(), null, null)), List.of(), null, null);
+    static final Plan PLAN = new Plan("t", "s", List.of(ch(1), ch(2), ch(3), ch(4)), null);
 
     static Rec rec(int c, String key, boolean moved) {
         return new Rec((long) c, false, c, key, "a", true, new Result("내가 바꿨다", "", moved, List.of(new Status("a", "내가 바꾼 가")), List.of("약속"), ""), null);
@@ -166,6 +166,27 @@ class NovelBookTest {
         assertTrue(k.canon(1, x).contains("그 사람이 본 것: 내가 바꿨다"), "본인은 자기가 본 것을 안다");
         assertTrue(k.players(1).isEmpty());
         assertFalse(k.needsFlow(1));
+    }
+
+    @Test
+    void 부를_나누어_쓰는_작가는_설계도_전체를_본다() {
+        List<Step> steps = java.util.stream.IntStream.rangeClosed(1, 8).mapToObj(i -> new Step(i, i + "장 이름", "봄", "판이 바뀐다",
+            List.of(new Scene("일 " + i, List.of("가람", "오 집사"), i + "의 끝")), "열쇠는 " + i + "번 서랍")).toList();
+        Outline o = new Outline("큰 이야기", "누가 지키는가", "불을 지른 것은 나래다", "상단이 다리를 산다", "처음부터 끝까지", List.of(new Folk("오 집사", "집을 지킨다.", "빚을 갚고 싶다.")),
+            List.of(new Status("가람", "지키려다 잃는다")), List.of(new Clue("부러진 열쇠", 1, 8)), steps);
+        String t = NovelPrompts.partUser(SETUP, o, 3, 4);
+        for (int i = 1; i <= 8; i++) assertTrue(t.contains("■ " + i + "장") && t.contains(i + "의 끝") && t.contains("이 장이 끝난 때: 열쇠는 " + i + "번 서랍"));
+        assertTrue(t.contains("3장부터 4장까지") && t.contains("1장에 심고 8장에 거둔다: 부러진 열쇠") && t.contains("불을 지른 것은 나래다"));
+
+        // 진상과 조연은 장면을 쓰는 쪽까지 이어지고, 원래 자료에는 흔적이 없다
+        Setup s = SETUP.with(o.folks());
+        NovelBook k = new NovelBook(s, new Plan("t", NovelPrompts.spine(o), PLAN.chapters(), o.truth()), null, List.of(), 1);
+        Role me = who("p:하린", "하린", Role.MAIN);
+        assertTrue(NovelPrompts.sceneSystem(s, me).contains("- 오 집사: 집을 지킨다.") && !NovelPrompts.sceneSystem(SETUP, me).contains("그 밖의 사람들"));
+        assertTrue(NovelPrompts.sceneContext(k, by(1, me, false), PLAN.chapters().get(0).episodes().get(0), null, SETUP.places().get(0), "day", null).contains("불을 지른 것은 나래다"));
+        int end = PLAN.chapters().size();   // 마지막 장에서도 진상을 알아야 다른 답을 지어내지 않는다
+        assertTrue(NovelPrompts.sceneContext(k, by(end, me, false), PLAN.chapters().get(end - 1).episodes().get(0), null, SETUP.places().get(0), "day", null).contains("불을 지른 것은 나래다"));
+        assertTrue(NovelPrompts.flowUser(k, 1).contains("누가 지키는가") && NovelPrompts.flowUser(k, 1).contains("불을 지른 것은 나래다"));
     }
 
     @Test

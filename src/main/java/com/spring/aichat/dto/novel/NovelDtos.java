@@ -10,7 +10,8 @@ public final class NovelDtos {
     private NovelDtos() {}
 
     // ── 요청 ──
-    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, String line, String meName) {}
+    /** ticket: 누를 때마다 새로 만드는 번호. 끊겨서 다시 물을 때 같은 번호를 보내면 쓰던 것을 이어받는다. */
+    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, String line, String meName, String ticket) {}
     public record MakeRequest(String worldKind, String worldRef, List<Long> characterIds, String title, String line, String blurb,
                               String meName, String meRole, List<Want> wants) {}
     /** as: 누구로("p:페르소나 id" | "s" 작품에 적힌 사람 | "c:인물 key"). 비면 작품에 적힌 사람이 주연으로 들어간다. weight: MAIN|SUB|EXTRA */
@@ -28,8 +29,12 @@ public final class NovelDtos {
 
     // ── 초안 ──
     public record Want(String who, String want) {}
-    public record Enriched(String title, String blurb, String rich, String meRole, List<Want> wants) {}
-    public record Pitch(String t, String s, String tag, String why) {}
+    /** 부(部) 하나. 제안에서는 text가 한두 문장, 살을 붙인 뒤에는 그 부의 줄거리다. */
+    public record Part(String name, String text) {}
+    /** rich: parts를 이어 붙인 전체 줄거리(유저가 고칠 수 있다). teaser: 결말을 가린 부별 한 줄. */
+    public record Enriched(String title, String blurb, String rich, String meRole, List<Want> wants, List<Part> teaser) {}
+    /** q: 작품을 끌고 가는 질문. parts의 마지막은 결말을 말하지 않는다. */
+    public record Pitch(String t, String s, String q, List<Part> parts, String tag, String why) {}
     public record Pitches(List<Pitch> pitches) {}
 
     // ── 들어가기 ──

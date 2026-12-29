@@ -107,7 +107,7 @@ public class NovelCastingService {
         if (picked.isEmpty()) throw new BusinessException(ErrorCode.BAD_REQUEST, "함께할 인물을 골라 주세요.");
         List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants)).toList();
         String name = first(meName, u.getNickname());
-        return new Setup(line, blurb, "", world, new Me(name, first(meRole, "이 세계에 막 발을 들인 사람"), ""), cast, places, List.of(), null);
+        return new Setup(line, blurb, "", world, new Me(name, first(meRole, "이 세계에 막 발을 들인 사람"), ""), cast, places, List.of(), null, null);
     }
 
     private static Cast cast(Character c, List<Want> wants) {
