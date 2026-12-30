@@ -30,6 +30,11 @@ spring:
           naver:
             redirect-uri: https://api.lucid-chat.com/login/oauth2/code/naver
 
+# [docs/78] 채팅 모더레이션 게이트 — 운영은 기록 상태(막지 않음). 끄려면 MODERATION_GATE_MODE=OFF
+moderation:
+  gate:
+    mode: ${MODERATION_GATE_MODE:RECORD}
+
 auth:
   oauth2:
     success-redirect: https://lucid-chat.com/oauth2/success

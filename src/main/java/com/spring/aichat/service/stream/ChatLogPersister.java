@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.spring.aichat.domain.chat.ChatLogDeadletter;
 import com.spring.aichat.domain.chat.ChatLogDeadletterRepository;
 import com.spring.aichat.domain.chat.ChatLogDocument;
+import com.spring.aichat.service.moderation.gate.ModerationGateRecorder;
 import com.spring.aichat.domain.chat.ChatLogMongoRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,19 +42,24 @@ public class ChatLogPersister {
     private final ChatLogMongoRepository chatLogRepository;
     private final ChatLogDeadletterRepository deadletterRepository;
     private final ObjectMapper objectMapper;
+    /** [docs/78] 저장된 모델 답을 뒤에서 검사해 점수만 남긴다. 대화 흐름에 영향이 없다. */
+    private final ModerationGateRecorder moderationGate;
 
     /**
      * 재시도와 데드레터 fallback을 포함한 안전한 저장.
      *
+     * @param turn 이 답을 만든 턴의 시크릿 여부와 유저 글 — 검사기가 방의 현재 상태로 추측하지 않게 호출부가 넘긴다.
      * @return 저장된 문서. 모든 재시도 실패 시 null. 호출자는 null 체크로 alert 발행.
      */
-    public ChatLogDocument saveWithRetry(ChatLogDocument doc) {
+    public ChatLogDocument saveWithRetry(ChatLogDocument doc, ModerationGateRecorder.Turn turn) {
         Exception lastException = null;
         long backoff = INITIAL_BACKOFF_MS;
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                return chatLogRepository.save(doc);
+                ChatLogDocument saved = chatLogRepository.save(doc);
+                moderationGate.observe(saved, turn);   // 예외를 던지지 않고 바로 돌아온다
+                return saved;
             } catch (RuntimeException e) {
                 lastException = e;
                 log.warn("[CHAT-LOG] save failed | attempt={}/{} | roomId={} | err={}",

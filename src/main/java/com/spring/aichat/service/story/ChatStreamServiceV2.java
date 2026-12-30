@@ -333,7 +333,8 @@ public class ChatStreamServiceV2 {
             committed = true;
 
             // ── 9. MongoDB ASSISTANT 저장 ──
-            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas);
+            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas,
+                new com.spring.aichat.service.moderation.gate.ModerationGateRecorder.Turn(effectiveSecretMode, savedUserLogId, userMessage));
             cacheService.evictRoomInfo(roomId);
 
             // ── 10. 오프스크린 알림 처리 ── [docs/73] 가정 방은 알림을 만들지 않는다(가정 속 문자가 본편처럼 뜨면 안 된다)
@@ -498,7 +499,8 @@ public class ChatStreamServiceV2 {
             }
 
             // ── ASSISTANT(오프닝) 영속 + 스트리밍 ──
-            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas);
+            String assistantLogId = persistAssistantLog(roomId, parsed, statDeltas,
+                com.spring.aichat.service.moderation.gate.ModerationGateRecorder.Turn.withoutUserText(effectiveSecretMode));
             cacheService.evictRoomInfo(roomId);
 
             if (!simRoom) processOffscreenNotifications(room, parsed);   // [docs/73] 가정 방은 알림 없음
@@ -1521,7 +1523,8 @@ public class ChatStreamServiceV2 {
     }
 
     private String persistAssistantLog(Long roomId, ParsedV2Result parsed,
-                                       java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas) {
+                                       java.util.List<com.spring.aichat.domain.chat.TurnStatDelta> statDeltas,
+                                       com.spring.aichat.service.moderation.gate.ModerationGateRecorder.Turn gateTurn) {
         AiJsonOutputV2.SceneV2 lastScene = parsed.aiOutput().lastScene();
         String innerThought = lastScene != null ? lastScene.innerThought() : null;
         if (innerThought != null && innerThought.isBlank()) innerThought = null;
@@ -1537,7 +1540,7 @@ public class ChatStreamServiceV2 {
             roomId, parsed.cleanJson(), parsed.combinedContent(),
             parsed.lastEmotion(), null, innerThought, parsed.scenesJson(), dialogueOptionsJson);
         doc.attachStatDeltas(statDeltas);   // [docs/70 M-15]
-        ChatLogDocument saved = chatLogPersister.saveWithRetry(doc);
+        ChatLogDocument saved = chatLogPersister.saveWithRetry(doc, gateTurn);
         if (saved != null) return saved.getId();
 
         log.error("⚠️ [V2-CHAT-LOG] ASSISTANT_LOG_PERSIST_FAILED | roomId={}", roomId);

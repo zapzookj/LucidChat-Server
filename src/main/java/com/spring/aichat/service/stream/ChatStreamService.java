@@ -395,7 +395,8 @@ public class ChatStreamService {
                 roomId, parsed.cleanJson(), parsed.combinedDialogue(),
                 parsed.mainEmotion(), null, innerThoughtToSave, parsed.scenesJson());
             assistantLog.attachStatDeltas(statDeltaRef.get());   // [docs/70 M-15] 이 턴에 실제로 바뀐 관계 수치
-            ChatLogDocument saved = chatLogPersister.saveWithRetry(assistantLog);
+            ChatLogDocument saved = chatLogPersister.saveWithRetry(assistantLog,
+                new com.spring.aichat.service.moderation.gate.ModerationGateRecorder.Turn(effectiveSecretMode, savedUserLogId, userMessage));
             if (saved != null) {
                 assistantLogId = saved.getId();
                 hasInnerThought = saved.hasInnerThought();
@@ -651,7 +652,7 @@ public class ChatStreamService {
             }
             committed = true;   // [D-2.b] 이후 구간은 보상 면제
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, null);   // 이 경로는 스탯을 바꾸지 않는다
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, null, effectiveSecretMode);   // 이 경로는 스탯을 바꾸지 않는다
             cacheService.evictRoomInfo(roomId);
 
             sendFinalResult(emitter, response, false, assistantLogId, false, null);
@@ -791,7 +792,7 @@ public class ChatStreamService {
             }
             committed = true;   // [D-2.b] 이후 구간은 보상 면제
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get());
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get(), effectiveSecretMode);
             cacheService.evictRoomInfo(roomId);
 
             //   // ★ [Phase 5.5-Illust] 시간 넘기기에서도 장소 전환 가능 ★
@@ -1178,13 +1179,14 @@ public class ChatStreamService {
      * — §2-6대로 구 2-인자 오버로드는 남기지 않는다(컴파일러가 호출부를 전수로 드러내야 한다).
      */
     private String saveAssistantLog(Long roomId, ChatMode mode, ParsedLlmResult parsed,
-                                    List<TurnStatDelta> statDeltas) {
+                                    List<TurnStatDelta> statDeltas, boolean effectiveSecretMode) {
         String inner = ChatModePolicy.supportsInnerThought(mode) ? parsed.innerThought() : null;
         ChatLogDocument doc = ChatLogDocument.assistantWithThought(
             roomId, parsed.cleanJson(), parsed.combinedDialogue(),
             parsed.mainEmotion(), null, inner, parsed.scenesJson());
         doc.attachStatDeltas(statDeltas);   // [docs/70 M-15]
-        ChatLogDocument saved = chatLogPersister.saveWithRetry(doc);
+        ChatLogDocument saved = chatLogPersister.saveWithRetry(doc,
+            com.spring.aichat.service.moderation.gate.ModerationGateRecorder.Turn.withoutUserText(effectiveSecretMode));
         if (saved != null) return saved.getId();
 
         log.error("⚠️ [CHAT-LOG] ASSISTANT_LOG_PERSIST_FAILED — deadlettered | roomId={} | mode={}",
@@ -1923,7 +1925,7 @@ public class ChatStreamService {
             // [Phase 6-Illust] illustration_scene_hint 영속화
             applyParsedToRoom(roomId, parsed);
 
-            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get());
+            String assistantLogId = saveAssistantLog(roomId, jpa.room().getChatMode(), parsed, statDeltaRef.get(), effectiveSecretMode);
             cacheService.evictRoomInfo(roomId);
 
             sendFinalResult(emitter, response, false, assistantLogId, false, locationTransition);
