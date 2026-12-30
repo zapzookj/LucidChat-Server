@@ -936,7 +936,8 @@ public class NovelService {
         if (s.isKept()) throw conflict("이미 남긴 장면이에요.");
         if (known != null && known != s.getTurn()) throw conflict("그사이 이야기가 더 이어졌어요. 이어진 곳부터 보여 드릴게요.");
         Novel n = novels.findById(s.getNovelId()).orElseThrow();
-        NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(n.getId()));
+        List<NovelScene> list = scenes.findByNovelIdOrderByIdAsc(n.getId());
+        NovelBook b = book(n, list);
         List<Msg> before = msgs(s);
         boolean opening = before.isEmpty();
         if (!opening && said.isEmpty()) throw bad("할 말이나 행동을 적어 주세요.");
@@ -948,7 +949,7 @@ public class NovelService {
         Role me = b.role(rec(s));
         Door d = e == null || s.getDoor() == null ? null : e.doors().get(Math.min(s.getDoor(), e.doors().size() - 1));
         List<String> system = List.of(NovelPrompts.sceneSystem(b.setup(), me),
-            NovelPrompts.sceneContext(b, rec(s), e, d, place(b.setup(), s.getPlaceKey()), s.getTimeKey(), s.getWish()));
+            NovelPrompts.sceneContext(b, rec(s), e, d, place(b.setup(), s.getPlaceKey()), s.getTimeKey(), s.getWish(), talks(b, list, s, e, me)));
         List<Turn> ts = new ArrayList<>();
         ts.add(new Turn(true, NovelPrompts.openingCue()));
         for (Msg m : before) ts.add("me".equals(m.role()) ? new Turn(true, player(m.text())) : new Turn(false, m.text()));
@@ -957,11 +958,27 @@ public class NovelService {
             boolean small = s.isSide() || e != null && e.small();
             int soft = props.softTurns() + (e != null && Episode.BIG.equals(e.size()) ? 2 : 0);   // 큰 장면은 조금 더 길게 끈다
             String cue = NovelPrompts.turnCue(me, small, turn, soft, props.maxTurns(), s.isSettled());
-            ts.add(new Turn(true, player(said) + (cue.isEmpty() ? "" : "\n\n" + cue)));
+            ts.add(new Turn(true, player(said) + (cue.isEmpty() ? "" : "\n\n" + cue) + (me.extra() ? "" : "\n\n" + NovelPrompts.RECALL)));
         }
         // 플레이어가 맡은 인물은 대본에서 말하지 않는다
         List<Cast> cast = b.setup().cast().stream().filter(c -> !c.key().equals(me.castKey())).toList();
         return new TurnIn(cast, b.setup().fromOriginal() ? Set.of() : NovelScript.names(me.name(), me.castKey()), system, ts, before, opening, turn, charge, NovelViews.bonds(b, rec(s), before));
+    }
+
+    /** 같은 사람으로 함께한 앞 장면 가운데, 이 자리의 인물이 말했던 장면의 대화. */
+    private String talks(NovelBook b, List<NovelScene> list, NovelScene now, Episode e, Role me) {
+        List<String> here = e != null ? e.who() : now.getWhoKey() == null ? List.of() : List.of(now.getWhoKey());
+        List<NovelPrompts.Talk> past = new ArrayList<>();
+        for (NovelScene x : list) {
+            Role by = b.role(rec(x));
+            if (!x.isKept() || x.getId().equals(now.getId()) || by.extra() || !by.same(me)) continue;
+            List<Msg> log = msgs(x);
+            Set<String> who = new java.util.LinkedHashSet<>();
+            for (Msg m : log) for (Beat t : NovelBook.nn(m.beats())) if (!NovelBook.blank(t.who())) who.add(t.who());
+            Episode was = x.isEpisode() ? NovelBook.episode(b.chapter(x.getChapterNo()), x.getEpisodeKey()) : null;
+            past.add(new NovelPrompts.Talk(x.getChapterNo(), was == null ? "막간" : was.title(), who, log));
+        }
+        return NovelPrompts.talks(b, past, here);
     }
 
     private static String player(String said) { return "<player>" + said + "</player>"; }

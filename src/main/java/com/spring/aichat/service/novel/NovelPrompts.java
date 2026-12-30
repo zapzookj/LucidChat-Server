@@ -385,6 +385,7 @@ final class NovelPrompts {
             """ + KEPT + """
             - 세계의 상식을 넘는 일을 본 사람은 그냥 넘기지 않는다. 두려워하거나, 찾거나, 숨기거나, 기대려 한다. 적어도 한 사람의 행동이나 소식 하나에 드러나야 한다. 다만 모든 줄기를 그 이야기로 채우지는 않는다.
             - 그렇다고 세계가 플레이어만 바라보지는 않는다. 상관없는 줄기는 원래대로 흐른다.
+            - 원래 글을 살려 쓸 때는 문장마다 실제로 일어난 일과 맞춰 본다. 누가 했는지, 누가 살고 죽었는지, 물건이 누구에게 있는지, 까닭이 무엇인지가 원래대로 남아 있으면 고친다(예: 스승이 제 손으로 벌한 제자를 '사라진 제자'로 쓰지 않는다). 인물이 이미 겪은 일을 모르거나 처음 보는 것처럼 쓰지 않는다.
             - 장 번호·장의 수는 바꾸지 않는다. 다음 장의 날짜와 규모도 되도록 지킨다. 큰 줄기의 끝(결말의 질문)은 살리되, 거기에 이르는 길과 답은 달라질 수 있다.
             - 원래 에피소드를 거의 그대로 써도 모순이 없으면 제목·장소·사람·결과를 원래대로 둔다. 제목은 벌어지는 일이 실제로 달라졌을 때만 바꾼다.
             - 진상은 서술자의 것이다. 아직 드러나지 않은 진상을 pre·hint·question·소식·근황에 쓰지 않는다. 그 글은 독자가 바로 읽는다.
@@ -462,7 +463,8 @@ final class NovelPrompts {
             5. 인물은 자기가 보고 들은 것만 안다. 조금 전 다른 곳에서 벌어진 일이나 정해진 호칭은 전해 들을 틈이 없었으면 모른다. 처음 보는 얼굴은 겉모습이나 들은 소문으로 짐작할 뿐이다. 누구의 칭호이고 누구의 과거인지 인물표대로 가려 쓴다. '숨기는 것'은 스스로 먼저 털어놓지 않는다. 플레이어가 단서를 쥐고 파고들 때 조금씩 드러난다.
             6. 플레이어의 시도가 말이 되면 통한다. 무리하면 대가를 치른다. 소개에 없는 힘으로 세계의 규칙을 넘는 일은 일어나지 않는다. 실패도 이야기로 이어진다.
                소개에 적힌 힘을 쓰면 적힌 만큼 그대로 이루어진다. 빗나가게 하거나, 막은 위험을 바로 다른 위험으로 바꿔 끼우지 않는다. 그럴 때 긴장은 힘이 통하느냐가 아니라 힘으로 풀리지 않는 것에서 나온다: 본 사람들의 반응, 고마움과 두려움, 인물이 스스로 골라야 하는 일.
-            7. 앞에서 한 약속, 다친 곳, 건넨 물건을 기억하고 써먹는다.
+            7. 앞에서 한 약속, 다친 곳, 건넨 물건, 진 빚을 기억하고 써먹는다. 함께 겪은 일을 처음 보는 일처럼 대하지 않는다. 지난 일을 입에 올릴 때는 '지금까지 일어난 일'과 맞춰 보고, 누가 했는지와 왜 그랬는지를 바꿔 말하지 않는다.
+               플레이어를 부르는 말과 높임말·반말은 '이 자리의 사람들과 전에 나눈 말'에서 쓰던 대로 이어 간다. 바뀌면 바뀐 까닭이 장면에 보인다. 인물표에 말투가 정해져 있으면 인물표가 먼저다.
             8. 말투는 인물마다 뚜렷이 다르다. '말투 예'의 결을 따르되 그 문장을 그대로 쓰지 않는다.
             9. 상황에 이미 적힌 시한이 아니면 종소리, 셋 세기, 마감, 다가오는 발소리로 긴장을 만들지 않는다. 플레이어에게 '지금 정하라'고 거듭 다그치지 않는다. 긴장은 인물이 바라는 것과 감추는 것에서 나온다.
             10. 인물표에 적힌 버릇은 한 장면에 한 번이면 넉넉하다. 멎는다, 굳는다, 한참 내려다본다를 되풀이하지 않는다. 장면을 용서·약속·물건 건네기로 곱게 닫지 않아도 된다. 어긋난 채로 끝나도 좋다.
@@ -524,6 +526,11 @@ final class NovelPrompts {
 
     /** 이야기의 지금까지 — 장면이 이어지는 동안 바뀌지 않는다(캐시 대상). */
     static String sceneContext(NovelBook b, NovelBook.Rec r, Episode e, Door d, Place place, String time, String wish) {
+        return sceneContext(b, r, e, d, place, time, wish, "");
+    }
+
+    /** @param talks 이 자리의 사람들과 앞 장면에서 실제로 주고받은 말({@link #talks}). 줄거리만 넘기면 말투와 오간 말을 잊는다 */
+    static String sceneContext(NovelBook b, NovelBook.Rec r, Episode e, Door d, Place place, String time, String wish, String talks) {
         Role me = b.role(r);
         String played = me.castKey();
         int upto = r.side() ? r.chapter() : r.chapter() - 1;
@@ -536,6 +543,7 @@ final class NovelPrompts {
         (r.side() ? b.people(upto, true) : b.now(r.chapter(), new java.util.HashSet<>())).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
         String bonds = bonds(b, me, b.bonds(me, r.chapter(), r.side() ? Double.POSITIVE_INFINITY : b.pos(r.chapter(), r.episodeKey())));
         if (!bonds.isEmpty()) sb.append(bonds).append("인물들은 이 거리로 대한다. 여기 없는 인물은 처음 사이 그대로다.\n");
+        sb.append(talks);
         boolean original = b.setup().fromOriginal(), hero = b.setup().ofHero() && me.same(Role.of(b.setup().me()));
         sb.append(original
             ? "\n'나'가 했다고 적힌 일은 플레이어가 직접 겪은 일이다. '나'가 나오지 않는 일은 플레이어가 모른다. 인물들도 자기가 없던 자리의 일은 모른다.\n"
@@ -859,6 +867,37 @@ final class NovelPrompts {
         return sb.append("\n독자는 이 장면에서 ").append(c.name()).append("이(가) 된다. 지금 이 인물이 바라는 것과 숨기는 것을 독자에게 알려 준다. ")
             .append("인물표에 적힌 것 가운데 지금 이 때에 맞는 것만 쓴다. 몇 장인지 말하지 않고, 앞으로 벌어질 일이나 이 인물이 아직 모르는 일은 쓰지 않는다. 원하는 것이 바뀌는 인물이면 지금의 것만 쓴다.").toString();
     }
+
+    /** 앞 장면 하나의 대화. who는 그 자리에서 말한 인물의 key */
+    record Talk(int chapter, String title, java.util.Set<String> who, List<Msg> log) {}
+
+    private static final int TALKS = 16_000;
+
+    /** 지금 자리에 있는 사람이 함께했던 장면의 대화를 가까운 것부터 채워 시간 순서로 싣는다. 넘치면 오래된 쪽을 버린다. */
+    static String talks(NovelBook b, List<Talk> past, java.util.Collection<String> here) {
+        java.util.Deque<String> out = new java.util.ArrayDeque<>();
+        int left = TALKS;
+        for (int i = past.size() - 1; i >= 0 && left > 0; i--) {
+            Talk t = past.get(i);
+            if (t.who().stream().noneMatch(here::contains)) continue;
+            int from = t.log().size();
+            String text = "";
+            while (from > 0) {
+                String more = log(b.setup(), t.log().subList(from - 1, from)) + text;
+                if (more.length() > left) break;
+                text = more;
+                from--;
+            }
+            if (text.isEmpty()) break;
+            left -= text.length();
+            out.addFirst("■ " + t.chapter() + "장 ‘" + t.title() + "’ — 말한 사람: " + String.join(", ", t.who().stream().map(b::name).toList()) + (from > 0 ? " (앞부분 줄임)" : "") + '\n' + text);
+        }
+        return out.isEmpty() ? "" : "\n# 이 자리의 사람들과 전에 나눈 말 (그때 오간 그대로다. 그 자리에 없던 인물은 모른다)\n" + String.join("\n", out);
+    }
+
+    /** 플레이어의 말 바로 뒤에 붙는다 — 긴 줄거리 속의 규칙만으로는 플레이어가 짚은 지난 일을 흘려듣는다. */
+    static final String RECALL = "[기억] 플레이어의 말이나 행동, 괄호 속 글이 지난 일을 가리키는지 먼저 본다. 가리키면 '지금까지 일어난 일'과 '전에 나눈 말'에서 어느 일인지 찾는다. 그 일을 함께 겪은 인물은 바로 알아듣고, 무엇을 두고 하는 말인지 드러나게 받는다. 다른 뜻으로 넘겨짚어 나무라지 않는다. "
+        + "괄호 속 생각은 인물에게 들리지 않는다. 다만 거기 적힌 지난 일이 기록에 있으면 지문과 대사가 그 일과 어긋나지 않게 한다. 가리키는 지난 일이 없으면 억지로 꺼내지 않는다.";
 
     static String log(Setup s, List<Msg> msgs) {
         StringBuilder sb = new StringBuilder();
