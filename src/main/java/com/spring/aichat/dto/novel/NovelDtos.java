@@ -12,9 +12,14 @@ public final class NovelDtos {
     // ── 요청 ──
     /** ticket: 누를 때마다 새로 만드는 번호. 끊겨서 다시 물을 때 같은 번호를 보내면 쓰던 것을 이어받는다. */
     /** hero: 주인공. 이야기는 이 사람을 중심으로 짠다. parts: 캐릭터 id → LEAD(주연) | SUPPORT(조연). 없는 인물은 AI가 정한다. */
-    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String line, Hero hero, String ticket) {}
+    /**
+     * tone: 유저가 적은 분위기(비울 수 있다). seen: 이미 보여 준 제안. fix가 있으면 지금 줄거리(line)를 그 부탁대로 고친다 —
+     * title·blurb·question·power·meRole·wants는 그때 함께 보내는 지금 글이다.
+     */
+    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String line, Hero hero, String ticket,
+                               String tone, List<String> seen, String fix, String title, String blurb, String question, String power, String meRole, List<Want> wants) {}
     public record MakeRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String title, String line, String blurb,
-                              Hero hero, String meRole, List<Want> wants) {}
+                              Hero hero, String meRole, List<Want> wants, String tone, String question, String power) {}
     /** as: 누구로("p:페르소나 id" | "s" 작품에 적힌 사람(주인공) | "c:인물 key"). 비면 주인공으로 들어간다. 주인공은 늘 주연이다. weight: MAIN|SUB|EXTRA */
     public record SceneRequest(String episodeKey, Integer door, String as, String weight, String reason) {}
     /**
@@ -44,10 +49,16 @@ public final class NovelDtos {
     public record Want(String who, String want) {}
     /** 부(部) 하나. 제안에서는 text가 한두 문장, 살을 붙인 뒤에는 그 부의 줄거리다. */
     public record Part(String name, String text) {}
-    /** rich: parts를 이어 붙인 전체 줄거리(유저가 고칠 수 있다). teaser: 결말을 가린 부별 한 줄. */
-    public record Enriched(String title, String blurb, String rich, String meRole, List<Want> wants, List<Part> teaser) {}
+    /**
+     * rich: parts를 이어 붙인 전체 줄거리(유저가 고칠 수 있다). teaser: 결말을 가린 부별 한 줄.
+     *
+     * @param tone  유저가 적은 분위기를 이 작품에 맞게 풀어 쓴 글. 설계도와 장면이 이것을 본다
+     * @param power 분위기 때문에 주인공에게 새로 준 힘. 없으면 빈칸
+     * @param note  부탁대로 고친 것 한 문장(고칠 때만)
+     */
+    public record Enriched(String title, String blurb, String rich, String meRole, List<Want> wants, List<Part> teaser, String tone, String question, String power, String note) {}
     /** q: 작품을 끌고 가는 질문. parts의 마지막은 결말을 말하지 않는다. */
-    public record Pitch(String t, String s, String q, List<Part> parts, String tag, String why) {}
+    public record Pitch(String t, String s, String q, List<Part> parts, String tag) {}
     public record Pitches(List<Pitch> pitches) {}
 
     // ── 들어가기 ──

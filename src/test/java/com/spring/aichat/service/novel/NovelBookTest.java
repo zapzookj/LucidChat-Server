@@ -332,7 +332,7 @@ class NovelBookTest {
     @Test
     void 유저가_정한_주연과_조연은_그대로_나머지는_작가가_정한다() throws Exception {
         Setup s = with(Cast.LEAD, Cast.SUPPORT, null);
-        for (String t : List.of(NovelPrompts.pitchUser(s), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20))) {
+        for (String t : List.of(NovelPrompts.pitchUser(s, null), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20))) {
             assertTrue(t.contains("주연(독자가 정했다): 인물0\n") && t.contains("조연(독자가 정했다): 인물1\n") && t.contains("주연이나 조연으로 정한다: 인물2\n") && t.contains("바꾸지 않는다"));
         }
         assertFalse(NovelPrompts.parts(with(null, null)).contains("독자가 정했다"));
@@ -354,7 +354,7 @@ class NovelBookTest {
     @Test
     void 주인공_이야기는_주인공을_중심으로_짠다() throws Exception {
         Setup s = hero().tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람", null)));
-        for (String t : List.of(NovelPrompts.pitchUser(s), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20)))
+        for (String t : List.of(NovelPrompts.pitchUser(s, null), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20)))
             assertTrue(t.contains("# 주인공 — 플레이어가 맡는 사람\n하린 — 쫓겨난 약사") && t.contains("약방을 되찾는다") && t.contains("처음에 하린와(과)의 사이: 약방 문서를 맡아 둔 사람") && t.contains("처음 만나는 사이"));
         for (String t : List.of(NovelPrompts.outlineSystem(), NovelPrompts.partSystem(), NovelPrompts.flowSystem(s)))
             assertTrue(t.contains("주인공이 무엇을 하고, 말하고, 느끼고, 골랐는지는 쓰지 않는다") && t.contains("2. 같은 장의 에피소드는 시간 차례로"));
@@ -366,6 +366,27 @@ class NovelBookTest {
         var om = new com.fasterxml.jackson.databind.ObjectMapper();
         assertTrue(om.readValue(om.writeValueAsString(s), Setup.class).ofHero());
         assertFalse(new Setup("", "", "", null, om.readValue("{\"name\":\"나\",\"role\":\"\",\"brief\":\"\"}", Me.class), List.of(), List.of(), List.of(), null, null).ofHero());
+    }
+
+    @Test
+    void 적은_분위기는_제안부터_장면까지_실리고_세_편의_분위기를_나눠_두지_않는다() throws Exception {
+        Setup h = hero(), s = new Setup("메모", "", "압도적으로 강한 주인공", h.world(), h.me(), h.cast(), h.places(), List.of(), null, null);
+        Role me = Role.of(s.me());
+        for (String t : List.of(NovelPrompts.pitchUser(s, List.of()), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20), NovelPrompts.sceneSystem(s, me)))
+            assertTrue(t.contains("# 분위기\n압도적으로 강한 주인공\n- 이것은 이 작품이 읽히는 맛이다"));
+        assertTrue(NovelPrompts.pitchUser(s, List.of()).contains("독자가 바란 것이다") && NovelPrompts.enrichUser(s).contains("처음부터 지닌 것으로 한다"));
+        for (Setup x : List.of(h, s)) {
+            String t = NovelPrompts.pitchUser(x, List.of());
+            assertFalse(t.contains("온도") || t.contains("밝은 이야기") || t.contains("이야기의 맛도") || t.contains("이미 보여 준 기획"));
+        }
+        assertTrue(NovelPrompts.pitchUser(h, List.of()).contains("스스로 정한다") && !NovelPrompts.sceneSystem(h, me).contains("# 분위기"));
+        assertTrue(NovelPrompts.pitchUser(s, List.of("약방의 밤: 불이 난다")).contains("- 약방의 밤: 불이 난다"));
+        assertFalse(NovelPrompts.heroSystem().contains("하나는 평범한 사람") || NovelPrompts.heroSystem().contains("이야기의 맛"));
+        // 말로 고치기 — 지금 글과 부탁이 함께 간다
+        String f = NovelPrompts.fixUser(s, new NovelPrompts.Now("약방의 밤", "불이 났다", "누가 질렀나", "", ""), "2부를 밝게");
+        assertTrue(f.contains("제목: 약방의 밤") && f.contains("누가 질렀나") && f.contains("새로 준 힘: 없다") && f.contains("메모\n</story>") && f.contains("<request>\n2부를 밝게\n</request>"));
+        assertTrue(NovelSchemas.enrich(List.of("k"), true).toString().contains("한 글자도 바꾸지 않고") && !NovelSchemas.enrich(List.of("k"), false).toString().contains("한 글자도 바꾸지 않고"));
+        assertTrue(String.valueOf(NovelSchemas.enrich(List.of("k"), true).get("required")).contains("note") && !String.valueOf(NovelSchemas.enrich(List.of("k"), false).get("required")).contains("note"));
     }
 
     @Test

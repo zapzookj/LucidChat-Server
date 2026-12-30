@@ -56,7 +56,7 @@ final class NovelPrompts {
         }
         sb.append("\n# 장소\n");
         for (Place p : s.places()) sb.append("- ").append(p.name()).append(" (key: ").append(p.key()).append("): ").append(nz(p.desc())).append('\n');
-        if (!NovelBook.blank(s.tone())) sb.append("\n# 분위기\n").append(s.tone()).append('\n');
+        if (!NovelBook.blank(s.tone())) sb.append("\n# 분위기\n").append(s.tone()).append('\n').append(s.fromOriginal() ? "" : TONE);
         if (!NovelBook.nn(s.bans()).isEmpty()) {
             sb.append("\n# 이 작품에서 하지 않는 것\n");
             for (String b : s.bans()) sb.append("- ").append(b).append('\n');
@@ -76,6 +76,12 @@ final class NovelPrompts {
         line(sb, "숨기는 것", c.secret());
         if (me != null) line(sb, "처음에 " + me + "와(과)의 사이", c.toMe());
     }
+
+    /** 분위기별 규칙은 두지 않는다 — 유저가 무엇을 적을지 모르고, 정해 두면 이야기가 그 틀에 갇힌다(docs/76 13-12절). */
+    private static final String TONE = """
+        - 이것은 이 작품이 읽히는 맛이다. 어떤 일이 벌어지는지, 일이 어떻게 풀리는지, 인물이 어떻게 반응하는지, 플레이어가 무엇을 해 볼 수 있는지에서 드러나게 한다. 글에 이 말을 그대로 옮기거나 설명하지 않는다.
+        - 이야기를 짜고 쓰는 다른 규칙이 이 맛과 부딪히면 이 맛에 맞게 누그러뜨린다. 넘지 않는 선, 세계의 규칙, 플레이어의 말과 행동을 대신 쓰지 않는 것은 그대로다.
+        """;
 
     private static final String PLAYED = """
 
@@ -197,7 +203,7 @@ final class NovelPrompts {
             - 이 세계에 원래 살고 있을 법한 사람이다. 처지만으로 이야기가 시작된다: 지금 곤란한 일이 하나 있고, 가만히 있으면 잃는 것이 있다.
             - 인물표의 한두 사람과 자연스럽게 마주칠 자리에 있다. 인물의 가족이나 연인이라고 정해 두지는 않는다.
             - 성격을 자세히 정하지 않는다. 어떻게 행동할지는 독자의 몫이다. 처지, 할 줄 아는 일, 걸린 것만 적는다.
-            - 셋은 처지와 이야기의 맛이 서로 다르다. 하나는 평범한 사람, 하나는 남다른 재주나 비밀이 있는 사람이다.
+            - 셋은 처지와 지금 곤란한 일이 서로 다르다. 어떤 사람이 어울리는지는 세계와 인물을 보고 스스로 정한다.
             - 이름은 인물표의 누구와도 겹치지 않는다. 소개는 이름 없이 '~한다', '~이다'로 쓴다. 이 세계에서만 쓰는 말은 풀어 쓴다.
             """ + "\n" + LIMITS;
     }
@@ -328,13 +334,35 @@ final class NovelPrompts {
     static String enrichUser(Setup s) {
         return bible(s) + parts(s) + "\n# 독자가 적은 메모\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
             + "이 메모를 위 주인공을 따라가는 4부짜리 장편의 줄거리로 키운다. 메모의 일이 주인공에게 닥친 일이 되게 한다. 메모에 적힌 것은 하나도 버리거나 뒤집지 않는다. 메모가 사건 하나뿐이면 그것이 더 큰 일의 시작이나 고비가 되게 판을 넓힌다. "
-            + "비어 있는 원인·맞서는 힘·대가를 주인공의 처지와 세계와 인물의 내력에서 끌어낸다. 메모에 부 구성이 있으면 그대로 따르고 속을 채운다.";
+            + "비어 있는 원인·맞서는 힘·대가를 주인공의 처지와 세계와 인물의 내력에서 끌어낸다. 메모에 부 구성이 있으면 그대로 따르고 속을 채운다." + mood(s);
     }
 
-    static String pitchUser(Setup s) {
-        return bible(s) + parts(s) + "\n위 주인공의 장편 소설 기획 3개를 내놓는다. 셋은 주인공에게 닥치는 일도, 맞서는 힘도, 걸린 것도, 이야기의 맛도 서로 다르다. "
-            + "온도도 다르게 한다. 하나는 웃음과 설렘이 끌고 가는 밝은 이야기, 하나는 주인공과 곁의 사람 사이의 마음(사랑, 우정, 가족)이 한가운데 있는 이야기로 하되, 걸린 것이 작아지면 안 된다. "
-            + "인물은 기획마다 필요한 사람만 고른다. 독자가 정한 사람이 아니면 빼도 된다. 내놓기 전에 하나씩 따져 본다: 왜 이 주인공이어야 하는가, 한 번 읽고 남에게 옮겨 말할 수 있을 만큼 단순한가, 스무 장을 채울 큰 사건이 있는가, 결말까지 버틸 질문인가. 아니면 버리고 다시 짠다.";
+    /** 분위기를 적었으면 그대로, 아니면 작가가 정한다. 세 편의 분위기를 미리 나눠 두지 않는다 — 세계에 안 맞는 이야기가 억지로 나온다. */
+    private static String mood(Setup s) {
+        return NovelBook.blank(s.tone()) ? " 어떤 분위기의 이야기가 어울리는지는 세계와 인물과 주인공을 보고 스스로 정한다. 뼈대의 규칙이 그 분위기와 부딪히면 분위기에 맞게 누그러뜨린다."
+            : " '분위기'에 적힌 것은 독자가 바란 것이다. 큰 줄거리부터 그 맛이 나게 짠다. 그 분위기가 주인공의 남다른 힘이나 재주를 바라는데 소개에 없으면, 이 세계에 어울리는 것을 주인공이 처음부터 지닌 것으로 한다.";
+    }
+
+    record Now(String title, String blurb, String question, String meRole, String power) {}
+
+    /** @param q 독자가 지금 보고 있는 글. 독자가 손으로 고친 곳이 있을 수 있다 */
+    static String fixUser(Setup s, Now q, String fix) {
+        StringBuilder sb = new StringBuilder(bible(s)).append(parts(s)).append("\n# 지금까지 짠 작품\n<story>\n");
+        line(sb, "제목", q.title());
+        line(sb, "첫머리", q.blurb());
+        line(sb, "끌고 가는 질문", q.question());
+        line(sb, "주인공의 처지", q.meRole());
+        sb.append("- 주인공에게 새로 준 힘: ").append(NovelBook.blank(q.power()) ? "없다" : q.power()).append('\n');
+        return sb.append("\n").append(nz(s.line())).append("\n</story>\n\n# 독자의 부탁\n<request>\n").append(fix).append("\n</request>\n\n")
+            .append("부탁한 것과, 그것을 고치면 앞뒤가 어긋나는 곳만 고친다. 나머지 사건·이름·결말·제목·첫머리·분위기·주인공의 힘은 지금 글 그대로 옮긴다. 독자가 손으로 고쳐 둔 곳도 있으니 되돌리지 않는다. ")
+            .append("부탁이 크면 큰 만큼 바꾼다. 고친 뒤에도 원인과 결과가 이어지고 4부가 저마다 큰 사건을 지녀야 한다.").toString();
+    }
+
+    static String pitchUser(Setup s, List<String> seen) {
+        return bible(s) + parts(s) + "\n위 주인공의 장편 소설 기획 3개를 내놓는다. 셋은 주인공에게 닥치는 일도, 맞서는 힘도, 걸린 것도 서로 다르다."
+            + mood(s) + (NovelBook.blank(s.tone()) ? " 셋의 분위기는 비슷해도 되고 달라도 된다. " : " 셋 모두 그렇다. ")
+            + "인물은 기획마다 필요한 사람만 고른다. 독자가 정한 사람이 아니면 빼도 된다. 내놓기 전에 하나씩 따져 본다: 왜 이 주인공이어야 하는가, 한 번 읽고 남에게 옮겨 말할 수 있을 만큼 단순한가, 스무 장을 채울 큰 사건이 있는가, 결말까지 버틸 질문인가. 아니면 버리고 다시 짠다."
+            + (NovelBook.nn(seen).isEmpty() ? "" : "\n\n# 이미 보여 준 기획 (닥치는 일과 걸린 것이 이것들과도 달라야 한다)\n- " + String.join("\n- ", seen));
     }
 
     // ── 뒤 장 다시 쓰기 ──

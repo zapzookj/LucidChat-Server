@@ -154,8 +154,28 @@ final class NovelSchemas {
         return obj("want", str("지금 이 인물이 바라는 것 한두 문장, 해요체"), "secret", str("지금 이 인물만 알고 남에게 숨기는 것 한두 문장, 해요체"));
     }
 
-    static Map<String, Object> enrich(List<String> cast) {
-        return obj("title", str("작품 제목"), "blurb", str("독자가 읽을 첫머리, 3~4문장. 결말은 숨긴다"),
+    /** @param fix 이미 짠 줄거리를 부탁대로 고치는가 */
+    static Map<String, Object> enrich(List<String> cast, boolean fix) {
+        Map<String, Object> o = enrich(cast);
+        if (!fix) return o;
+        @SuppressWarnings("unchecked") Map<String, Object> p = new LinkedHashMap<>((Map<String, Object>) o.get("properties"));
+        // 살 붙일 때의 설명을 그대로 두면 부탁과 부딪힌다 — "더 밝게"라고 해도 적힌 분위기를 지키고, 지운 힘을 다시 준다
+        p.put("tone", str("이 작품이 어떤 맛으로 읽히는지 두세 문장. 부탁이 분위기를 바꾸면 거기에 맞게 고치고, 아니면 지금의 '분위기' 글을 그대로 옮긴다"));
+        p.put("power", str("주인공에게 새로 준 힘 한두 문장, '~한다'로 끝낸다. 부탁이 힘을 바꾸거나 더하면 거기에 맞게 쓰고, 아니면 지금 글을 그대로 옮긴다. 지금 없으면 빈칸"));
+        @SuppressWarnings("unchecked") Map<String, Object> parts = new LinkedHashMap<>((Map<String, Object>) p.get("parts")), part = (Map<String, Object>) parts.get("items");
+        @SuppressWarnings("unchecked") Map<String, Object> cells = new LinkedHashMap<>((Map<String, Object>) part.get("properties"));
+        cells.put("text", str("이 부의 줄거리. 부탁과 상관없는 부는 지금 글을 한 글자도 바꾸지 않고 옮긴다. 고치는 부도 필요한 문장만 바꾼다"));
+        parts.put("items", obj(cells.entrySet().stream().flatMap(e -> java.util.stream.Stream.of((Object) e.getKey(), e.getValue())).toArray()));
+        p.put("parts", parts);
+        p.put("note", str("무엇을 고쳤는지 독자에게 알리는 한 문장, 50자 안팎, 해요체. 부탁에 없던 비밀이나 결말은 말하지 않는다"));
+        return obj(p.entrySet().stream().flatMap(e -> java.util.stream.Stream.of((Object) e.getKey(), e.getValue())).toArray());
+    }
+
+    private static Map<String, Object> enrich(List<String> cast) {
+        return obj("tone", str("이 작품이 어떤 맛으로 읽히는지 두세 문장, '~한다'로 끝낸다. 독자가 분위기를 적었으면 그 말이 이 세계와 이 주인공에게서 무엇을 뜻하는지 풀어 쓴다. 적은 말을 빠뜨리거나 뒤집지 않는다. 뒤에 벌어질 일은 말하지 않는다"),
+            "power", str("분위기가 주인공의 남다른 힘이나 재주를 바라는데 주인공 소개에 없을 때만, 주인공이 처음부터 지닌 그 힘. 무엇을 어디까지 할 수 있는지 한두 문장, '~한다'로 끝낸다. 소개에 이미 있거나 필요 없으면 빈칸"),
+            "question", str("작품을 끝까지 끌고 가는 질문 한 문장. 메모에 적혀 있으면 그대로 옮긴다"),
+            "title", str("작품 제목"), "blurb", str("독자가 읽을 첫머리, 3~4문장. 결말은 숨긴다"),
             "parts", arr(obj("text", str("이 부의 줄거리, 5~7문장. 주인공에게 무엇이 닥치고, 누가 무엇을 왜 하고, 그래서 판이 어떻게 됐는지. 마지막 부는 주인공이 무엇을 골라야 하는지와, 고르지 않으면 어떻게 끝나는지까지"),
                 "teaser", str("독자에게 보일 한 문장, 40자 안팎. 이 부에서 판이 어떻게 바뀌는지 궁금하게. 뒤에 밝혀질 진상과 결말은 말하지 않는다"), "name", str("부 제목, 10자 안팎")), "정확히 4개, 1부부터 차례로"), "meRole", str("이 이야기에서 주인공의 처지, 14자 안팎. 나이는 적지 않는다"),
             "wants", arr(obj("who", en(cast), "want", str("이 이야기에서 바라는 것 한 문장. 주인공과 어떻게 얽히는지가 보이게")), "이 이야기에 나오는 인물만"));
@@ -166,7 +186,6 @@ final class NovelSchemas {
             "s", str("작품 소개, 3~4문장. 주인공이 어떤 처지고, 무슨 일이 닥쳤고, 무엇을 걸고 누구와 맞서게 되는가. 인물 이름은 넷까지"),
             "q", str("작품을 끝까지 끌고 가는 질문 한 문장"),
             "parts", arr(obj("text", str("이 부에서 주인공에게 닥치는 가장 큰 일과 그 때문에 바뀌는 판, 한두 문장, 90자 안팎"), "name", str("부 제목, 10자 안팎")), "정확히 4개. 4부는 마지막에 무엇과 맞서고 무엇을 골라야 하는지까지만 쓰고 결말은 말하지 않는다"),
-            "tag", str("열쇠말 2~3개, ' · '로 잇는다"),
-            "why", str("주인공·인물·세계 설정 가운데 어디서 나왔는지, '~에서'로 끝낸다")), "서로 결이 다른 3개"));
+            "tag", str("열쇠말 2~3개, ' · '로 잇는다")), "닥치는 일과 걸린 것이 서로 다른 3개"));
     }
 }

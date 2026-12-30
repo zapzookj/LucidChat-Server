@@ -77,7 +77,7 @@ public class NovelCastingService {
             first(c.getThumbnailUrl(), c.getDefaultImageUrl()))).toList();
     }
 
-    Setup setup(User u, String kind, String ref, List<Long> ids, Map<Long, String> parts, String line, String blurb, Me me, List<Want> wants) {
+    Setup setup(User u, String kind, String ref, List<Long> ids, Map<Long, String> parts, String line, String blurb, String tone, Me me, List<Want> wants) {
         NovelDocs.World world;
         List<Character> pool;
         List<Place> places = new ArrayList<>();
@@ -106,7 +106,7 @@ public class NovelCastingService {
         List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants, parts == null ? null : parts.get(c.getId()))).toList();
         String name = first(me.name(), u.getNickname());
         if (cast.stream().anyMatch(c -> NovelScript.names(c.name(), null).contains(name))) throw new BusinessException(ErrorCode.BAD_REQUEST, "주인공과 이름이 같은 인물이 있어요. 주인공의 이름을 바꾸거나 그 인물을 빼 주세요.");
-        return new Setup(line, blurb, "", world, new Me(name, first(me.role(), "이 세계에 막 발을 들인 사람"), me.brief(), me.want(), true), cast, places, List.of(), null, null);
+        return new Setup(line, blurb, tone, world, new Me(name, first(me.role(), "이 세계에 막 발을 들인 사람"), me.brief(), me.want(), true), cast, places, List.of(), null, null);
     }
 
     private static Cast cast(Character c, List<Want> wants, String part) {

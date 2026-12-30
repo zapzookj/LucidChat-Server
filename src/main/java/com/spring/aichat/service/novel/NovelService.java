@@ -74,6 +74,8 @@ public class NovelService {
 
     /** 스토리 라인의 최대 길이 — 4부 줄거리 전체가 들어간다. 화면(NovelCreate)과 같은 값. */
     static final int MAX_LINE = 6000;
+    static final int MAX_TONE = 600;
+    static final int MAX_POWER = 400;
 
     private final ExecutorService jobs = pool("novel-job", 6);
     private final ExecutorService flows = pool("novel-flow", 6);     // 새로 짜는 10분짜리 일에 남의 '다음 장'이 밀리지 않게 한다
@@ -108,7 +110,8 @@ public class NovelService {
 
     /** 주인공 후보 3명. 유저가 골라 고쳐 쓴다. */
     public Heroes heroes(String username, DraftRequest q) {
-        Setup s = draft(username, new DraftRequest(q.worldKind(), q.worldRef(), q.characterIds(), null, "", new Hero("주인공", null, "", ""), q.ticket()));
+        Setup s = draft(username, new DraftRequest(q.worldKind(), q.worldRef(), q.characterIds(), null, "", new Hero("주인공", null, "", ""), q.ticket(),
+            null, null, null, null, null, null, null, null, null));
         return resume(username, q.ticket(), () -> twice("주인공 후보", () -> {
             List<Hero> l = NovelBook.nn(llm.json("주인공 후보", props.judgeModel(), "medium", 8000, NovelPrompts.heroSystem(), NovelPrompts.heroUser(s),
                 NovelSchemas.heroes(), Heroes.class, null).heroes()).stream().filter(h -> !NovelBook.blank(h.name()) && !NovelBook.blank(h.who()))
@@ -122,10 +125,14 @@ public class NovelService {
         Setup s = draft(username, q);
         if (NovelBook.blank(q.line())) throw bad("스토리 라인을 적어 주세요.");
         record P(String name, String text, String teaser) {}
-        record Out(String title, String blurb, List<P> parts, String meRole, List<Want> wants) {}
-        Out o = resume(username, q.ticket(), () -> twice("살 붙이기", () -> {
-            Out x = llm.json("살 붙이기", props.planModel(), props.planEffort(), 32000, NovelPrompts.ideaSystem(), NovelPrompts.enrichUser(s),
-                NovelSchemas.enrich(keys(s)), Out.class, null);
+        record Out(String title, String blurb, List<P> parts, String meRole, List<Want> wants, String tone, String question, String power, String note) {}
+        String fix = free(q.fix(), 1000);
+        boolean fixing = !fix.isEmpty();
+        var now = new NovelPrompts.Now(plain(q.title(), 60), free(q.blurb(), 1000), plain(q.question(), 300), plain(q.meRole(), 60), free(q.power(), MAX_POWER));
+        String what = fixing ? "줄거리 고치기" : "살 붙이기";
+        Out o = resume(username, q.ticket(), () -> twice(what, () -> {
+            Out x = llm.json(what, props.planModel(), props.planEffort(), 32000, NovelPrompts.ideaSystem(), fixing ? NovelPrompts.fixUser(s, now, fix) : NovelPrompts.enrichUser(s),
+                NovelSchemas.enrich(keys(s), fixing), Out.class, null);
             if (NovelBook.nn(x.parts()).size() != NovelProperties.PARTS) throw new NovelLlmException("CUT", "줄거리가 " + NovelBook.nn(x.parts()).size() + "부입니다", null);
             return x;
         }));
@@ -134,13 +141,14 @@ public class NovelService {
             rich.append(i == 0 ? "" : "\n\n").append(i + 1).append("부 ").append(o.parts().get(i).name()).append('\n').append(o.parts().get(i).text());
         }
         return new Enriched(o.title(), o.blurb(), cut(rich.toString(), MAX_LINE), o.meRole(), o.wants(),
-            o.parts().stream().map(p -> new Part(p.name(), p.teaser())).toList());
+            o.parts().stream().map(p -> new Part(p.name(), p.teaser())).toList(), cut(o.tone(), MAX_TONE), o.question(), cut(o.power(), MAX_POWER), o.note());
     }
 
     public Pitches pitches(String username, DraftRequest q) {
         Setup s = draft(username, q);
+        List<String> old = NovelBook.nn(q.seen()), seen = old.stream().skip(Math.max(0, old.size() - 12)).map(t -> plain(t, 400)).filter(t -> !t.isBlank()).toList();
         return resume(username, q.ticket(), () -> twice("이야기 제안", () -> {
-            List<Pitch> l = NovelBook.nn(llm.json("이야기 제안", props.planModel(), props.planEffort(), 32000, NovelPrompts.ideaSystem(), NovelPrompts.pitchUser(s),
+            List<Pitch> l = NovelBook.nn(llm.json("이야기 제안", props.planModel(), props.planEffort(), 32000, NovelPrompts.ideaSystem(), NovelPrompts.pitchUser(s, seen),
                 NovelSchemas.pitches(), Pitches.class, null).pitches()).stream().filter(p -> NovelBook.nn(p.parts()).size() == NovelProperties.PARTS).toList();
             if (l.size() < 2) throw new NovelLlmException("CUT", "쓸 수 있는 제안이 " + l.size() + "개입니다", null);
             return new Pitches(l);
@@ -179,14 +187,27 @@ public class NovelService {
 
     private Setup draft(String username, DraftRequest q) {
         requireOn();
-        return db.call(() -> casting.setup(user(username), q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), "",
-            me(q.hero(), ""), List.of()));
+        return db.call(() -> casting.setup(user(username), q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), "", free(q.tone(), MAX_TONE),
+            me(q.hero(), ""), NovelBook.nn(q.wants())));
     }
+
+    /** 유저가 적은 여러 줄 글 — 지시문의 제목이나 꼬리표로 읽힐 것을 뺀다. */
+    private String free(String t, int n) {
+        return cut(guard.sanitizePersona(nz(t)).replaceAll("[<>]", "").replaceAll("(?m)^\\s*#+\\s*", "").trim(), n);
+    }
+
+    /** 살을 붙이지 않고 쓰는 글(power가 오지 않는다)은 AI가 힘을 정해 줄 자리가 없었다. 확인 단계에서 힘을 지운 것(빈칸)과는 다르다. */
+    private String tone(MakeRequest q) {
+        String t = free(q.tone(), MAX_TONE);
+        return t.isEmpty() || q.power() != null ? t : t + "\n이 분위기가 주인공의 남다른 힘이나 재주를 바라면, 이 세계에 어울리는 것이 소개에 적혀 있는 것으로 본다.";
+    }
+
+    private static String nz(String t) { return t == null ? "" : t; }
 
     /** 유저가 적은 주인공. 적은 것이 없으면 이름은 닉네임, 처지는 AI가 붙인 것이 된다. */
     private Me me(Hero h, String role) {
         if (h == null) return new Me("", role, "", "", true);
-        String who = guard.sanitizePersona(h.who()).replaceAll("[<>]", "").replaceAll("(?m)^\\s*#+\\s*", "").trim();
+        String who = free(h.who(), Integer.MAX_VALUE);
         Integer age = h.age() == null || h.age() < 1 || h.age() > 9999 ? null : h.age();
         return new Me(plain(h.name(), 30), NovelBook.blank(role) ? plain(firstLine(who), 61) : role, (age == null ? "" : age + "세. ") + who, plain(h.want(), 300), true);
     }
@@ -208,8 +229,11 @@ public class NovelService {
                 if (novels.countByUserId(u.getId()) >= props.maxNovels()) throw conflict("이야기는 " + props.maxNovels() + "편까지 둘 수 있어요.");
                 if (novels.findByUserIdOrderByUpdatedAtDesc(u.getId()).stream().filter(x -> Novel.MAKING.equals(x.getStatus()) && live.contains(String.valueOf(x.getJobId()))).count() >= 2)
                     throw conflict("지금 쓰고 있는 이야기가 끝난 뒤에 새로 만들 수 있어요.");
-                Setup s = casting.setup(u, q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), cut(q.blurb(), 1000),
-                    me(q.hero(), plain(q.meRole(), 60)), q.wants());
+                String ask = plain(q.question(), 300), power = free(q.power(), MAX_POWER);
+                Me me = me(q.hero(), plain(q.meRole(), 60));
+                if (!power.isEmpty()) me = new Me(me.name(), me.role(), (me.brief() + "\n" + power).trim(), me.want(), me.hero());   // 소개에 적힌 힘만 장면에서 통한다
+                Setup s = casting.setup(u, q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), (ask.isEmpty() ? "" : "작품을 끌고 가는 질문: " + ask + "\n\n") + cut(q.line(), MAX_LINE),
+                    cut(q.blurb(), 1000), tone(q), me, q.wants());
                 EnergySplit charge = u.consumeEnergy(props.makeEnergy());
                 Novel n = Novel.create(u.getId(), NovelBook.blank(q.title()) ? "새 이야기" : cut(q.title().trim(), 60), props.chapters(), write(s));
                 n.startMaking(jobId, charge);
