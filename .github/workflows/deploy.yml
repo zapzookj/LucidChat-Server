@@ -23,7 +23,7 @@ env:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # latest가 배정받지 못하고 멈춘 적이 있다(2026-12-31)
     steps:
       - name: Checkout
         uses: actions/checkout@v4
