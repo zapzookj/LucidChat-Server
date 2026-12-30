@@ -25,11 +25,13 @@ import java.util.List;
  * GET  /{id}                   이야기(만드는 중이면 진행 상황)
  * POST /{id}/retry             짜기 실패 뒤 다시
  * DELETE /{id}
- * POST /{id}/next?from=n       n장을 닫고 다음 장 열기(다시 쓰는 중이면 rewrite=RUNNING, 장은 안 열림)
+ * POST /{id}/next?from=n       n장을 닫고 다음 장 열기(먼저 써야 할 글이 있으면 rewrite=RUNNING, 장은 안 열림)
  * POST /{id}/rewind            {chapter, keepCopy}
  * GET  /{id}/roles             데려갈 수 있는 사람(페르소나·작품에 적힌 사람)
  * POST /{id}/hint              {episodeKey, as, weight, seen} → 거기 있는 까닭 3개 | 등장인물의 속사정
- * POST /{id}/scenes            {episodeKey, as, weight, reason} | {who, place, time, wish, as} | {episodeKey, door}(원작의 '나'로 읽는 이야기)
+ * POST /{id}/made              열린 장에 내 장면 만들기 {after, say, size, who[], place | spot, name}
+ * PUT·DELETE /{id}/made/{key}  들어가기 전까지 고치기·지우기
+ * POST /{id}/scenes            {episodeKey, as, weight, reason} | {episodeKey, door}(원작의 '나'로 읽는 이야기)
  * GET  /scenes/{sid}
  * POST /scenes/{sid}/turn      SSE: beat* → done | error. text가 비면 첫 장면
  * POST /scenes/{sid}/finish    장면 끝 정리(result)
@@ -106,6 +108,24 @@ public class NovelController {
     public HintView hint(@PathVariable Long id, @RequestBody HintRequest q, Authentication a) {
         limit("novel_hint", a, 8, 30);
         return service.hint(a.getName(), id, q);
+    }
+
+    @PostMapping("/{id}/made")
+    public NovelView made(@PathVariable Long id, @RequestBody MadeRequest q, Authentication a) {
+        limit("novel_step", a, 10, 10);
+        return service.make(a.getName(), id, q);
+    }
+
+    @PutMapping("/{id}/made/{key}")
+    public NovelView remade(@PathVariable Long id, @PathVariable String key, @RequestBody MadeRequest q, Authentication a) {
+        limit("novel_step", a, 10, 10);
+        return service.remake(a.getName(), id, key, q);
+    }
+
+    @DeleteMapping("/{id}/made/{key}")
+    public NovelView unmade(@PathVariable Long id, @PathVariable String key, Authentication a) {
+        limit("novel_step", a, 10, 10);
+        return service.unmake(a.getName(), id, key);
     }
 
     @PostMapping("/{id}/scenes")

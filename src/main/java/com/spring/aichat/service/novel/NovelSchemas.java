@@ -30,6 +30,13 @@ final class NovelSchemas {
         return o;
     }
 
+    /** 카드에서 가장 크게 보이는 글이다. 뜻은 NovelPrompts.STYLE과 같다. */
+    private static final String TITLE = "장면 제목, 16자 안팎. 여기서 벌어지려는 일을 한눈에 당기게 줄인 말. 장소 이름만 쓰지 않는다(장소는 따로 보인다). 어떻게 끝나는지는 드러내지 않는다";
+    private static final String SIZE = "A는 주인공이 무엇을 하느냐로 이야기가 크게 갈리는 장면, B는 이 장의 흐름이나 한 사람의 앞일이 바뀔 수 있는 장면, C는 큰일 없이 가볍게 들르는 장면";
+    private static final String TOGETHER = "바로 앞 장면과 같은 시각에 다른 곳에서 벌어져 둘 중 하나에만 갈 수 있으면 true. 드물다. 장의 첫 장면과 C는 언제나 false";
+
+    private static Map<String, Object> size(String desc) { return Map.of("type", "string", "enum", List.of("A", "B", "C"), "description", desc); }
+
     private static List<String> plus(List<String> l, String... more) {
         return java.util.stream.Stream.concat(l.stream(), Arrays.stream(more)).toList();
     }
@@ -54,26 +61,29 @@ final class NovelSchemas {
             "sub", str("거기서 무엇을 보고 듣게 되는지 한 문장, 해요체. '~자리예요', '~곁이에요'로 끝내지 않는다. 결과나 인물의 결심은 말하지 않는다"),
             "opening", str("첫 장면 연출 메모. 어디서 누가 무엇을 하다 나와 마주치는지"));
         Map<String, Object> ep = obj(
-            "title", str("에피소드 제목, 12자 안팎"), "place", en(places), "time", en(List.of("day", "sunset", "night")),
-            "lead", en(cast), "emo", en(List.of("neutral", "joy", "sad", "angry", "shy", "surprise", "relax", "panic")),
+            "title", str(TITLE), "size", size(SIZE), "together", bool(TOGETHER), "place", en(places), "time", en(List.of("day", "sunset", "night")),
+            "lead", Map.of("type", "string", "enum", cast, "description", "이 장면의 중심 인물. pre에서 먼저 움직이는 사람이고 카드에 그림으로 보인다"), "emo", en(List.of("neutral", "joy", "sad", "angry", "shy", "surprise", "relax", "panic")),
             "who", arr(en(cast), "그 자리에 있는 인물, 많아야 4명"),
             "pre", str(hero ? "지금 벌어지려는 일과 주인공이 그 자리에 갈 까닭, 2~3문장. 결과도, 주인공의 행동도 쓰지 않는다" : "지금 벌어지려는 일, 2~3문장. 결과는 쓰지 않는다"),
             "hint", str("눈에 띄는 이상한 점 한 문장. 거기서 무엇이 밝혀지는지, 누가 어떻게 하는지는 말하지 않는다"),
             "def", str(hero ? "주인공이 그 자리에 가지 않으면 실제로 이렇게 된다, 2~3문장, 과거형. 인물들이 한 일만 쓴다" : "플레이어가 없으면 실제로 이렇게 된다, 2~3문장, 과거형"),
             "question", str((hero ? "주인공" : "플레이어") + "의 행동으로 갈리는 물음 한 문장. 인물이 이렇게 할지 저렇게 할지"),
-            "doors", arr(door, "정확히 2개"));
+            "doors", arr(door, "정확히 1개"));
+        Map<String, Object> idea = obj("size", size("하나는 C, 하나는 B나 A"), "title", str("장면 제목, 14자 안팎"), "who", arr(en(cast), "1~3명. 이 장까지 이야기에 나온 인물"),
+            "place", en(places), "say", str("무슨 일이 벌어지는지 한두 문장, 60자 안팎. 결과는 쓰지 않는다"));
         return obj("chapterNo", num("장 번호"), "name", str("장 제목, 8자 안팎"), "date", str("날짜나 계절, 10자 안팎"),
-            "episodes", arr(ep, "2개. 가장 큰 고비인 장만 3개"),
+            "episodes", arr(ep, "시간 차례로. 보통 2~4개, 이야기의 박자에 따라 1개나 5개"),
             "news", arr(news(), "이 장이 끝난 뒤 퍼지는 소식 2~3개"),
             "people", arr(status(cast), "이 장이 끝난 뒤 모든 인물의 근황"),
-            "away", arr(away(cast), "이 장이 끝난 뒤 한동안 만날 수 없는 인물. 없으면 빈 배열"));
+            "away", arr(away(cast), "이 장이 끝난 뒤 다음 장 동안 어디에도 없어 만날 수 없는 인물. 다음 장에 나오는 인물은 적지 않는다. 없으면 빈 배열"),
+            "ideas", arr(idea, "정확히 2개. 독자가 이 장에 스스로 끼워 넣어 볼 만한 장면. 이 장에 이미 있는 장면과 겹치지 않고 벌어질 큰일을 앞지르지 않는다"));
     }
 
     static Map<String, Object> outline(int chapters, List<String> cast) {
         Map<String, Object> scene = obj("who", arr(str("이름"), "그 자리에 있는 사람(주인공은 빼고 적는다). 인물표의 인물이 한 명은 있다"),
-            "run", str("주인공이 이 자리에 갈 까닭 한 문장, 그리고 주인공이 가지 않으면 누가 무엇을 하다 어떻게 끝나는지 2~3문장. 결과를 분명히 적는다"), "title", str("에피소드 제목, 12자 안팎. 일이 시작되기 전에 이미 거기 있는 물건이나 장소의 이름. 하게 될 일과 결과는 드러내지 않는다"));
+            "run", str("주인공이 이 자리에 갈 까닭 한 문장, 그리고 주인공이 가지 않으면 누가 무엇을 하다 어떻게 끝나는지 2~3문장. 결과를 분명히 적는다"), "size", size(SIZE), "together", bool(TOGETHER), "title", str(TITLE));
         Map<String, Object> step = obj("no", num("장 번호"), "name", str("장 제목, 8자 안팎. 이 장에서 무엇이 결정나는지 드러내지 않는다"), "date", str("날짜나 계절, 10자 안팎"),
-            "move", str("이 장이 끝나면 앞 장과 무엇이 돌이킬 수 없이 달라지는가, 한 문장"), "episodes", arr(scene, "2개. 부의 마지막 장처럼 큰 고비만 3개"),
+            "move", str("이 장이 끝나면 앞 장과 무엇이 돌이킬 수 없이 달라지는가, 한 문장"), "episodes", arr(scene, "시간 차례로. 보통 2~4개, 이야기의 박자에 따라 1개나 5개"),
             "keep", str("이 장이 끝난 때의 사실, 2~3문장. 첫 장부터 얼마나 지났는지, 중요한 물건이 누구에게 있는지, 누가 무엇을 새로 알게 됐고 누가 아직 모르는지, 누가 어디로 갔는지"));
         return obj("title", str("작품 제목, 14자 안팎"), "question", str("작품 전체를 끌고 가는 질문 한 문장. 주인공이 바라는 것이나 잃을 것에서 나온다"),
             "truth", str("이야기가 시작되기 전에 벌어진 일. 주인공의 처지가 왜 이렇게 됐고, 누가 무엇을 왜 했고, 누가 어디까지 아는가, 2~6문장. 감춰진 것이 없으면 없다고 적는다"),
@@ -82,10 +92,15 @@ final class NovelSchemas {
             "folks", arr(obj("name", str("이름"), "who", str("어떤 사람인가, 한 문장"), "want", str("무엇을 바라는가, 한 문장")), "인물표에 없는 사람 " + (cast.size() > 8 ? "0~3명. 인물표의 인물이 맡을 수 있는 몫이면 새로 만들지 않는다" : "2~6명")),
             "arcs", arr(obj("who", en(cast), "tie", str("이야기가 시작될 때 주인공과의 사이. 누구고, 서로 무엇을 알고, 무엇이 걸려 있는지 한두 문장. 독자가 처음부터 읽는 글이니 주인공도 아는 것만 적는다. 모르는 사이면 '처음 만나는 사이'"), "text", str("주연은 처음에 바라는 것 → 저지르는 잘못 → 잃는 것 → 주인공과의 사이가 어디까지 달라질 수 있는지, 두세 문장. 조연은 바라는 것과 맡는 일이 몇 장에서 벌어지는지, 한두 문장. 이야기에 안 나오는 인물은 어디서 무엇을 하며 지내는지 한 문장"), "part", en(List.of("주연", "조연", "안 나옴"))), "인물표의 모든 인물, 한 사람에 하나씩 " + cast.size() + "개"),
             "threads", arr(obj("what", str("앞에서 보여 두는 물건·말·의문 하나와, 뒤에서 그것이 어떻게 쓰이는가"), "plant", num("심는 장"), "pay", num("거두는 장")), "4~8개. 부를 건너가는 것이 절반을 넘는다"),
+            "parts", arr(str("부 제목, 10자 안팎. 결과를 드러내지 않는다"), "정확히 4개, 1부부터 차례로"),
             "chapters", arr(step, "정확히 " + chapters + "개, 1장부터 차례로"));
     }
 
-    static Map<String, Object> part(List<String> cast, List<String> places, int size) {
+    /** @param mid 앞 장이 있는 부인가 — 방금 끝난 장 뒤의 소식도 실제에 맞춰 다시 적는다 */
+    static Map<String, Object> part(List<String> cast, List<String> places, int size, boolean mid) {
+        if (mid) return obj("news", arr(news(), "방금 끝난 장 뒤에 퍼지는 소식 2~3개"),
+            "away", arr(away(cast), "맡은 첫 장 동안 어디에도 없어 만날 수 없는 인물. 그 장에 나오는 인물은 적지 않는다. 없으면 빈 배열"),
+            "chapters", arr(chapter(cast, places, true), "맡은 장 정확히 " + size + "개, 차례로"));
         return obj("chapters", arr(chapter(cast, places, true), "맡은 장 정확히 " + size + "개, 차례로"));
     }
 
@@ -93,11 +108,26 @@ final class NovelSchemas {
         Map<String, Object> course = obj("no", num("장 번호"), "same", bool("원래 이야기를 그대로 써도 모순이 없으면 true"),
             "line", str("그 장이 어떻게 흘러가는지 한두 문장"));
         return obj("news", arr(news(), "방금 끝난 장 뒤에 퍼지는 소식 2~3개"),
-            "away", arr(away(cast), "지금부터 다음 장이 열리기 전까지 만날 수 없는 인물"),
-            "next", chapter(cast, places, hero), "course", arr(course, "다음 장보다 뒤의 모든 장"));
+            "away", arr(away(cast), "다시 쓰는 장 동안 어디에도 없어 만날 수 없는 인물. 그 장에 나오는 인물은 적지 않는다"),
+            "next", chapter(cast, places, hero), "course", arr(course, "다음 장보다 뒤에 이미 써 둔 모든 장. 없으면 빈 배열"));
     }
 
-    static Map<String, Object> judge(List<String> cast) {
+    static Map<String, Object> end(List<String> cast) {
+        return obj("title", str("결말의 제목, 14자 안팎"), "text", str("결말. 1200~1800자, 6~10문단. 문단은 빈 줄로 나눈다"),
+            "people", arr(obj("who", en(cast), "text", str("그 뒤 어떻게 지내는지 한 문장, 40자 안팎")), "이야기에서 비중 있게 나온 인물만"));
+    }
+
+    /** @param rest 같은 장에 아직 남아 있는 장면의 key */
+    static Map<String, Object> judge(List<String> cast, List<String> rest) {
+        Map<String, Object> o = judge(cast);
+        if (rest.isEmpty()) return o;
+        @SuppressWarnings("unchecked") Map<String, Object> p = new LinkedHashMap<>((Map<String, Object>) o.get("properties"));
+        p.put("later", arr(obj("key", en(rest), "pre", str("고쳐 쓴 상황, 2~3문장. 결과는 쓰지 않는다"), "def", str("플레이어가 그 자리에 가지 않으면 이렇게 된다, 2~3문장, 과거형")),
+            "이 장에 남은 장면 가운데 이번 일 때문에 원래 글이 사실과 어긋나게 된 것만. 어긋나지 않으면 빈 배열"));
+        return obj(p.entrySet().stream().flatMap(e -> java.util.stream.Stream.of((Object) e.getKey(), e.getValue())).toArray());
+    }
+
+    private static Map<String, Object> judge(List<String> cast) {
         return obj("answer", str("물음의 답 한 문장"),
             "moved", bool("이 결과 때문에 원래 이야기의 뒤 장이 그대로는 성립하지 않으면 true"),
             "sum", str("이 장면에서 일어난 일, 2문장, 과거형. 플레이어는 주어를 생략하거나 '나'로 쓴다"),

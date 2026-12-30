@@ -74,53 +74,93 @@ public final class NovelDocs {
 
     // ── plan ──
 
-    /** truth = 이야기가 시작되기 전에 벌어진 일의 진상(서술자만 안다). 옛 이야기와 원작을 옮긴 이야기에는 없다. */
+    /**
+     * @param chapters 지금까지 쓴 장. 설계도가 있으면 부(部)에 도착할 때마다 늘어난다
+     * @param truth    이야기가 시작되기 전에 벌어진 일의 진상(서술자만 안다). 옛 이야기와 원작을 옮긴 이야기에는 없다
+     * @param outline  전체 설계도. 없으면 처음부터 끝까지 다 써 둔 이야기다(옛 이야기, 원작을 옮긴 이야기)
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Plan(String title, String spine, List<Chapter> chapters, String truth) {}
+    public record Plan(String title, String spine, List<Chapter> chapters, String truth, Outline outline) {
+        public int total() { return outline == null ? chapters.size() : outline.chapters().size(); }
+        Plan with(List<Chapter> l) { return new Plan(title, spine, List.copyOf(l), truth, outline); }
+        Plan cut(int last) { return chapters.size() <= last ? this : with(chapters.subList(0, last)); }
+        // 한 부의 처음과 끝. 부는 늘 넷이고 길이가 같다
+        private int size() { return Math.max(1, (total() + com.spring.aichat.config.NovelProperties.PARTS - 1) / com.spring.aichat.config.NovelProperties.PARTS); }
+        public int partStart(int no) { return (no - 1) / size() * size() + 1; }
+        public int partEnd(int no) { return Math.min(total(), partStart(no) + size() - 1); }
+    }
 
-    // ── 설계도 (저장하지 않는다. 여기서 장을 쓰고, 큰 줄기만 Plan에 남긴다) ──
+    // ── 설계도 (Plan에 담아 둔다. 부에 도착할 때마다 이것과 실제로 벌어진 일을 함께 보고 그 부를 쓴다) ──
 
     /**
-     * 이야기 전체의 설계도. 부(部)들은 이것만 보고 나란히 쓰인다 — 그래서 장마다 무슨 일이 어떻게 끝나는지까지 여기서 정한다.
+     * 이야기 전체의 설계도. 주인공이 아무것도 바꾸지 않았을 때 장마다 무슨 일이 어떻게 끝나는지까지 정한다.
      *
+     * @param parts  부마다 제목. 옛 설계도에는 없다
      * @param force  맞서는 힘이 누구고 무엇을 왜, 어떤 차례로 하려는가
      * @param threads 심어 둔 것과 거두는 곳
      * @param chapters 장마다 벌어지는 일. keep = 그 장이 끝난 때의 시간·물건·아는 것(부끼리 어긋나지 않게)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Outline(String title, String question, String truth, String force, String spine, List<Folk> folks, List<Arc> arcs,
-                   List<Clue> threads, List<Step> chapters) {
+    public record Outline(String title, String question, String truth, String force, String spine, List<Folk> folks, List<Arc> arcs,
+                          List<Clue> threads, List<Step> chapters, List<String> parts) {
         /** 유저가 정한 비중은 AI가 다르게 적거나 그 사람을 빠뜨려도 남는다. 부를 나누어 쓰는 쪽은 여기 적힌 비중만 본다. */
         Outline keep(Setup s) {
             List<Arc> l = new java.util.ArrayList<>(NovelBook.nn(arcs).stream().map(a -> s.cast().stream().filter(c -> c.part() != null && a.who() != null && (a.who().trim().equals(c.name()) || a.who().trim().equals(c.key()))).findFirst()
                 .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text(), a.tie())).orElse(a)).toList());
             for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want(), ""));
-            return new Outline(title, question, truth, force, spine, folks, l, threads, chapters);
+            return new Outline(title, question, truth, force, spine, folks, l, threads, chapters, parts);
         }
     }
 
     /** part = 주연 | 조연. tie = 이야기가 시작될 때 주인공과의 사이 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Arc(String who, String part, String text, String tie) {}
+    public record Arc(String who, String part, String text, String tie) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Clue(String what, int plant, int pay) {}
+    public record Clue(String what, int plant, int pay) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Step(int no, String name, String date, String move, List<Scene> episodes, String keep) {}
+    public record Step(int no, String name, String date, String move, List<Scene> episodes, String keep) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Scene(String title, List<String> who, String run) {}
+    public record Scene(String title, List<String> who, String run, String size, Boolean together) {}
 
-    /** people·news·away는 이 장이 <b>끝난 뒤</b>의 모습(주인공이 없었을 때)이다. */
+    /** people·news·away는 이 장이 <b>끝난 뒤</b>의 모습(주인공이 없었을 때)이다. ideas = 유저가 이 장에 끼워 넣어 볼 만한 장면(옛 이야기에는 없다). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Chapter(@com.fasterxml.jackson.annotation.JsonAlias("chapterNo") int no, String name, String date, List<Episode> episodes, List<News> news,
-                          List<Status> people, List<Away> away) {}
+                          List<Status> people, List<Away> away, List<Idea> ideas) {
+        Chapter with(List<Episode> l) { return new Chapter(no, name, date, l, news, people, away, ideas); }
+    }
 
-    /** def = 주인공이 없으면 이렇게 된다(지나간 뒤에만 보인다). hint = 그 전에 보이는 조짐. question = 이 자리에서 갈리는 것. */
+    /** say = 무슨 일이 벌어지는가(결과는 없다). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Idea(String size, String title, List<String> who, String place, String say) {}
+
+    /**
+     * @param def      주인공이 없으면 이렇게 된다(지나간 뒤에만 보인다). 유저가 만든 장면은 빈칸이다 — 지나치면 없던 일이다
+     * @param hint     그 전에 보이는 조짐
+     * @param question 이 자리에서 갈리는 것(모델의 재료. 화면에는 보내지 않는다)
+     * @param size     A 이야기가 크게 갈린다 | B 바뀔 수 있다 | C 가볍게 들른다. 옛 이야기에는 없다
+     * @param together 모델이 적는 칸 — 바로 앞 장면과 같은 때인가. 정리하며 slot으로 바꾼다
+     * @param slot     장 안의 차례. 같은 차례면 겹친 장면이라 하나만 갈 수 있다. 옛 이야기에는 없다
+     * @param spot     유저가 직접 적은 장소. 있으면 place는 배경 그림에만 쓴다
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Episode(String key, String title, String place, String time, String lead, String emo, List<String> who,
-                          String pre, String hint, String def, String question, List<Door> doors) {}
+                          String pre, String hint, String def, String question, List<Door> doors,
+                          String size, Boolean together, Integer slot, String spot) {
+        public static final String BIG = "A";
+        public static final String MID = "B";
+        public static final String SMALL = "C";
+
+        /** 유저가 만든 장면의 key는 u로 시작한다. 모델이 쓴 장면은 c{장}e{차례}다. */
+        static boolean mine(String key) { return key != null && key.startsWith("u"); }
+        String weight() { return size == null ? MID : size; }
+        boolean small() { return SMALL.equals(size); }
+        Episode text(String newPre, String newDef) {
+            return new Episode(key, title, place, time, lead, emo, who, newPre, hint, newDef, question, doors, size, together, slot, spot);
+        }
+    }
 
     /** 들어가는 자리. who가 비면 이름 없는 사람(whoName)이다. opening = 첫 장면 연출 메모(화면에 안 보인다). */
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -137,9 +177,41 @@ public final class NovelDocs {
 
     // ── state ──
 
-    /** flows의 키 c = 'c장이 끝나고 c+1장이 열리는 사이'. */
+    /**
+     * @param flows 키 c = 'c장이 끝나고 c+1장이 열리는 사이'
+     * @param made  유저가 만든 장면
+     * @param job   다음 부를 쓰는 작업
+     * @param end   결말
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record State(Map<String, Flow> flows) {}
+    public record State(Map<String, Flow> flows, List<Made> made, Job job, End end) {
+        static final State NONE = new State(Map.of(), List.of(), null, null);
+        static State of(Map<String, Flow> flows) { return new State(flows, List.of(), null, null); }
+        State flows(Map<String, Flow> m) { return new State(m, made, job, end); }
+        State made(List<Made> l) { return new State(flows, l, job, end); }
+        State job(Job j) { return new State(flows, made, j, end); }
+        State end(End e) { return new State(flows, made, job, e); }
+    }
+
+    /**
+     * 유저가 만든 장면.
+     *
+     * @param pos  장 안의 자리. 모델이 쓴 장면의 slot 사이 값이다
+     * @param say  유저가 적은 '벌어질 일'
+     * @param name 유저가 지은 이름. 비면 e.title은 내용에서 지은 것이다
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Made(int no, double pos, String say, String name, Episode e) {}
+
+    /** from = 이 작업이 쓰기 시작한 장. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Job(String status, String jobId, long at, int from) {}
+
+    /** 상태 값은 Flow와 같다. people = 그 뒤의 사람들. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record End(String status, String jobId, long at, String title, String text, List<Status> people) {
+        public boolean done() { return Flow.DONE.equals(status); }
+    }
 
     /**
      * 달라진 이야기에 맞춰 다음 장 하나를 다시 쓴 결과.
@@ -170,9 +242,15 @@ public final class NovelDocs {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Msg(String role, String text, List<Beat> beats, List<String> choices) {}
 
-    /** left = 뒤에 남은 것 한 문장(화면에 보인다). 옛 장면에는 없다. */
+    /**
+     * @param left  뒤에 남은 것 한 문장(화면에 보인다). 옛 장면에는 없다
+     * @param later 이 일 때문에 글이 달라진, 같은 장의 뒤 장면
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Result(String sum, String answer, boolean moved, List<Status> people, List<String> facts, String left) {}
+    public record Result(String sum, String answer, boolean moved, List<Status> people, List<String> facts, String left, List<Later> later) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Later(String key, String pre, String def) {}
 
     /**
      * 한 장면에 들어간 사람. 들어갈 때의 모습을 베껴 둔다 — 페르소나를 나중에 고쳐도 지난 장면은 바뀌지 않는다.

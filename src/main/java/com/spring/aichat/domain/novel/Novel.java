@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 
 /**
  * [docs/76] 이야기 한 편. 본문은 JSON 세 덩이로 들고 있다.
- * setup = 세계·인물·장소·나 / plan = 처음에 끝까지 써 둔 원래 이야기(<b>다시 고치지 않는다</b>) /
- * state = 장과 장 사이마다 다시 쓴 결과(flows). 지금 보이는 이야기는 plan 위에 flows를 덮어 계산한다({@code NovelBook}).
+ * setup = 세계·인물·장소·나 / plan = 설계도와 지금까지 쓴 장(쓴 장은 <b>고치지 않는다</b>. 부에 도착할 때마다 뒤에 붙는다) /
+ * state = 장과 장 사이마다 다시 쓴 결과(flows), 내가 만든 장면, 결말. 지금 보이는 이야기는 plan 위에 flows를 덮어 계산한다({@code NovelBook}).
  *
  * <p>상태 값은 일반 문자열 컬럼이다(§2-7 — Hibernate enum CHECK 함정).
  */
@@ -45,7 +45,7 @@ public class Novel {
     @Column(name = "open_no", nullable = false)
     private int openNo = 1;
 
-    /** 만드는 중 표시용 — 지금까지 쓴 장 수. */
+    /** 만드는 중 표시용 — 지금까지 온 걸음 수. */
     @Column(name = "made", nullable = false)
     private int made = 0;
 
@@ -162,6 +162,7 @@ public class Novel {
     }
 
     public void setSetupJson(String setupJson) { this.setupJson = setupJson; }
+    public void setPlan(String planJson) { this.planJson = planJson; }
     public void setState(String stateJson) { this.stateJson = stateJson; }
     public void moveTo(int openNo) { this.openNo = openNo; }
     public void rename(String title) { this.title = title; }

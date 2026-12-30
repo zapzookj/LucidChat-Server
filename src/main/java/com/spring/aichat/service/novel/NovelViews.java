@@ -18,26 +18,37 @@ final class NovelViews {
 
     private NovelViews() {}
 
-    static NovelView novel(Novel n, NovelBook b, List<NovelScene> scenes, String rewrite, int turnEnergy) {
-        Setup s = b == null ? null : b.setup();
+    static NovelView novel(Novel n, NovelBook b, List<NovelScene> scenes, RewriteView rewrite, int making, int turnEnergy) {
+        Setup s = b.setup();
+        boolean ready = b.plan() != null;
         List<ChapterView> chapters = new ArrayList<>();
-        if (b != null && b.plan() != null) {
-            for (int c = 1; c <= Math.min(b.open(), b.total()); c++) chapters.add(chapter(b, scenes, c));
-        }
-        boolean canAdd = b != null && b.plan() != null && b.canAdd();
-        return new NovelView(n.getId(), n.getTitle(), n.getStatus(), n.getError(), n.getOpenNo(), n.getMade(), n.getTotal(),
-            n.isReady() && n.isFinished(), s == null ? "" : s.blurb(), s == null ? "" : s.world().name(), s == null ? null : s.me(),
-            s == null ? List.of() : s.cast().stream().map(c -> cast(c, s.ofHero())).toList(), s == null || b.plan() == null ? List.of() : places(b),
-            chapters, b == null ? List.of() : people(b.startPeople(), Set.of()), s != null && s.fromOriginal(), canAdd,
-            canAdd ? b.away(b.open() - 1).stream().map(a -> new AwayView(a.who(), a.why())).toList() : List.of(),
-            new RewriteView(rewrite), turnEnergy, b != null && b.plan() != null && b.ripples(b.open()));
+        if (ready) for (int c = 1; c <= Math.min(b.open(), b.written()); c++) chapters.add(chapter(b, scenes, c));
+        boolean live = ready && b.open() <= b.total();
+        End end = ready && n.isFinished() ? b.state().end() : null;
+        return new NovelView(n.getId(), n.getTitle(), n.getStatus(), n.getError(), n.getOpenNo(), n.getMade(), n.isReady() ? n.getTotal() : making,
+            n.isReady() && n.isFinished(), s.blurb(), s.world().name(), s.me(), s.cast().stream().map(c -> cast(c, s.ofHero())).toList(),
+            ready ? places(b) : List.of(), chapters, people(b.startPeople(), Set.of()), s.fromOriginal(),
+            live && b.open() <= b.written() ? b.absent(b.open()).stream().map(a -> new AwayView(a.who(), a.why())).toList() : List.of(),
+            rewrite, turnEnergy, live && b.open() < b.written() ? big(b.chapter(b.open() + 1)).place() : null,
+            ready && b.plan().outline() != null ? NovelBook.nn(b.plan().outline().parts()).stream().limit(part(b)).toList() : List.of(),
+            end == null || !end.done() || NovelBook.blank(end.text()) ? null : new EndView(end.title(), end.text(), NovelBook.nn(end.people()).stream().map(p -> new PersonView(p.who(), p.text(), false)).toList()));
+    }
+
+    private static int part(NovelBook b) {
+        int now = Math.min(b.open(), b.total());
+        return (int) java.util.stream.IntStream.rangeClosed(1, now).filter(i -> b.plan().partStart(i) == i).count();
+    }
+
+    /** 그 장을 대표하는 장면 — 가장 큰 것. */
+    private static Episode big(Chapter c) {
+        return c.episodes().stream().filter(e -> !Episode.mine(e.key())).min(java.util.Comparator.comparing(Episode::weight)).orElseThrow();
     }
 
     /** 아직 이야기에 나오지 않은 장소는 이름도 보내지 않는다. */
     private static List<PlaceView> places(NovelBook b) {
         int now = Math.min(b.open(), b.total());
         return b.setup().places().stream().filter(p -> p.seenAt(now))
-            .map(p -> new PlaceView(p.key(), p.name(), p.desc(), p.img(), p.openAt(now - 1))).toList();
+            .map(p -> new PlaceView(p.key(), p.name(), p.desc(), p.img(), p.openAt(now))).toList();
     }
 
     /** 원작의 '나'로 읽는 이야기에는 누구로 들어갔는지를 보이지 않는다. */
@@ -55,48 +66,38 @@ final class NovelViews {
     private static ChapterView chapter(NovelBook b, List<NovelScene> scenes, int c) {
         boolean closed = c < b.open();
         Chapter ch = b.chapter(c), base = b.base(c);
-        Rec kept = b.kept(c), playing = b.playing(c);
+        List<Rec> kept = b.kept(c);
+        double head = b.head(c);
         List<EpisodeView> es = new ArrayList<>();
-        for (int i = 0; i < ch.episodes().size(); i++) {
-            Episode e = ch.episodes().get(i);
-            boolean k = kept != null && e.key().equals(kept.episodeKey());
-            boolean dif = b.differs(c, e);
-            es.add(new EpisodeView(e.key(), e.title(), e.place(), e.time(), e.lead(), e.emo(), e.who(), e.pre(), e.hint(),
-                closed ? List.of() : e.doors().stream().map(d -> new DoorView(d.who(), d.whoName(), d.title(), d.sub())).toList(),
-                closed || k ? e.def() : null, dif ? was(base, e, closed) : null, dif,
-                k ? kept.sceneId() : null, playing != null && e.key().equals(playing.episodeKey()) ? playing.sceneId() : null,
-                k && kept.result() != null ? kept.result().sum() : null, b.setup().fromOriginal() ? null : e.question(),
-                k ? role(b, kept) : null, playing != null && e.key().equals(playing.episodeKey()) ? role(b, playing) : null,
-                k && kept.result() != null && !b.setup().fromOriginal() ? kept.result().left() : null));
+        for (Episode e : ch.episodes()) {
+            Rec k = kept.stream().filter(r -> e.key().equals(r.episodeKey())).findFirst().orElse(null);
+            Rec p = b.playing(c);
+            if (p != null && !e.key().equals(p.episodeKey())) p = null;
+            double pos = b.pos(c, e.key());
+            String state = k != null ? "done" : closed || pos <= head ? "gone" : "on";
+            boolean over = !"on".equals(state), dif = b.differs(c, e);
+            Made m = b.made(e.key());
+            Result r = k == null ? null : k.result();
+            es.add(new EpisodeView(e.key(), pos, e.weight(), state, e.title(), e.place(), e.spot(), e.time(), e.lead(), e.emo(), e.who(), e.pre(),
+                over ? List.of() : e.doors().stream().map(d -> new DoorView(d.who(), d.whoName(), d.title(), d.sub())).toList(),
+                over && !NovelBook.blank(e.def()) ? e.def() : null, dif ? org(NovelBook.episode(base, e.key()), over) : null,
+                r != null && r.moved(), k == null ? null : k.sceneId(), p == null ? null : p.sceneId(), r == null ? null : r.sum(),
+                k == null ? null : role(b, k), r == null || b.setup().fromOriginal() ? null : r.left(), m != null, m == null ? null : m.say(), m == null ? null : m.name()));
         }
-        List<SideView> sides = !closed ? List.of() : b.sides(c).stream().map(r -> {
+        // 예전 규칙으로 장과 장 사이에 넣었던 장면 — 그 장의 맨 끝에 다녀온 곳으로 보인다
+        for (Rec r : b.sides(c)) if (r.kept() && r.result() != null) {
             NovelScene s = scenes.stream().filter(x -> x.getId().equals(r.sceneId())).findFirst().orElseThrow();
-            return new SideView(s.getId(), s.getWhoKey(), s.getPlaceKey(), s.getTimeKey(), s.getWish(), s.isKept(),
-                r.result() == null ? null : r.result().sum(), role(b, r), r.result() == null ? null : r.result().left());
-        }).toList();
-        Set<String> mine = new HashSet<>();
-        List<PersonView> people = people(closed ? b.people(c, true, mine) : now(b, c, kept, mine), mine);
-        return new ChapterView(c, ch.name(), ch.date(), es, closed ? b.news(c) : List.of(), sides, people);
-    }
-
-    /** 열린 장의 근황 — 시작할 때 그대로, 남긴 기록이 있으면 그 결과만 덮는다(지나가지 않은 다른 에피소드는 알리지 않는다). */
-    private static Map<String, String> now(NovelBook b, int c, Rec kept, Set<String> mine) {
-        Map<String, String> m = b.people(c - 1, true, mine);
-        if (kept != null && kept.result() != null) {
-            for (Status s : NovelBook.nn(kept.result().people())) if (m.containsKey(s.who())) {
-                m.put(s.who(), s.text());
-                mine.add(s.who());
-            }
+            es.add(new EpisodeView("s" + r.sceneId(), 1000 + es.size(), Episode.SMALL, "done", b.name(r.who()) + ", 단둘이", s.getPlaceKey(), null, s.getTimeKey(), r.who(), "neutral",
+                List.of(r.who()), "", List.of(), null, null, false, r.sceneId(), null, r.result().sum(), role(b, r), r.result().left(), false, null, null));
         }
-        return m;
+        Set<String> mine = new HashSet<>();
+        List<PersonView> people = people(closed ? b.people(c, true, mine) : b.now(c, mine), mine);
+        return new ChapterView(c, ch.name(), ch.date(), es, closed ? b.news(c) : List.of(), people, closed ? List.of() : NovelBook.nn(ch.ideas()));
     }
 
-    /** 원래 결과는 지나간 장에서만 — 다시 쓴 장도 결말이 비슷해서, 열린 장에서 보이면 이번 결과를 미리 알려 주는 셈이다. */
-    private static String was(Chapter base, Episode e, boolean closed) {
-        Episode o = NovelBook.episode(base, e.key());
-        if (o == null) return "내가 한 일로 새로 생긴 장면이에요.";
-        if (!Objects.equals(o.title(), e.title())) return "원래 이 자리에는 ‘" + o.title() + "’ 장면이 있었어요." + (closed ? " " + o.def() : "");
-        return closed && !Objects.equals(o.def(), e.def()) ? "원래 이야기에서는: " + o.def() : "내가 한 일로 달라진 장면이에요.";
+    /** 원래 결과는 지나간 장면에서만 — 들어가기 전에 보이면 이번 결과를 미리 알려 주는 셈이다. */
+    private static OrgView org(Episode o, boolean over) {
+        return o == null ? new OrgView(null, null, null, List.of(), null, null) : new OrgView(o.title(), o.place(), o.lead(), o.who(), o.pre(), over ? o.def() : null);
     }
 
     static List<PersonView> people(Map<String, String> now, Set<String> mine) {
@@ -106,12 +107,12 @@ final class NovelViews {
     static SceneView scene(NovelScene s, NovelBook b, Rec rec, List<Msg> msgs, Result result, int maxTurns, boolean busy) {
         Episode e = s.isEpisode() ? NovelBook.episode(b.chapter(s.getChapterNo()), s.getEpisodeKey()) : null;
         Msg last = msgs.isEmpty() ? null : msgs.get(msgs.size() - 1);
-        ResultView rv = result == null ? null : new ResultView(result.sum(), result.moved(), e == null ? null : e.def(),
+        ResultView rv = result == null ? null : new ResultView(result.sum(), result.moved(), e == null || NovelBook.blank(e.def()) ? null : e.def(),
             NovelBook.nn(result.people()).stream().map(p -> new PersonView(p.who(), p.text(), true)).toList(), result.left());
         return new SceneView(s.getId(), s.getNovelId(), s.getKind(), s.getChapterNo(), s.getEpisodeKey(),
             e != null ? e.title() : b.name(s.getWhoKey()) + ", 단둘이", s.getWhoKey(), s.getPlaceKey(), s.getTimeKey(),
-            e != null ? e.hint() : s.getWish(),
+            e != null ? NovelBook.blank(e.hint()) ? null : e.hint() : s.getWish(),
             msgs.stream().map(m -> new MsgView(m.role(), m.text() != null && "me".equals(m.role()) ? m.text() : null, m.beats())).toList(),
-            last == null || last.choices() == null ? List.of() : last.choices(), s.getTurn(), maxTurns, s.isSettled(), s.isKept(), rv, busy, role(b, rec));
+            last == null || last.choices() == null ? List.of() : last.choices(), s.getTurn(), maxTurns, s.isSettled(), s.isKept(), rv, busy, role(b, rec), e == null ? null : e.spot());
     }
 }

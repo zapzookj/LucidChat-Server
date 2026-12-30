@@ -105,7 +105,7 @@ final class NovelPrompts {
 
     private static final String CRAFT_ANY = """
         # 이 형식의 규칙
-        독자(플레이어)는 이 세계에 들어온 한 사람이 되어 한 장에서 에피소드 하나에만 함께한다. 나머지는 플레이어 없이 흘러가고 그 결과가 뒤 장에 남는다.
+        독자(플레이어)는 이 세계에 들어온 한 사람이 되어 장마다 놓인 에피소드(장면)를 시간 차례로 지나간다. 어디에 함께하고 어디를 지나칠지는 독자가 정한다. 지나친 자리의 일은 플레이어 없이 흘러가고 그 결과가 뒤에 남는다.
         1. 세계는 플레이어가 없어도 굴러간다. 인물은 저마다 바라는 것 때문에 움직이고, 모든 에피소드에는 플레이어가 없을 때의 결과(def)가 있다. def도 이야기로서 재미있어야 한다. "아무 일도 없었다"는 쓰지 않는다.
            - 가운데 장에서 판이 한 번 뒤집히고, 마지막 장은 처음에 건 질문에 답한다.
         """;
@@ -113,7 +113,7 @@ final class NovelPrompts {
     /** 주인공 중심으로 짠 이야기. 주인공의 행동은 독자의 몫이라 비워 두되, 일은 모두 주인공에게 닥친다. */
     private static final String CRAFT_HERO = """
         # 이 형식의 규칙
-        독자(플레이어)는 주인공이 되어 한 장에서 에피소드 하나에만 간다. 어디로 갈지, 거기서 무엇을 할지는 독자가 정한다. 가지 않은 자리의 일은 주인공 없이 벌어지고 그 결과가 뒤 장에 남는다.
+        독자(플레이어)는 주인공이 되어 장마다 놓인 에피소드(장면)를 시간 차례로 지나간다. 어디에 가고 어디를 지나칠지, 거기서 무엇을 할지는 독자가 정한다. 가지 않은 자리의 일은 주인공 없이 벌어지고 그 결과가 뒤에 남는다.
         1. 모든 에피소드는 주인공의 일이다. 주인공이 거기 갈 까닭이 분명하다: 누가 부르거나, 약속이나 빚이 있거나, 주인공이 바라는 것이나 잃을 것이 거기 걸려 있다. 주인공과 상관없는 남들끼리의 일은 에피소드가 아니라 소식으로 적는다.
            - def는 주인공이 그 자리에 가지 않았을 때 인물들이 저마다 바라는 대로 움직여 난 결과다. 그 결과로 주인공의 처지도 달라진다. def도 이야기로서 재미있어야 한다. "아무 일도 없었다"는 쓰지 않는다. 주인공이 안 와서 원망했다거나 기다렸다는 말은 넣지 않는다. 독자가 실제로 갔을 때 어긋난다.
            - 주인공이 어디에도 가지 않아도 다음 장이 이어져야 한다. 주인공의 행동은 doors의 title(들어가는 행동)에만 적는다.
@@ -121,12 +121,18 @@ final class NovelPrompts {
         """;
 
     private static final String CRAFT = """
-        2. 같은 장의 에피소드는 같은 날 서로 다른 곳에서 벌어지고, 서로의 원인이나 결과가 되지 않는다. 같은 인물이 같은 시각에 두 곳에 있지 않는다.
-        3. 한 장의 에피소드는 하나만 고르기 아까워야 한다. 서로 다른 인물, 다른 걸린 것, 다른 맛(위험·다정함·비밀·우스움)으로 짝을 짓는다. 놓친 쪽의 결과가 아파야 한다.
+        2. 같은 장의 에피소드는 시간 차례로 놓는다. 장면마다 크기(size)가 있다.
+           - A: 주인공이 여기서 무엇을 하느냐로 이야기의 판이 갈린다. 누가 살고 죽는지, 누가 권력이나 집이나 사람을 얻고 잃는지가 걸려 있다. 부마다 두세 번이면 넉넉하다.
+           - B: 이 장의 흐름이나 한 사람의 앞일이 바뀔 수 있다.
+           - C: 큰일 없이 가볍게 들르는 자리다. 곁의 사람의 다른 얼굴, 웃음, 숨 고르기, 뒤에 쓰일 물건 하나. def도 작다. 그래도 그 인물이 조금 더 궁금해져야 한다.
+           - 한 장에 몇 개를 어떤 크기로 놓을지는 이야기의 박자로 정한다. 몰아치는 장과 숨을 고르는 장이 번갈아 온다. A 하나뿐인 장도, B와 C로만 된 장도 있다. 모든 장을 같은 모양으로 짜지 않는다.
+           - 앞 장면은 뒤 장면의 까닭이 되어도 된다. 다만 독자가 앞 장면에 갔든 안 갔든 뒤 장면은 벌어져야 한다. pre에 "앞에서 ~한 주인공"이라고 쓰지 않는다.
+           - 같은 인물이 같은 시각에 두 곳에 있지 않는다.
+        3. 두 장면이 정말 같은 시각에 다른 곳에서 벌어져 하나에만 갈 수 있으면 뒤의 것에 together를 true로 한다. 작품을 통틀어 서너 번이면 넉넉하다. 하나만 고르기 아까워야 한다: 서로 다른 인물, 다른 걸린 것, 다른 맛. 놓친 쪽의 결과가 아파야 한다. 겹치지 않은 이웃 장면도 맛(위험·다정함·비밀·우스움)은 서로 다르게 한다.
         4. def에서 생긴 일은 뒤 장에서 반드시 쓰인다. 앞 장의 결과가 뒤 장의 전제가 되고, 던져 둔 것은 거둔다.
         5. pre는 결정적인 순간 직전에서 끊는다. hint는 결과가 아니라 조짐이다("칼집이 비어 있다"는 조짐, "그가 배신한다"는 결과).
-        6. question은 플레이어의 행동으로 갈릴 수 있는 구체적인 일이다. 어느 쪽으로 가도 잃는 것이 있어야 한다. "~할 수 있을까"처럼 구경하며 점치는 물음이 아니라, 인물이 이렇게 할지 저렇게 할지로 묻는다. '밝힐까 숨길까'만 되풀이하지 않는다. 이미 결정이 난 뒤의 자리를 고르지 않는다.
-        7. doors 2개는 서로 다른 사람 곁으로 들어가는 자리다. 어느 문으로 들어가느냐에 따라 알게 되는 것이 다르다. 마주치는 방식도 장마다 다르다. 혼자 무언가를 만지작거리다 발소리에 놀라 숨기는 등장을 되풀이하지 않는다.
+        6. question은 플레이어의 행동으로 갈릴 수 있는 구체적인 일이다. 어느 쪽으로 가도 잃는 것이 있어야 한다. "~할 수 있을까"처럼 구경하며 점치는 물음이 아니라, 인물이 이렇게 할지 저렇게 할지로 묻는다. '밝힐까 숨길까'만 되풀이하지 않는다. 이미 결정이 난 뒤의 자리를 고르지 않는다. C는 잃을 것까지는 없어도 된다. 두 사람 사이에 무엇이 남는지를 묻는다.
+        7. doors는 이 장면에 들어서는 자리 하나다. 마주치는 방식은 장면마다 다르다. 혼자 무언가를 만지작거리다 발소리에 놀라 숨기는 등장을 되풀이하지 않는다.
         8. 근황(people)은 화면에 늘 떠 있는 한 줄이다. 마음과 처지가 함께 보이게 쓴다("진 뒤로 말없이 검만 휘두른다").
         """;
 
@@ -134,7 +140,9 @@ final class NovelPrompts {
         # 문장
         - 눈에 보이는 것으로 쓴다. 물건, 몸짓, 날씨, 거리. 추상어(운명, 진실, 어둠, 그림자)로 분위기를 때우지 않는다.
         - 짧은 문장과 긴 문장을 섞는다. "~가 아니라 ~였다", "마치 ~처럼"을 되풀이하지 않는다.
-        - 장과 에피소드의 제목은 물건이나 장소, 사건 이름으로 짓는다(예: 맹주의 찻잔). "운명의 선택" 같은 제목은 쓰지 않는다. 들어가기 전에 보이는 글이니 거기서 하게 될 일이나 결과가 드러나면 안 된다("끄지 않은 카메라"가 아니라 "천막의 카메라").
+        - 장 제목은 물건이나 장소, 사건 이름으로 짓는다(예: 맹주의 찻잔).
+        - 에피소드(장면) 제목은 지도의 카드에서 가장 크게 보이는 글이다. 여기서 벌어지려는 일을 16자 안팎으로 줄여, 한눈에 들어가 보고 싶게 쓴다(예: "경매에 나온 우리 집", "아버지를 고발하러 온 딸", "새벽에 몰래 굽는 빵"). 장소 이름만 쓰지 않는다. 장소는 카드에 따로 적힌다.
+        - 어떤 제목도 "운명의 선택"처럼 아무 데나 붙는 말로 짓지 않는다. 들어가기 전에 보이는 글이니 어떻게 끝나는지가 드러나면 안 된다("되찾은 집"이 아니라 "경매에 나온 우리 집").
         - 감정을 떨리는 손, 하얗게 질린 손끝, 구겨 쥔 소매로 때우지 않는다. 그 인물만 할 법한 행동이나 말로 보인다.
         - 물건은 진짜 쓸모가 있을 때만 다시 꺼낸다.
         """;
@@ -202,7 +210,7 @@ final class NovelPrompts {
 
     static String outlineSystem() {
         return "당신은 장편 연재 소설의 총괄 작가다. 독자가 주인공이 되어 움직이는 장편 한 편의 설계도를 짠다. "
-            + "여러 작가가 이 설계도만 보고 부를 하나씩 나누어 동시에 쓴다. 설계도에 없는 것은 서로 어긋난다.\n\n"
+            + "작가는 독자가 부에 도착할 때마다 이 설계도와 독자가 실제로 한 일을 보고 그 부를 쓴다. 설계도에 없는 것은 앞뒤가 어긋난다. 독자가 무엇을 바꾸어도 다시 이을 수 있게, 까닭과 바라는 것을 분명히 적는다.\n\n"
             + SAGA + "\n" + SYNOPSIS + STYLE_HERO + "\n" + CRAFT_HERO + CRAFT + "\n" + LIMITS;
     }
 
@@ -231,7 +239,7 @@ final class NovelPrompts {
         return bible(s) + parts(s) + "\n# 이야기의 줄거리(작가의 메모)\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
             + "이 메모로 " + NovelProperties.PARTS + "부 " + chapters + "장짜리 장편의 설계도를 짠다. 한 부는 " + size + "장이다. "
             + "메모에 있는 사건과 결말은 지키고, 비어 있는 곳은 주인공과 인물이 바라는 것이 부딪치는 데서 끌어내 채운다. 메모가 짧으면 뼈대를 새로 세운다. 메모에 주인공이 하는 일이나 주인공의 행동으로 나는 결말이 적혀 있으면, 그것은 지켜야 할 결과가 아니라 주인공이 서게 될 갈림길이다. 그 자리까지 이야기를 데려가고, 결과에는 주인공이 그렇게 하지 않았을 때를 적는다. "
-            + "이야기 전에 벌어진 일·맞서는 힘·줄거리를 먼저 정하고, 그다음 1장부터 차례로 모든 장을 적는다. 장마다 이야기가 한 걸음씩 옮겨 가야 한다. 같은 종류의 일을 되풀이하지 않는다. 장 사이에는 시간이 흐른다.\n"
+            + "이야기 전에 벌어진 일·맞서는 힘·줄거리·부 제목을 먼저 정하고, 그다음 1장부터 차례로 모든 장을 적는다. 장마다 이야기가 한 걸음씩 옮겨 가야 한다. 같은 종류의 일을 되풀이하지 않는다. 장 사이에는 시간이 흐른다.\n"
             + KEEPING;
     }
 
@@ -248,31 +256,64 @@ final class NovelPrompts {
         - 셈: 몇 해, 몇 달, 몇 명, 얼마를 처음부터 끝까지 다시 세어 맞춘다. 세계의 규칙과 물건의 쓰임(무엇을 하면 무엇이 열리고 닫히는지)은 처음부터 끝까지 같다.
         - 심기: 인물이 뒤에서 뉘우치거나 책임질 일은 앞의 한두 장에서 독자가 눈으로 본다. 뒤에 와서 '사실은 그때'로 처음 알리지 않는다.
         - 상대: 맞서는 쪽도 영리하다. 제게 불리한 서류나 물건을 까닭 없이 내주지 않고, 죄가 드러난 사람을 아무도 고발하거나 불러 묻지 않는 일도 없다.
-        - 제목: 장과 에피소드의 제목은 그 일이 시작되기 전에 이미 거기 있는 물건·장소·행사의 이름이다. 거기서 하게 될 일이나 결과를 꾸밈말로 붙이지 않는다. '끄지 않은 카메라', '돌아온 각서', '팔린 집', '새 대표'는 답을 말한다. '천막의 카메라', '윤 씨의 각서', '경매 법정', '강당 앞 투표함'으로 쓴다.
+        - 제목: 장 제목은 그 일이 시작되기 전에 이미 거기 있는 물건·장소·행사의 이름이다. 에피소드 제목은 벌어지려는 일을 당기게 줄인 말이다. 장소 이름만 적지 않는다. 둘 다 결과를 말하지 않는다. '돌아온 각서', '팔린 집', '새 대표'는 답을 말한다. '각서를 들고 온 윤 씨', '경매에 나온 우리 집', '대표를 뽑는 밤'은 말하지 않는다.
+        - 박자: 장마다 에피소드의 수와 크기를 한 줄로 늘어놓고 본다. 같은 모양이 세 장 이어지거나 A가 한 부에 몰려 있으면 고친다. 부마다 C가 두어 번은 있어 곁의 사람들과 숨을 고른다.
         - 비중: 주연은 모든 부에 나온다. 독자가 정한 조연은 적어도 한 번은 가운데 선다. 나머지 인물은 필요한 장에만 나온다. 조연이 주연보다 많이 나오지 않는다. 한 자리에는 두세 사람, 많아야 네 사람이다.
         - 뺄 장: 빼도 이야기가 이어지는 장이 있으면 버리고, 판을 옮기는 일로 바꾼다.
         """;
 
     static String partSystem() {
         return "당신은 장편 연재 소설의 작가다. 총괄 작가의 설계도를 받아 맡은 장들을 쓴다. 독자는 주인공이 되어 이 이야기를 산다.\n\n"
-            + CRAFT_HERO + CRAFT + "\n" + STYLE + STYLE_HERO + "\n" + LIMITS;
+            + CRAFT_HERO + CRAFT + "\n" + PART_REAL + KEPT + "\n" + STYLE + STYLE_HERO + "\n" + LIMITS;
     }
 
-    static String partUser(Setup s, Outline o, int from, int to) {
-        StringBuilder sb = new StringBuilder(bible(s)).append("\n# 설계도 — ").append(o.title()).append('\n').append(spine(o))
+    private static final String PART_REAL = """
+        # 설계도와 실제로 벌어진 일
+        - 설계도는 주인공이 아무것도 바꾸지 않았을 때의 이야기다. '지금까지 실제로 일어난 일'(★는 플레이어가 한 일)이 주어지면 그쪽이 먼저다. 어긋나면 설계도를 버린다.
+        - 바뀐 것이 없으면 맡은 장의 제목·날짜·에피소드·결과는 설계도 그대로 쓴다.
+        - 바뀐 것이 있으면 그 여파가 맡은 장에서 눈에 보여야 한다. 주인공이 앞에서 한 일과 하지 않은 일이 주인공을 부르는 까닭이 되고, 인물들과의 사이는 거기까지 온 만큼에서 이어진다. 누군가는 고마워하고, 누군가는 손해를 봤고, 누군가는 그 일을 이용하려 한다. 설계도의 사건이 성립하지 않으면 같은 크기의 다른 사건으로 바꾼다.
+        - 그래도 작품을 끌고 가는 질문과 맞서는 힘은 살아 있고, 부는 설계도가 바라던 만큼 무거운 자리에서 끝난다. 상관없는 줄기는 설계도대로 흐른다.
+        """;
+
+    /** 다음 장을 다시 쓸 때와 다음 부를 쓸 때가 함께 지키는 것. */
+    private static final String KEPT = """
+        - 플레이어가 막은 일, 고친 몸, 없앤 것은 그대로 둔다. 원래 이야기로 돌아가려고 같은 피해를 다른 까닭으로 다시 입히지 않는다. 지켜 낸 눈을 다치게 하거나, 다 나은 사람을 다시 앓게 하거나, 사라진 사람을 되돌리지 않는다. 새 어려움은 바뀐 결과 자체에서 나온다: 빈자리, 의심, 욕심, 뜻밖에 얻은 자유, 전에는 미뤄 둔 선택.
+        """;
+
+    /** @param b 지금까지의 이야기. 첫 부를 쓸 때는 null */
+    static String partUser(Setup s, Outline o, int from, int to, NovelBook b) {
+        StringBuilder sb = new StringBuilder(b == null ? bible(s) : bible(s, players(b, from - 1), null)).append("\n# 설계도 — ").append(o.title()).append('\n').append(spine(o))
             .append("\n## 이야기가 시작되기 전에 벌어진 일 (아직 드러나지 않은 것은 인물들이 모른다)\n").append(nz(o.truth())).append("\n\n## 심고 거두는 것\n");
         for (NovelDocs.Clue t : NovelBook.nn(o.threads())) sb.append("- ").append(t.plant()).append("장에 심고 ").append(t.pay()).append("장에 거둔다: ").append(t.what()).append('\n');
         sb.append("\n## 모든 장\n");
-        for (int i = 0; i < o.chapters().size(); i++) {
-            Step c = o.chapters().get(i);
-            sb.append("■ ").append(i + 1).append("장 ").append(c.name()).append(" (").append(c.date()).append(") — ").append(c.move()).append('\n');
-            if (!NovelBook.blank(c.keep())) sb.append("  이 장이 끝난 때: ").append(c.keep()).append('\n');
-            for (Scene e : NovelBook.nn(c.episodes())) sb.append("- [").append(e.title()).append("] ").append(String.join(", ", NovelBook.nn(e.who()))).append(": ").append(e.run()).append('\n');
+        for (int i = 1; i <= o.chapters().size(); i++) step(sb, o, i);
+        if (b != null) {
+            sb.append("\n# 지금까지 실제로 일어난 일 (").append(from - 1).append("장까지)\n").append(b.canon(from - 1, null)).append("\n# 지금 인물들의 근황\n");
+            b.people(from - 1, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
         }
-        return sb.append("\n").append(from).append("장부터 ").append(to).append("장까지를 쓴다. 다른 장은 다른 작가가 지금 함께 쓰고 있다. "
-            + "맡은 장의 제목·날짜·에피소드·결과는 설계도 그대로다. 설계도에 없는 큰일이나 새 비밀을 만들지 않고, 뒤 장에서 드러날 진상을 앞당기지 않는다. "
-            + "앞 장에서 다친 곳, 떠난 사람, 깨진 사이를 이어받는다. 조연은 설계도의 이름으로 부른다. pre에는 주인공이 그 자리에 갈 까닭이 보인다. '이 장이 끝난 때'에 적힌 것(지난 시간, 물건이 있는 곳, 누가 무엇을 아는지)은 그대로 지킨다. "
-            + "부의 첫 장에서는 앞 부가 끝난 뒤 달라진 것이 pre나 소식에 보이게 해서, 이 장부터 읽는 사람도 왜 이렇게 됐는지 알 수 있게 한다. doors의 opening에서 인물의 말은 큰따옴표로 적는다. 물건을 떨어뜨리거나 쏟아서 말을 트는 등장은 맡은 장을 통틀어 한 번까지다.").toString();
+        return sb.append("\n").append(from).append("장부터 ").append(to).append("장까지를 쓴다. "
+            + "설계도에 없는 큰일이나 새 비밀을 만들지 않고, 뒤 장에서 드러날 진상을 앞당기지 않는다. "
+            + "앞 장에서 다친 곳, 떠난 사람, 깨진 사이를 이어받는다. 조연은 설계도의 이름으로 부른다. pre에는 주인공이 그 자리에 갈 까닭이 보인다. '이 장이 끝난 때'에 적힌 것(지난 시간, 물건이 있는 곳, 누가 무엇을 아는지)은 실제로 벌어진 일과 어긋나지 않는 한 그대로 지킨다. "
+            + "부의 첫 장에서는 앞 부가 끝난 뒤 달라진 것이 pre나 소식에 보이게 한다. doors의 opening에서 인물의 말은 큰따옴표로 적는다. 물건을 떨어뜨리거나 쏟아서 말을 트는 등장은 맡은 장을 통틀어 한 번까지다. "
+            + "앞에서부터 차례로 쓴다. 독자는 첫 장이 끝나는 대로 읽기 시작한다.").toString();
+    }
+
+    private static void step(StringBuilder sb, Outline o, int no) {
+        Step c = o.chapters().get(no - 1);
+        sb.append("■ ").append(no).append("장 ").append(c.name()).append(" (").append(c.date()).append(") — ").append(c.move()).append('\n');
+        if (!NovelBook.blank(c.keep())) sb.append("  이 장이 끝난 때: ").append(c.keep()).append('\n');
+        for (Scene e : NovelBook.nn(c.episodes())) {
+            sb.append("- [").append(e.title()).append("] ").append(NovelBook.blank(e.size()) ? "" : "(" + e.size() + (Boolean.TRUE.equals(e.together()) ? ", 앞 장면과 같은 시각" : "") + ") ")
+                .append(String.join(", ", NovelBook.nn(e.who()))).append(": ").append(e.run()).append('\n');
+        }
+    }
+
+    /** 이 이야기에서 플레이어가 맡았던 사람들. 주인공 중심이면 주인공은 언제나 들어간다. */
+    private static List<Role> players(NovelBook b, int c) {
+        List<Role> l = new java.util.ArrayList<>(b.players(c));
+        Role hero = Role.of(b.setup().me());
+        if (b.setup().ofHero() && l.stream().noneMatch(r -> r.same(hero))) l.add(0, hero);
+        return l;
     }
 
     /** 이야기의 큰 줄기 — 뒤 장을 다시 쓸 때도 이것을 본다. */
@@ -311,14 +352,14 @@ final class NovelPrompts {
             # 다시 쓰는 법
             - 실제로 일어난 일(★는 플레이어가 한 일)이 원래 이야기보다 먼저다. 어긋나면 원래 이야기를 버린다.
             - 플레이어가 바꾼 일의 여파가 다음 장에서 눈에 보여야 한다. 누군가는 고마워하고, 누군가는 손해를 봤고, 누군가는 그 일을 캐거나 이용하려 한다. 좋은 일만 돌아오지는 않는다.
-            - 플레이어가 막은 일, 고친 몸, 없앤 것은 그대로 둔다. 원래 이야기로 돌아가려고 같은 피해를 다른 까닭으로 다시 입히지 않는다. 지켜 낸 눈을 다치게 하거나, 다 나은 사람을 다시 앓게 하거나, 사라진 사람을 되돌리지 않는다. 새 어려움은 바뀐 결과 자체에서 나온다: 빈자리, 의심, 욕심, 뜻밖에 얻은 자유, 전에는 미뤄 둔 선택.
+            """ + KEPT + """
             - 세계의 상식을 넘는 일을 본 사람은 그냥 넘기지 않는다. 두려워하거나, 찾거나, 숨기거나, 기대려 한다. 적어도 한 사람의 행동이나 소식 하나에 드러나야 한다. 다만 모든 줄기를 그 이야기로 채우지는 않는다.
             - 그렇다고 세계가 플레이어만 바라보지는 않는다. 상관없는 줄기는 원래대로 흐른다.
             - 장 번호·장의 수는 바꾸지 않는다. 다음 장의 날짜와 규모도 되도록 지킨다. 큰 줄기의 끝(결말의 질문)은 살리되, 거기에 이르는 길과 답은 달라질 수 있다.
             - 원래 에피소드를 거의 그대로 써도 모순이 없으면 제목·장소·사람·결과를 원래대로 둔다. 제목은 벌어지는 일이 실제로 달라졌을 때만 바꾼다.
             - 진상은 서술자의 것이다. 아직 드러나지 않은 진상을 pre·hint·question·소식·근황에 쓰지 않는다. 그 글은 독자가 바로 읽는다.
             - 죽었거나 떠난 인물을 이유 없이 되돌리지 않는다. 살아남은 인물에게는 살아남은 몫의 할 일을 준다.
-            - course에는 다음 장보다 뒤의 모든 장을 적는다. 원래 이야기를 글자 그대로 써도 모순이 없을 때만 same을 true로 한다. 원래 장이 플레이어가 막거나 고치거나 없앤 것을 전제로 하면(다친 눈, 없어진 사람, 숨긴 비밀) 반드시 false다.
+            - course에는 '원래 써 둔 뒤 이야기'의 장 가운데 다음 장보다 뒤의 것을 모두 적는다. '아직 쓰지 않은 뒤 이야기'의 장은 적지 않는다. 원래 이야기를 글자 그대로 써도 모순이 없을 때만 same을 true로 한다. 원래 장이 플레이어가 막거나 고치거나 없앤 것을 전제로 하면(다친 눈, 없어진 사람, 숨긴 비밀) 반드시 false다.
             """ + (s.fromOriginal() ? ORIGINAL : s.ofHero() ? HERO_NEXT : MANY) + "\n" + STYLE + (s.fromOriginal() ? STYLE_ME : s.ofHero() ? STYLE_HERO : "") + "\n" + LIMITS;
     }
 
@@ -341,21 +382,19 @@ final class NovelPrompts {
 
     static String flowUser(NovelBook b, int c) {
         boolean original = b.setup().fromOriginal();
-        List<Role> players = new java.util.ArrayList<>(b.players(c));
-        if (b.setup().ofHero() && players.stream().noneMatch(r -> r.same(Role.of(b.setup().me())))) players.add(0, Role.of(b.setup().me()));
-        StringBuilder sb = new StringBuilder(original ? bible(b.setup()) : bible(b.setup(), players, null));
+        StringBuilder sb = new StringBuilder(original ? bible(b.setup()) : bible(b.setup(), players(b, c), null));
         sb.append("\n# 원래 이야기의 큰 줄기\n").append(nz(b.plan().spine())).append('\n');
         if (!NovelBook.blank(b.plan().truth())) sb.append("\n# 이야기가 시작되기 전의 진상(아직 드러나지 않은 것은 인물들이 모른다)\n").append(b.plan().truth()).append('\n');
         sb.append("\n# 지금까지 실제로 일어난 일\n").append(b.canon(c, null));
-        NovelBook.Rec r = b.kept(c);
-        if (r != null && r.result() != null) {
+        for (NovelBook.Rec r : b.kept(c)) {
             Episode e = NovelBook.episode(b.chapter(c), r.episodeKey());
-            if (e != null && !b.role(r).extra()) sb.append(original ? "\n방금 끝난 장은 원작에서는 이랬다: " : "\n방금 끝난 장에서 플레이어가 없었다면 이랬을 것이다: ").append(e.def()).append('\n');
+            if (r.result() == null || e == null || b.role(r).extra() || NovelBook.blank(e.def())) continue;
+            sb.append(original ? "\n방금 끝난 장의 [" : "\n방금 끝난 장의 [").append(e.title()).append(original ? "]은 원작에서는 이랬다: " : "]은 플레이어가 없었다면 이랬을 것이다: ").append(e.def()).append('\n');
         }
         sb.append("\n# 지금 인물들의 근황\n");
         b.people(c, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
         sb.append("\n# 원래 써 둔 뒤 이야기\n");
-        for (int i = c + 1; i <= b.total(); i++) {
+        for (int i = c + 1; i <= b.written(); i++) {
             Chapter ch = b.base(i);
             sb.append("■ ").append(i).append("장 ").append(ch.name()).append(" (").append(ch.date()).append(")\n");
             Course k = b.course(i);
@@ -365,6 +404,10 @@ final class NovelPrompts {
                 if (i == c + 1) sb.append(e.pre()).append(" → ");
                 sb.append(e.def()).append('\n');
             }
+        }
+        if (b.written() < b.total()) {
+            sb.append("\n# 아직 쓰지 않은 뒤 이야기(설계도)\n");
+            for (int i = b.written() + 1; i <= b.total(); i++) step(sb, b.plan().outline(), i);
         }
         sb.append("\n").append(c + 1).append("장을 다시 쓴다.");
         return sb.toString();
@@ -411,8 +454,12 @@ final class NovelPrompts {
         String played = me.castKey();
         int upto = r.side() ? r.chapter() : r.chapter() - 1;
         StringBuilder sb = new StringBuilder("# 지금까지 일어난 일 (★는 ").append(b.setup().fromOriginal() ? "플레이어가 함께한 일" : me.name() + "이(가) 함께한 일").append(")\n").append(b.canon(upto, me));
+        if (e != null) {
+            String now = b.earlier(r.chapter(), e.key(), me);
+            if (!now.isEmpty()) sb.append("■ ").append(r.chapter()).append("장, 이 장면 앞에서 방금 벌어진 일\n").append(now);
+        }
         sb.append("\n# 지금 인물들의 근황\n");
-        b.people(upto, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+        (r.side() ? b.people(upto, true) : b.now(r.chapter(), new java.util.HashSet<>())).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
         boolean original = b.setup().fromOriginal(), hero = b.setup().ofHero() && me.same(Role.of(b.setup().me()));
         sb.append(original
             ? "\n'나'가 했다고 적힌 일은 플레이어가 직접 겪은 일이다. '나'가 나오지 않는 일은 플레이어가 모른다. 인물들도 자기가 없던 자리의 일은 모른다.\n"
@@ -433,13 +480,17 @@ final class NovelPrompts {
         } else {
             Chapter ch = b.chapter(r.chapter());
             sb.append("\n# 이번 에피소드 — ").append(ch.no()).append("장 ").append(ch.name()).append(" (").append(ch.date()).append("), ‘").append(e.title()).append("’\n")
-                .append("장소: ").append(place.name()).append(", ").append(timeName(time)).append(". ").append(nz(place.desc())).append('\n')
-                .append("상황: ").append(e.pre()).append('\n')
-                .append("그 자리에 있는 사람: ").append(others(b, e, played)).append('\n')
-                .append(original ? "원작에서는: " : played != null ? "원래대로라면(" + me.name() + "이(가) 원래 했을 일까지 담겨 있다): " : "플레이어가 끼어들지 않으면: ").append(e.def()).append('\n')
+                .append("장소: ").append(spot(e, place)).append(", ").append(timeName(time)).append(". ").append(NovelBook.blank(e.spot()) ? nz(place.desc()) : "").append('\n')
+                .append(Episode.mine(e.key()) ? "" : "상황: " + e.pre() + '\n')
+                .append("그 자리에 있는 사람: ").append(others(b, e, played)).append('\n');
+            if (e.who().size() > 4) sb.append("사람이 많은 자리다. 한 번에 말하는 사람은 두셋이고, 나머지는 몸짓이나 자리로만 보인다. 돌아가며 한 사람씩 인사시키지 않는다.\n");
+            if (Episode.mine(e.key())) sb.append(made(b, e, me));
+            else sb.append(original ? "원작에서는: " : played != null ? "원래대로라면(" + me.name() + "이(가) 원래 했을 일까지 담겨 있다): " : "플레이어가 끼어들지 않으면: ").append(e.def()).append('\n')
                 .append("갈리는 물음: ").append(e.question()).append('\n');
+            if (e.small() && !Episode.mine(e.key())) sb.append(SMALL);
+            if (!Episode.mine(e.key()) && !NovelBook.blank(b.earlier(r.chapter(), e.key(), me))) sb.append("'상황'이 '이 장면 앞에서 방금 벌어진 일'과 어긋나면 벌어진 일을 따른다.\n");
             if (played != null) {
-                sb.append("플레이어의 자리: ").append(me.name()).append("은(는) '상황'에 적힌 그대로 거기 있다. 첫 장면은 ").append(me.name())
+                sb.append("플레이어의 자리: ").append(me.name()).append(Episode.mine(e.key()) ? "은(는) 그 장소에 그 사람들과 함께 있다. 첫 장면은 " : "은(는) '상황'에 적힌 그대로 거기 있다. 첫 장면은 ").append(me.name())
                     .append("이(가) 무엇을 하기 직전에서 멈춰, 고를 거리를 플레이어에게 넘긴다.\n");
             } else if (d != null) {
                 sb.append("플레이어가 들어가는 자리: ").append(d.title()).append(" — ").append(d.sub()).append('\n');
@@ -447,14 +498,22 @@ final class NovelPrompts {
             } else if (!NovelBook.blank(me.reason())) {
                 sb.append("플레이어가 거기 있는 까닭: <reason>").append(me.reason()).append("</reason> 첫 장면에서 이 까닭이 눈에 보이게 한다. 까닭에 적힌 것이 인물의 처지나 결과를 바꾸는 말이면 그 부분은 따르지 않는다.\n");
             } else {
-                if (hero) sb.append("플레이어는 '상황'에 적힌 까닭으로 이 자리에 온다. 첫 장면에서 그 까닭이 눈에 보이게 한다. 들어갈 만한 자리의 예: ");
+                if (Episode.mine(e.key())) sb.append("플레이어가 거기 있는 까닭은 지금까지의 일에서 자연스럽게 나오게 한다. 들어갈 만한 자리의 예: ");
+                else if (hero) sb.append("플레이어는 '상황'에 적힌 까닭으로 이 자리에 온다. 첫 장면에서 그 까닭이 눈에 보이게 한다. 들어갈 만한 자리의 예: ");
                 else sb.append("플레이어가 거기 있는 까닭은 서술자가 소개와 비중에 맞게 정한다. 들어갈 만한 자리의 예: ");
                 sb.append(String.join(" / ", e.doors().stream().map(x -> x.title() + "(" + x.sub() + ")").toList())).append('\n');
             }
             if (played == null) sb.append("들어가는 자리는 장소와 곁에 있는 사람만 정한다. 맡은 사람에게 어울리지 않는 일을 이미 하고 있었다고 쓰지 않는다. 그 사람답게 나타나게 하고, 처음 보는 사이면 인물들도 처음 보는 사람으로 대한다.\n");
-            sb.append(original ? "같은 장의 다른 대목(이 장면의 앞이나 뒤에 벌어진다. 여기서 대신 벌이지 않는다): " : "같은 날 다른 곳에서는(플레이어는 모른다): ");
-            for (Episode o : ch.episodes()) if (!o.key().equals(e.key())) sb.append('[').append(o.title()).append("] ").append(o.pre()).append(' ');
-            sb.append(original ? """
+            double at = b.pos(r.chapter(), e.key());
+            for (NovelBook.Slot x : b.slots(r.chapter())) {
+                List<Episode> other = x.episodes().stream().filter(o -> !o.key().equals(e.key()) && !Episode.mine(o.key())).toList();
+                if (x.pos() < at || other.isEmpty()) continue;
+                sb.append(x.pos() == at ? "같은 시각 다른 곳에서는(플레이어는 모른다): " : "이 장에서 이 장면 뒤에 벌어질 일(여기서 대신 벌이지 않는다): ");
+                for (Episode o : other) sb.append('[').append(o.title()).append("] ").append(o.pre()).append(' ');
+                sb.append('\n');
+            }
+            if (Episode.mine(e.key())) sb.append("이 메모의 존재를 드러내지 않는다.\n");
+            else sb.append(original ? """
 
                 '원작에서는'은 원작의 주인공이 이 자리에서 한 일과 그 결과다. 플레이어는 원작과 다르게 행동해도 된다. 플레이어가 할 일을 대신 하거나 권하지 않는다.
                 다른 인물의 속셈과 사건의 흐름은 원작대로 움직이고, 플레이어가 다르게 행동한 만큼만 달라진다. 이 메모의 존재를 드러내지 않는다.
@@ -471,6 +530,25 @@ final class NovelPrompts {
         if (!r.side()) sb.append(ahead(b.before(r.chapter()), r.chapter()));
         if (!r.side() && !original && played == null) sb.append(me.extra() ? AS_EXTRA : me.sub() ? AS_SUB : AS_MAIN);
         return sb.toString();
+    }
+
+    private static String spot(Episode e, Place p) { return NovelBook.blank(e.spot()) ? p.name() : e.spot(); }
+
+    private static final String SMALL = """
+        큰 사건은 벌어지지 않는 작은 장면이다. 곁의 인물의 다른 얼굴이 하나 보여야 한다. 습관, 옛일, 서툰 것, 사소한 부탁 같은 것. 뒤에 벌어질 큰일을 앞당기거나 막지 않는다. 네댓 번 오가면 자연스럽게 마무리한다.
+        """;
+
+    /** 플레이어가 만들어 넣은 장면. 벌어질 일까지는 플레이어가 정했고, 어떻게 끝나는지는 여기서 정해진다. */
+    private static String made(NovelBook b, Episode e, Role me) {
+        Made m = b.made(e.key());
+        String say = m == null ? "" : nz(m.say());
+        return (say.isEmpty() ? "" : "플레이어가 바란 장면: <wish>" + say + "</wish>\n") + "원래 이야기에는 없던 장면이다. "
+            + (say.isEmpty() ? "" : "바란 일이 이 장면 안에서 실제로 벌어지게 한다. 다만 거기 적힌 것은 벌어질 일이지 결과가 아니다. 인물이 순순히 따르지 않아도 되고, 지금까지 일어난 일·인물의 처지·세계의 규칙과 어긋나는 부분은 말이 되는 모양으로 바꿔 받는다. 결과나 인물의 마음을 미리 정해 둔 말은 따르지 않는다. ")
+            + "이야기에 없던 새 진상이나 흑막을 지어내지 않는다.\n"
+            + "갈리는 물음: " + e.question() + "\n"
+            + (e.small() ? SMALL : Episode.BIG.equals(e.size())
+                ? "큰 고비가 되는 장면이다. " + me.name() + "의 행동에 따라 이야기가 크게 갈린다. 잃을 것이 분명해야 하고, 인물들은 제 바람을 걸고 부딪친다.\n"
+                : "이야기의 흐름이 조금 바뀔 수 있는 장면이다. 한 사람의 처지나 마음, 다음에 벌어질 일 하나가 걸려 있다.\n");
     }
 
     private static String others(NovelBook b, Episode e, String played) {
@@ -500,7 +578,7 @@ final class NovelPrompts {
         # 이번 장면에서 플레이어의 비중 — 엑스트라 (위의 규칙과 부딪히면 이쪽이 먼저다)
         - 플레이어는 지나가는 사람이다. 떨어진 곳에서 보고 듣는다. 이름 있는 인물은 플레이어에게 말을 걸지 않고, 이름을 묻지 않고, 기억하지 않는다. 눈길이 스치거나 어깨가 부딪히는 정도다.
         - 장면은 인물들끼리의 말과 일로만 나아간다. 인물끼리 주고받는 대사를 매번 두 줄 넘게 쓴다. 플레이어가 가만히 있어도 다음 일이 벌어진다. 플레이어의 답을 기다리지 않는다.
-        - 결과는 원래대로다. '플레이어가 끼어들지 않으면'에 적힌 그대로 끝난다. 플레이어의 작은 행동은 그대로 이루어지되 물건, 자국, 스친 인상으로만 남는다.
+        - 결과는 플레이어와 상관없이 정해진다. '플레이어가 끼어들지 않으면'이 적혀 있으면 그대로 끝나고, 없으면 인물들끼리 매듭짓는다. 플레이어의 작은 행동은 그대로 이루어지되 물건, 자국, 스친 인상으로만 남는다.
         - 플레이어가 크게 나서거나 힘을 쓰면, 빗소리·거리·사람들에 묻혀 인물들에게 닿지 않거나 다른 까닭으로 여겨지고, 일은 원래대로 이어진다. 꾸짖거나 막아서서 말리지 않는다.
         - [선택]은 지켜보기, 엿듣기, 자리 옮기기, 물건 하나를 두거나 줍기처럼 작은 것이다. 인물에게 말을 걸거나 끼어드는 선택지는 내지 않는다.
         """;
@@ -523,7 +601,12 @@ final class NovelPrompts {
             Course k = b.course(i);
             sb.append(i).append("장: ");
             if (k != null && !k.same()) sb.append(k.line());
-            else for (Episode e : b.chapter(i).episodes()) sb.append(e.pre()).append(" → ").append(e.def()).append(' ');
+            else if (i <= b.written()) for (Episode e : b.chapter(i).episodes()) sb.append(e.pre()).append(" → ").append(e.def()).append(' ');
+            else {
+                Step c = b.plan().outline().chapters().get(i - 1);
+                sb.append(c.move()).append(' ');
+                for (Scene e : NovelBook.nn(c.episodes())) sb.append(e.run()).append(' ');
+            }
             sb.append('\n');
         }
         return sb.append("""
@@ -538,6 +621,7 @@ final class NovelPrompts {
         return "[연출] 장면을 연다. 첫 줄에서 바로 사람이나 소리가 움직이게 한다. 이 장면에서 걸린 일이 무엇인지 인물의 대사 한마디로 알 수 있게 한다. 배경 설명으로 시작하지 않는다.";
     }
 
+    /** @param side 큰일이 없는 장면인가(가벼운 장면, 옛 막간) */
     static String turnCue(Role me, boolean side, int turn, int soft, int max, boolean settled) {
         if (me.extra()) {
             if (settled) return "[연출] 일은 이미 끝났다. 인물들이 떠난 자리와 남은 것을 보여 준다. 인물이 플레이어를 찾거나 말을 걸지 않는다.";
@@ -556,9 +640,13 @@ final class NovelPrompts {
 
     /** 비중마다 '바뀌었다'의 문턱이 다르다. 엑스트라의 결과는 서버가 한 번 더 고정한다. */
     static String judgeSystem(Role me, Setup s) {
-        return judgeSystem(me, s.fromOriginal()) + (s.ofHero() && me.same(Role.of(s.me()))
+        return judgeSystem(me, s.fromOriginal()) + (me.extra() ? "" : LATER) + (s.ofHero() && me.same(Role.of(s.me()))
             ? "- " + me.name() + "은(는) 이 작품의 주인공이다. '플레이어가 없었다면'은 주인공이 이 자리에 오지 않았을 때다. 이미 아는 사이인 인물의 근황과 facts에는 이름을 그대로 쓴다.\n" : "");
     }
+
+    private static final String LATER = """
+            - later: '이 장에 아직 남은 장면'이 주어지면, 이번 일 때문에 원래 글(pre, def)이 거짓말이 된 장면만 골라 지금 이야기에 맞게 고쳐 쓴다. 장면의 자리·사람·크기는 그대로 두고 글만 고친다. pre는 결정적인 순간 직전에서 끊고 결과를 쓰지 않는다. 플레이어가 막은 일은 막힌 그대로다. 원래 글이 그대로 통하면 넣지 않는다.
+            """;
 
     static String judgeSystem(Role me, boolean plain) {
         if (plain) return JUDGE;
@@ -590,20 +678,62 @@ final class NovelPrompts {
         StringBuilder sb = new StringBuilder("# 인물\n");
         for (Cast c : b.setup().cast()) sb.append("- ").append(c.name()).append(" (key: ").append(c.key()).append("): ").append(nz(c.role())).append(hero && !NovelBook.blank(c.toMe()) ? ". 처음에 플레이어와의 사이: " + c.toMe() : "").append('\n');
         sb.append("플레이어: ").append(b.role(r).name()).append('\n');
-        int upto = r.side() ? r.chapter() : r.chapter() - 1;
         sb.append("\n# 장면 전 근황\n");
-        for (Map.Entry<String, String> p : b.people(upto, true).entrySet()) sb.append("- ").append(b.name(p.getKey())).append(": ").append(p.getValue()).append('\n');
+        for (Map.Entry<String, String> p : (r.side() ? b.people(r.chapter(), true) : b.now(r.chapter(), new java.util.HashSet<>())).entrySet()) sb.append("- ").append(b.name(p.getKey())).append(": ").append(p.getValue()).append('\n');
         if (r.side()) sb.append("\n# 이 장면\n큰 흐름을 바꾸지 않는 막간. 물음: 둘 사이에 무엇이 남았는가. moved는 반드시 false.\n");
         else {
-            sb.append("\n# 이 에피소드\n물음: ").append(e.question()).append(b.setup().fromOriginal() ? "\n플레이어가 없었다면(이 작품에서는 원작의 결과. '나'는 플레이어다): " : "\n플레이어가 없었다면: ").append(e.def()).append('\n');
+            sb.append("\n# 이 에피소드\n물음: ").append(e.question());
+            if (Episode.mine(e.key())) sb.append("\n플레이어가 만들어 넣은 장면이라 원래 이야기에는 없다. 플레이어가 없었다면 아무 일도 없었다.").append(e.small() ? " 가볍게 들른 장면이다. moved는 반드시 false.\n" : " moved는 이 장면에서 난 결과 때문에 뒤 장이 그대로는 성립하지 않을 때 true다.\n");
+            else sb.append(b.setup().fromOriginal() ? "\n플레이어가 없었다면(이 작품에서는 원작의 결과. '나'는 플레이어다): " : "\n플레이어가 없었다면: ").append(e.def()).append('\n');
+            List<Episode> rest = rest(b, r);
+            if (!rest.isEmpty()) {
+                sb.append("\n# 이 장에 아직 남은 장면\n");
+                for (Episode o : rest) sb.append("- key ").append(o.key()).append(" [").append(o.title()).append("] pre: ").append(o.pre()).append(" def: ").append(o.def()).append('\n');
+            }
             sb.append("\n# 원래 이야기의 뒤 장\n");
             for (int i = r.chapter() + 1; i <= b.total(); i++) {
                 sb.append(i).append("장: ");
-                for (Episode o : b.base(i).episodes()) sb.append(o.def()).append(' ');
+                if (i <= b.written()) for (Episode o : b.base(i).episodes()) sb.append(o.def()).append(' ');
+                else for (Scene o : NovelBook.nn(b.plan().outline().chapters().get(i - 1).episodes())) sb.append(o.run()).append(' ');
                 sb.append('\n');
             }
         }
         return sb.append("\n# 장면 기록\n").append(log).toString();
+    }
+
+    /** 이 장면의 일이 닿을 수 있는, 같은 장의 뒤 장면(모델이 쓴 것). 원작을 옮긴 이야기의 글은 고치지 않고, 가볍게 들른 장면은 줄거리를 바꾸지 않는다. */
+    static List<Episode> rest(NovelBook b, NovelBook.Rec r) {
+        if (r.side() || b.setup().fromOriginal() || b.role(r).extra()) return List.of();
+        Episode me = NovelBook.episode(b.chapter(r.chapter()), r.episodeKey());
+        if (me == null || me.small()) return List.of();
+        double at = b.pos(r.chapter(), r.episodeKey());
+        return b.slots(r.chapter()).stream().filter(x -> x.pos() > at).flatMap(x -> x.episodes().stream()).filter(e -> !Episode.mine(e.key())).toList();
+    }
+
+    // ── 결말 ──
+
+    static String endSystem(Setup s) {
+        return "당신은 장편 연재 소설의 작가다. 독자가 플레이어로서 끝까지 함께한 이야기의 결말을 쓴다.\n\n" + """
+            # 결말을 쓰는 법
+            - 실제로 일어난 일(★는 플레이어가 한 일)만이 이 이야기다. 원래 줄거리와 다르면 원래 줄거리를 버린다.
+            - 작품을 끌고 온 질문에 답을 낸다. 답은 지금까지 플레이어가 한 일과 하지 않은 일에서 나온다. 크게 바꾼 일 두세 가지가 마지막에 무엇으로 돌아왔는지 눈에 보여야 한다. 지나친 일의 값도 남는다.
+            - 마지막 장이 끝난 자리에서 이어 쓴다. 이미 본 장면을 다시 요약하지 않는다. 마지막 장의 일이 어떻게 가라앉았는지, 그 뒤 얼마나 지나 무엇이 달라졌는지를 장면 두셋으로 보인다.
+            - 곁에 있던 사람들과의 사이가 어디까지 왔는지가 말과 행동에서 보인다. 겪은 것보다 가깝게도 멀게도 쓰지 않는다. 풀리지 않은 사이는 풀리지 않은 채로 둔다.
+            - 모두가 행복해지거나 모두가 벌을 받게 만들지 않는다. 교훈이나 감상으로 닫지 않는다. 마지막 문단은 물건이나 몸짓, 날씨처럼 눈에 보이는 것 하나로 끝낸다.
+            - 플레이어는 '나'로 쓴다. 플레이어가 하지 않은 큰 결심이나 고백, 플레이어의 속마음을 지어내지 않는다. 남들이 '나'에게 한 일과 '나'가 이미 한 일로 이야기를 닫는다.
+            - 플레이어가 여러 사람이 되어 한 일이 있으면, 주인공이 있는 이야기에서는 주인공만 '나'다. 주인공이 없는 이야기에서는 가장 많이 함께한 사람이 '나'다. 나머지는 이름이나 남들이 부르던 말로 적는다.
+            """ + "\n" + STYLE + "\n" + LIMITS;
+    }
+
+    static String endUser(NovelBook b) {
+        Setup s = b.setup();
+        int c = b.total();
+        StringBuilder sb = new StringBuilder(s.fromOriginal() ? bible(s) : bible(s, players(b, c), null));
+        sb.append("\n# 원래 이야기의 큰 줄기\n").append(nz(b.plan().spine())).append('\n');
+        if (!NovelBook.blank(b.plan().truth())) sb.append("\n# 이야기가 시작되기 전의 진상\n").append(b.plan().truth()).append('\n');
+        sb.append("\n# 처음부터 끝까지 실제로 일어난 일\n").append(b.canon(c, null)).append("\n# 지금 인물들의 근황\n");
+        b.people(c, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+        return sb.append("\n이 이야기의 결말을 쓴다.").toString();
     }
 
     // ── 들어가기 전에 ──
@@ -621,12 +751,12 @@ final class NovelPrompts {
             .append(me.name()).append(" — ").append(nz(me.role())).append('\n').append(nz(me.brief())).append("\n\n# 이 사람이 앞에서 한 일\n");
         int mark = sb.length();
         for (int i = 1; i < b.open(); i++) {
-            NovelBook.Rec r = b.kept(i);
-            if (r != null) past(sb, i + "장", b, r, me);
+            for (NovelBook.Rec r : b.kept(i)) past(sb, i + "장", b, r, me);
             for (NovelBook.Rec s : b.sides(i)) if (s.kept()) past(sb, i + "장 뒤, " + b.name(s.who()) + "와(과) 단둘이", b, s, me);
         }
+        for (NovelBook.Rec r : b.kept(b.open())) past(sb, "바로 앞에서", b, r, me);
         if (sb.length() == mark) sb.append("없다. 이 세계의 사람들과 처음 만난다.\n");
-        sb.append("\n# 장면: ").append(e.title()).append('\n').append(place.name()).append(", ").append(timeName(e.time())).append('\n').append(e.pre())
+        sb.append("\n# 장면: ").append(e.title()).append('\n').append(spot(e, place)).append(", ").append(timeName(e.time())).append('\n').append(e.pre())
             .append("\n그 자리에 있는 사람: ").append(others(b, e, null)).append('\n');
         sb.append("\n# 비중\n").append(me.extra() ? "엑스트라. 떨어진 곳에서 지켜보는 사람이다. 인물들과 말을 섞지 않는 자리."
             : me.sub() ? "조연. 인물 한 사람의 바로 곁에서 거드는 사람이다." : "주연. 일의 한가운데에 끼어든 사람이다. 결과를 가를 수 있는 자리.").append('\n');
@@ -642,7 +772,7 @@ final class NovelPrompts {
     static String insideUser(NovelBook b, Episode e, Cast c) {
         StringBuilder sb = new StringBuilder("# 인물\n");
         sheet(sb, c, null);
-        sb.append("지금 근황: ").append(nz(b.people(b.open() - 1, true).get(c.key()))).append("\n\n# 지금까지 일어난 일\n").append(b.canon(b.open() - 1, null))
+        sb.append("지금 근황: ").append(nz(b.now(b.open(), new java.util.HashSet<>()).get(c.key()))).append("\n\n# 지금까지 일어난 일\n").append(b.canon(b.open() - 1, null)).append(b.earlier(b.open(), e.key(), null))
             .append("\n# 이제 들어갈 장면 — ").append(b.open()).append("장 ").append(e.title()).append('\n').append(e.pre()).append('\n');
         return sb.append("\n독자는 이 장면에서 ").append(c.name()).append("이(가) 된다. 지금 이 인물이 바라는 것과 숨기는 것을 독자에게 알려 준다. ")
             .append("인물표에 적힌 것 가운데 지금 이 때에 맞는 것만 쓴다. 몇 장인지 말하지 않고, 앞으로 벌어질 일이나 이 인물이 아직 모르는 일은 쓰지 않는다. 원하는 것이 바뀌는 인물이면 지금의 것만 쓴다.").toString();

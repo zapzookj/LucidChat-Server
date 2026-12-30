@@ -7,9 +7,9 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * [docs/76] 내가 함께한 장면 하나. EPISODE = 한 장에서 고른 에피소드, SIDE = 닫힌 장과 열린 장 사이에 넣은 장면.
- * 한 장에는 남긴(KEPT) 에피소드가 많아야 하나, 하던(PLAYING) 에피소드가 많아야 하나다 — {@code NovelService}가 지킨다.
- * SIDE의 {@code chapterNo}는 그 장면 바로 앞의 닫힌 장이다.
+ * [docs/76] 내가 함께한 장면 하나. EPISODE = 장 안의 장면(모델이 쓴 것과 내가 만든 것).
+ * 한 장에 남긴(KEPT) 장면은 여럿일 수 있고, 하던(PLAYING) 장면은 이야기 하나에 많아야 하나다 — {@code NovelService}가 지킨다.
+ * SIDE = 2026-12-30까지 장과 장 사이에 넣던 장면. 새로 만들지는 않고 읽기만 한다. {@code chapterNo}는 바로 앞의 닫힌 장이다.
  */
 @Getter
 @NoArgsConstructor
@@ -102,13 +102,6 @@ public class NovelScene {
         NovelScene s = base(n, EPISODE, chapterNo, who, place, time);
         s.episodeKey = episodeKey;
         s.door = door;
-        s.roleJson = roleJson;
-        return s;
-    }
-
-    public static NovelScene side(Novel n, int afterChapter, String who, String place, String time, String wish, String roleJson) {
-        NovelScene s = base(n, SIDE, afterChapter, who, place, time);
-        s.wish = wish;
         s.roleJson = roleJson;
         return s;
     }

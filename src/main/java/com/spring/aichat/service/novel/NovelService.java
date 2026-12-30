@@ -50,8 +50,8 @@ import java.util.concurrent.RejectedExecutionException;
 /**
  * [docs/76] 이야기 — 만들기, 장 열기, 장면, 남기기, 되돌리기.
  *
- * <p>규칙은 서버가 지킨다: 한 장에 남긴 장면은 하나, 엑스트라는 결과를 못 바꾼다, 장면 넣기는 열린 장 바로 앞 틈에만, 열린 장에 기록이 있으면 장면을 더 못 넣는다,
- * 뒤 장은 앞 장의 결과가 정해진 뒤에만 열린다. LLM을 기다리는 동안 DB 트랜잭션을 쥐지 않는다.
+ * <p>규칙은 서버가 지킨다: 시간은 앞으로만 간다(함께한 장면보다 앞이나 같은 때의 장면에는 못 들어간다), 엑스트라와 가벼운 장면은 이야기를 못 바꾼다,
+ * 장면 만들기는 열린 장의 아직 지나지 않은 자리에만, 뒤 장은 앞 장의 결과가 정해진 뒤에만 열린다. 장은 부(部)에 도착할 때마다 그때까지의 일을 보고 쓴다. LLM을 기다리는 동안 DB 트랜잭션을 쥐지 않는다.
  */
 @Slf4j
 @Service
@@ -78,7 +78,6 @@ public class NovelService {
     private final ExecutorService jobs = pool("novel-job", 6);
     private final ExecutorService flows = pool("novel-flow", 6);     // 새로 짜는 10분짜리 일에 남의 '다음 장'이 밀리지 않게 한다
     private final ExecutorService drafts = pool("novel-draft", 12);
-    private final ExecutorService writers = pool("novel-part", 12);   // jobs와 섞으면 짜는 작업이 자기 부를 기다리다 서로 막힌다
     private final ExecutorService turns = pool("novel-turn", 24);
     /** 이 서버에서 실제로 돌고 있는 작업. 여기 없는데 '작업 중'이면 서버가 도중에 꺼진 것이다. */
     private final Set<String> live = ConcurrentHashMap.newKeySet();
@@ -97,7 +96,6 @@ public class NovelService {
         jobs.shutdownNow();
         flows.shutdownNow();
         drafts.shutdownNow();
-        writers.shutdownNow();
         turns.shutdownNow();
     }
 
@@ -248,30 +246,50 @@ public class NovelService {
         return view(username, id);
     }
 
+    /** 설계도를 짜고 첫 부를 쓴다. 1장이 다 써지면 바로 읽을 수 있고, 나머지는 읽는 동안 이어 쓴다. */
     private void runMake(Long id, String jobId, String username) {
         try {
-            record In(Setup s, int total, String title) {}
+            record In(Setup s, int total, String title, Plan plan) {}
             In in = db.call(() -> {
                 Novel n = novels.findById(id).orElseThrow();
                 Setup x = setup(n);   // 주인공을 정하기 전에 만들다 멈춘 이야기도 다시 쓰면 주인공 중심이 된다
                 Me h = x.me();
                 return new In(x.ofHero() ? x : new Setup(x.line(), x.blurb(), x.tone(), x.world(), new Me(h.name(), h.role(), h.brief(), h.want(), true), x.cast(), x.places(), x.bans(), x.original(), x.folks()),
-                    n.getTotal(), n.getTitle());
+                    n.getTotal(), n.getTitle(), n.getPlanJson() == null ? null : read(n.getPlanJson(), Plan.class));
             });
-            int[] tries = {0};
-            Outline o = twice("이야기 설계", () -> outline(in.s(), in.total(), tries[0]++ > 0));
-            Setup s = in.s().with(NovelBook.nn(o.folks())).tied(o.arcs());
-            Plan plan = normalize(new Plan(o.title(), NovelPrompts.spine(o), chapters(id, jobId, s, o), o.truth()), s);
-            db.run(() -> novels.lockById(id).filter(n -> jobId.equals(n.getJobId())).ifPresent(n -> {
-                n.setSetupJson(write(s));
-                n.made("새 이야기".equals(in.title()) ? cut(plan.title(), 60) : in.title(), write(plan), plan.chapters().size());
-            }));
+            Setup s = in.s();
+            Plan plan = in.plan();
+            if (plan == null || plan.outline() == null) {   // 설계도까지 짜고 멈춘 이야기는 거기서 이어 쓴다
+                int[] tries = {0};
+                Outline o = twice("이야기 설계", () -> outline(in.s(), in.total(), tries[0]++ > 0));
+                s = in.s().with(NovelBook.nn(o.folks())).tied(o.arcs());
+                plan = new Plan(o.title(), NovelPrompts.spine(o), List.of(), o.truth(), o);
+                String setup = write(s), json = write(plan);
+                db.run(() -> novels.lockById(id).filter(n -> jobId.equals(n.getJobId())).ifPresent(n -> {
+                    n.setSetupJson(setup);
+                    n.setPlan(json);
+                    n.progress(1);
+                }));
+            }
+            Plan p = plan;
+            writePart(id, jobId, s, p, 1, p.partEnd(1), c -> db.run(() -> novels.lockById(id).filter(n -> jobId.equals(n.getJobId())).ifPresent(n -> {
+                n.made("새 이야기".equals(in.title()) ? cut(p.title(), 60) : in.title(), write(p.with(List.of(c))), p.total());
+                n.setState(write(State.NONE.job(new Job(Flow.RUNNING, jobId, System.currentTimeMillis(), 1))));
+            })));
         } catch (RuntimeException e) {
             log.warn("📖 [NOVEL] 이야기 짜기 실패 | id={} | {}", id, e.toString());
-            failMake(id, jobId, username);
+            failMake(id, jobId, username);   // 1장이 이미 나갔으면 아무것도 안 한다 — 남은 장은 차례가 오면 다시 쓴다
+            endJob(id, jobId, Flow.FAILED);
         } finally {
             live.remove(jobId);
         }
+    }
+
+    private void endJob(Long id, String jobId, String status) {
+        db.run(() -> novels.lockById(id).ifPresent(n -> {
+            State s = state(n);
+            if (s.job() != null && jobId.equals(s.job().jobId())) n.setState(write(s.job(new Job(status, jobId, s.job().at(), s.job().from()))));
+        }));
     }
 
     /** @param last 마지막 시도인가. 유저가 정한 조연이 끝내 빠졌다고 이야기 전체를 버리지는 않는다 */
@@ -279,7 +297,7 @@ public class NovelService {
         Outline o = llm.json("이야기 설계", props.planModel(), props.planEffort(), 96000, NovelPrompts.outlineSystem(),
             NovelPrompts.outlineUser(s, total), NovelSchemas.outline(total, s.cast().stream().map(Cast::name).distinct().toList()), Outline.class, null);
         if (NovelBook.nn(o.chapters()).size() != total) throw new IllegalArgumentException("설계도의 장이 " + NovelBook.nn(o.chapters()).size() + "개입니다");
-        for (Step c : o.chapters()) if (NovelBook.nn(c.episodes()).size() < 2) throw new IllegalArgumentException("설계도 " + c.no() + "장에 고를 장면이 모자랍니다");
+        for (Step c : o.chapters()) if (NovelBook.nn(c.episodes()).isEmpty()) throw new IllegalArgumentException("설계도 " + c.no() + "장에 장면이 없습니다");
         List<String> absent = s.cast().stream().map(Cast::name).filter(n -> o.chapters().stream().noneMatch(c -> c.episodes().stream().anyMatch(e -> NovelBook.nn(e.who()).stream().anyMatch(w -> w.contains(n) || n.contains(w))))).toList();
         if (!absent.isEmpty()) log.warn("📖 [NOVEL] 설계도에 나오지 않는 인물 | {}", absent);
         List<String> lost = s.cast().stream().filter(c -> (Cast.LEAD.equals(c.part()) || c.part() != null && !last) && absent.contains(c.name())).map(Cast::name).toList();
@@ -287,63 +305,95 @@ public class NovelService {
         return o.keep(s);
     }
 
-    /** 설계도 하나로 부마다 나란히 쓴다. 한 부가 끝내 안 되면 이야기 전체를 실패로 돌린다. */
-    private List<Chapter> chapters(Long id, String jobId, Setup s, Outline o) {
-        int total = o.chapters().size(), size = (total + NovelProperties.PARTS - 1) / NovelProperties.PARTS;
-        int[] done = new int[NovelProperties.PARTS];
-        List<Future<List<Chapter>>> parts = new ArrayList<>();
-        for (int i = 0; i * size < total; i++) {
-            int k = i, from = i * size + 1, to = Math.min(total, from + size - 1);
-            parts.add(writers.submit(() -> twice(from + "~" + to + "장 쓰기", () -> part(id, jobId, s, o, from, to, k, done))));
-        }
-        List<Chapter> out = new ArrayList<>();
-        try {
-            for (Future<List<Chapter>> f : parts) out.addAll(f.get());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("쓰는 도중 멈췄습니다", e);
-        } catch (ExecutionException e) {
-            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
-        } finally {
-            parts.forEach(f -> f.cancel(true));
-        }
-        return out;
+    /**
+     * from장부터 to장까지 차례로 쓴다. 한 장이 다 써질 때마다 바로 저장한다 — 읽는 사람은 첫 장만 기다린다.
+     * 도중에 끊기면 못 쓴 장부터 한 번 더 쓴다.
+     *
+     * @param open 1장을 저장하는 법(이야기가 이때 열린다). 1장부터 쓸 때만 있다
+     */
+    private void writePart(Long id, String jobId, Setup s, Plan plan, int from, int to, java.util.function.Consumer<Chapter> open) {
+        int[] next = {from};
+        twice(from + "~" + to + "장 쓰기", () -> {
+            int at = next[0];
+            if (at > to) return null;
+            NovelBook b = at == 1 ? null : db.call(() -> book(novels.findById(id).orElseThrow(() -> stopped()), scenes.findByNovelIdOrderByIdAsc(id)).atPart(at));
+            int[] scanned = {0};
+            CharSequence[] seen = {""};
+            java.util.function.Consumer<String> take = text -> {
+                List<String> l = objects(text, "chapters");
+                while (next[0] <= to && next[0] - at < l.size()) {
+                    int no = next[0];
+                    Chapter c = read(l.get(no - at), Chapter.class);
+                    if (c.no() != no) throw new IllegalArgumentException(no + "장 자리에 " + c.no() + "장을 썼습니다");
+                    c = NovelBook.normalize(c, no, s);
+                    Step p = plan.outline().chapters().get(no - 1);
+                    boolean changed = b != null && java.util.stream.IntStream.range(1, at).anyMatch(b::moved);   // 달라진 이야기면 장 이름도 달라질 수 있다
+                    c = new Chapter(no, changed || NovelBook.blank(p.name()) ? c.name() : p.name().trim(), changed || NovelBook.blank(p.date()) ? c.date() : p.date().trim(),
+                        c.episodes(), c.news(), c.people(), c.away(), c.ideas());
+                    if (no == 1) open.accept(c);
+                    else append(id, jobId, c, to, no == at ? objects(text, "news") : null, no == at ? objects(text, "away") : null);
+                    next[0]++;
+                }
+            };
+            llm.json(at + "~" + to + "장 쓰기", props.planModel(), props.draftEffort(), 48000, NovelPrompts.partSystem(), NovelPrompts.partUser(s, plan.outline(), at, to, b),
+                NovelSchemas.part(keys(s), s.places().stream().map(Place::key).toList(), to - at + 1, at > 1), Map.class, text -> {
+                    seen[0] = text;
+                    if (text.length() - scanned[0] < 400) return;
+                    scanned[0] = text.length();
+                    take.accept(text.toString());
+                });
+            take.accept(seen[0].toString());
+            if (next[0] <= to) throw new IllegalArgumentException(at + "~" + to + "장을 써야 하는데 " + (next[0] - 1) + "장까지만 썼습니다");
+            return null;
+        });
     }
 
-    private List<Chapter> part(Long id, String jobId, Setup s, Outline o, int from, int to, int k, int[] done) {
-        record Out(List<Chapter> chapters) {}
-        int size = to - from + 1;
-        int[] scanned = {0};
-        List<Chapter> l = NovelBook.nn(llm.json(from + "~" + to + "장 쓰기", props.planModel(), props.draftEffort(), 48000, NovelPrompts.partSystem(),
-            NovelPrompts.partUser(s, o, from, to), NovelSchemas.part(keys(s), s.places().stream().map(Place::key).toList(), size), Out.class, text -> {
-                if (text.length() - scanned[0] < 400) return;
-                scanned[0] = text.length();
-                progress(id, jobId, done, k, Math.min(size, Math.max(0, count(text, "\"chapterNo\"") - 1)));
-            }).chapters());
-        if (l.size() != size) throw new IllegalArgumentException(from + "~" + to + "장을 써야 하는데 " + l.size() + "개입니다");
-        List<Chapter> out = new ArrayList<>();
-        for (int i = 0; i < size; i++) {   // 못 쓰는 장이면 여기서 걸려 다시 쓴다
-            int no = from + i;
-            if (l.get(i).no() != no) throw new IllegalArgumentException(no + "장 자리에 " + l.get(i).no() + "장을 썼습니다");
-            Chapter c = NovelBook.normalize(l.get(i), no, s);
-            if (c.episodes().size() < 2) throw new IllegalArgumentException(no + "장에 고를 장면이 모자랍니다");
-            Step plan = o.chapters().get(no - 1);
-            out.add(new Chapter(no, NovelBook.blank(plan.name()) ? c.name() : plan.name().trim(), NovelBook.blank(plan.date()) ? c.date() : plan.date().trim(),
-                c.episodes(), c.news(), c.people(), c.away()));
-        }
-        progress(id, jobId, done, k, size);
-        return out;
+    /** 다 쓴 장을 덧붙인다. 그사이 되돌렸거나 지웠으면 쓰던 일을 멈춘다. */
+    private void append(Long id, String jobId, Chapter c, int to, List<String> news, List<String> away) {
+        db.run(() -> {
+            Novel n = novels.lockById(id).orElseThrow(NovelService::stopped);
+            State st = state(n);
+            Plan p = n.getPlanJson() == null ? null : read(n.getPlanJson(), Plan.class);
+            if (st.job() == null || !jobId.equals(st.job().jobId()) || p == null || p.chapters().size() != c.no() - 1) throw stopped();
+            List<Chapter> l = new ArrayList<>(p.chapters());
+            l.add(c);
+            n.setPlan(write(p.with(l)));
+            if (news != null && p.partStart(c.no()) == c.no() && n.getOpenNo() == c.no() - 1) {   // 방금 끝난 부 뒤의 소식도 실제로 벌어진 일에 맞춘다
+                Map<String, Flow> m = new LinkedHashMap<>(NovelBook.flowsBefore(st, c.no() - 1));
+                m.put(String.valueOf(c.no() - 1), new Flow(Flow.DONE, jobId, System.currentTimeMillis(), news.stream().map(x -> read(x, News.class)).toList(),
+                    away == null ? List.of() : away.stream().map(x -> read(x, Away.class)).filter(a -> keys(setup(n)).contains(a.who())).toList(), null, List.of()));
+                st = st.flows(m);
+            }
+            if (c.no() == to) st = st.job(new Job(Flow.DONE, jobId, st.job().at(), st.job().from()));
+            n.setState(write(st));
+        });
     }
 
-    /** 다 쓴 장 수의 합. 다시 쓰는 부가 있어도 화면의 숫자는 줄지 않는다. */
-    private void progress(Long id, String jobId, int[] done, int k, int n) {
-        int sum;
-        synchronized (done) {
-            if (n <= done[k]) return;
-            done[k] = n;
-            sum = java.util.Arrays.stream(done).sum();
+    private static NovelLlmException stopped() { return new NovelLlmException("STOPPED", "이야기가 바뀌어 쓰던 것을 멈춥니다", null); }
+
+    /** 아직 다 오지 않은 JSON에서, 이 이름의 배열에 이미 다 써진 객체들을 꺼낸다. */
+    static List<String> objects(String text, String key) {
+        List<String> out = new ArrayList<>();
+        int i = text.indexOf("\"" + key + "\"");
+        if (i < 0) return out;
+        i += key.length() + 2;
+        while (i < text.length() && text.charAt(i) != '[') i++;
+        int depth = 0, start = -1;
+        boolean str = false;
+        for (i++; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (str) {
+                if (c == '\\') i++;
+                else if (c == '"') str = false;
+            } else if (c == '"') str = true;
+            else if (c == '{' || c == '[') {
+                if (depth++ == 0) start = i;
+            } else if (c == '}' || c == ']') {
+                if (depth == 0) return out;   // 배열이 끝났다
+                if (--depth == 0) out.add(text.substring(start, i + 1));
+            }
         }
-        db.run(() -> novels.lockById(id).filter(x -> jobId.equals(x.getJobId()) && x.getMade() < sum).ifPresent(x -> x.progress(sum)));
+        return out;
     }
 
     /** 긴 작업이라 한 번은 다시 해 본다. 거절은 다시 해도 같다. */
@@ -351,7 +401,7 @@ public class NovelService {
         try {
             return call.get();
         } catch (RuntimeException e) {
-            if (e instanceof NovelLlmException x && "REFUSED".equals(x.code()) || Thread.currentThread().isInterrupted()) throw e;
+            if (e instanceof NovelLlmException x && ("REFUSED".equals(x.code()) || "STOPPED".equals(x.code())) || Thread.currentThread().isInterrupted()) throw e;
             log.warn("📖 [NOVEL] {} 다시 시도 | {}", what, e.toString());
             return call.get();
         }
@@ -365,14 +415,10 @@ public class NovelService {
         cache.evictUserProfile(username);
     }
 
-    static Plan normalize(Plan p, Setup s) {
-        if (p == null || NovelBook.nn(p.chapters()).size() < 2) throw new IllegalArgumentException("장이 부족합니다");
-        List<Chapter> out = new ArrayList<>();
-        for (int i = 0; i < p.chapters().size(); i++) out.add(NovelBook.normalize(p.chapters().get(i), i + 1, s));
-        return new Plan(p.title(), p.spine(), out, p.truth());
-    }
-
     // ━━━━━━━━━━ 목록·보기 ━━━━━━━━━━
+
+    /** 만드는 중의 걸음 수 — 설계도, 1장. */
+    private static final int MAKING_STEPS = 2;
 
     public List<NovelCard> list(String username) {
         requireOn();
@@ -380,7 +426,7 @@ public class NovelService {
             Setup s = setup(n);
             String img = s.places().stream().filter(p -> p.img() != null && !p.img().isEmpty()).map(p -> p.img().values().iterator().next())
                 .findFirst().orElse(null);
-            return new NovelCard(n.getId(), n.getTitle(), n.getStatus(), n.getOpenNo(), n.getMade(), n.getTotal(),
+            return new NovelCard(n.getId(), n.getTitle(), n.getStatus(), n.getOpenNo(), n.getMade(), n.isReady() ? n.getTotal() : MAKING_STEPS,
                 n.isReady() && n.isFinished(), s.world().name(), img, String.valueOf(n.getUpdatedAt()));
         }).toList());
     }
@@ -392,23 +438,34 @@ public class NovelService {
             return Novel.MAKING.equals(n.getStatus()) && (n.getJobId() == null || !live.contains(n.getJobId())) ? String.valueOf(n.getJobId()) : null;
         });
         if (dead != null) failMake(id, dead, username);
-        return db.call(() -> viewOf(mine(username, id)));
+        Set<String> before = Set.copyOf(live);   // 읽는 사이에 막 끝난 작업을 '멈췄다'로 읽지 않게, 읽기 전에 돌던 것을 적어 둔다
+        return db.call(() -> viewOf(mine(username, id), before));
     }
 
-    private NovelView viewOf(Novel n) {
-        if (!n.isReady()) return NovelViews.novel(n, new NovelBook(setup(n), null, null, List.of(), 1), List.of(), "NONE", props.turnEnergy());
+    private NovelView viewOf(Novel n, Set<String> before) {
+        if (!n.isReady()) return NovelViews.novel(n, new NovelBook(setup(n), null, null, List.of(), 1), List.of(), new RewriteView("NONE", null), MAKING_STEPS, props.turnEnergy());
         List<NovelScene> list = scenes.findByNovelIdOrderByIdAsc(n.getId());
         NovelBook b = book(n, list);
-        return NovelViews.novel(n, b, list, rewriteStatus(b), props.turnEnergy());
+        return NovelViews.novel(n, b, list, rewrite(b, before), MAKING_STEPS, props.turnEnergy());
     }
 
-    private String rewriteStatus(NovelBook b) {
-        if (b.open() >= b.total() || !b.needsFlow(b.open())) return "NONE";
-        Flow f = b.flow(b.open());
-        if (f == null) return "NONE";
-        if (f.done()) return "READY";
-        return Flow.RUNNING.equals(f.status()) && live.contains(f.jobId()) ? "RUNNING" : "FAILED";
+    /** 다음 장으로 가려면 무엇을 더 써야 하고, 지금 어디까지 왔는가. */
+    private RewriteView rewrite(NovelBook b, Set<String> before) {
+        int c = b.open();
+        if (c > b.total()) return new RewriteView("NONE", null);
+        if (c == b.total()) return b.needsEnd() ? rewrite("END", b.state().end() == null ? null : b.state().end().status(), b.state().end() == null ? null : b.state().end().jobId(), before) : new RewriteView("NONE", null);
+        if (b.needsWrite(c)) return rewrite("PART", b.state().job() == null ? null : b.state().job().status(), b.state().job() == null ? null : b.state().job().jobId(), before);
+        if (b.needsFlow(c)) return rewrite("CHAPTER", b.flow(c) == null ? null : b.flow(c).status(), b.flow(c) == null ? null : b.flow(c).jobId(), before);
+        return new RewriteView("READY", null);
     }
+
+    private RewriteView rewrite(String what, String status, String jobId, Set<String> before) {
+        if (status == null) return new RewriteView("NONE", what);
+        if (Flow.DONE.equals(status)) return new RewriteView("PART".equals(what) ? "NONE" : "READY", what);   // 다 쓴 것은 앞 부다
+        return new RewriteView(running(status, jobId) || Flow.RUNNING.equals(status) && before.contains(String.valueOf(jobId)) ? "RUNNING" : "FAILED", what);
+    }
+
+    private boolean running(String status, String jobId) { return Flow.RUNNING.equals(status) && live.contains(String.valueOf(jobId)); }
 
     public void delete(String username, Long id) {
         requireOn();
@@ -423,7 +480,7 @@ public class NovelService {
     // ━━━━━━━━━━ 장 넘기기 ━━━━━━━━━━
 
     /**
-     * 다음 장을 연다. 내가 바꾼 일로 다음 장을 다시 써야 하는데 아직 안 끝났으면 장을 열지 않고 rewrite=RUNNING을 돌려준다 —
+     * 다음 장을 연다. 먼저 써야 할 글(바뀐 다음 장, 다음 부, 결말)이 아직 없으면 장을 열지 않고 rewrite=RUNNING을 돌려준다 —
      * 화면은 READY가 될 때까지 기다렸다 다시 부른다.
      */
     public NovelView next(String username, Long id, int from) {
@@ -435,36 +492,108 @@ public class NovelService {
             List<NovelScene> list = scenes.findByNovelIdOrderByIdAsc(id);
             NovelBook b = book(n, list);
             if (b.open() > b.total()) return false;
-            if (b.needsFlow(from)) {
-                Flow f = b.flow(from);
-                if (f == null || !f.done()) return true;
-            }
+            if (pending(b)) return true;
             for (NovelScene s : list) if (!s.isKept()) scenes.delete(s);
             n.moveTo(from + 1);
             return false;
         });
-        if (wait) startFlow(id, from);
+        if (wait) prepare(id, from);
         return view(username, id);
     }
 
-    /** c장이 끝난 뒤의 이야기를 다시 쓴다(이미 돌고 있거나 끝났으면 아무것도 안 한다). */
-    private void startFlow(Long id, int c) {
+    /** 다음으로 가기 전에 아직 써야 할 글이 있는가. */
+    private static boolean pending(NovelBook b) {
+        int c = b.open();
+        if (c == b.total()) return b.needsEnd() && (b.state().end() == null || !b.state().end().done());
+        return b.needsWrite(c) || b.needsFlow(c) && (b.flow(c) == null || !b.flow(c).done());
+    }
+
+    /** c장 다음의 글을 쓰기 시작한다. 이미 돌고 있거나 다 썼으면 아무것도 안 한다. */
+    private void prepare(Long id, int c) {
         requireLlm();
         String jobId = UUID.randomUUID().toString();
         live.add(jobId);
-        boolean mine = db.call(() -> {
-            Novel n = novels.lockById(id).orElseThrow();
-            NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(id));
-            Flow f = b.flow(c);
-            if (c != b.open() || !b.needsFlow(c) || (f != null && (f.done() || (Flow.RUNNING.equals(f.status()) && live.contains(f.jobId()))))) return false;
-            putFlow(n, c, new Flow(Flow.RUNNING, jobId, System.currentTimeMillis(), null, null, null, null));
-            return true;
-        });
-        if (!mine) {
+        Runnable work;
+        try {
+            work = db.call(() -> {
+                Novel n = novels.lockById(id).orElseThrow();
+                NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(id));
+                State st = b.state();
+                long now = System.currentTimeMillis();
+                if (c != b.open() || !pending(b)) return null;
+                if (c == b.total()) {
+                    if (st.end() != null && running(st.end().status(), st.end().jobId())) return null;
+                    n.setState(write(st.end(new End(Flow.RUNNING, jobId, now, null, null, null))));
+                    return () -> runEnd(id, jobId);
+                }
+                if (b.needsWrite(c)) {
+                    if (st.job() != null && running(st.job().status(), st.job().jobId())) return null;
+                    int from = b.written() + 1;
+                    n.setState(write(st.job(new Job(Flow.RUNNING, jobId, now, from))));
+                    return () -> runPart(id, jobId, b.setup(), b.plan(), from);
+                }
+                if (b.flow(c) != null && running(b.flow(c).status(), b.flow(c).jobId())) return null;
+                putFlow(n, c, new Flow(Flow.RUNNING, jobId, now, null, null, null, null));
+                return () -> runFlow(id, c, jobId);
+            });
+        } catch (RuntimeException e) {
             live.remove(jobId);
-            return;
+            throw e;
         }
-        submit(flows, jobId, () -> runFlow(id, c, jobId));
+        if (work == null) live.remove(jobId);
+        else submit(flows, jobId, work);
+    }
+
+    private void runPart(Long id, String jobId, Setup s, Plan plan, int from) {
+        try {
+            writePart(id, jobId, s, plan, from, plan.partEnd(from), null);
+        } catch (RuntimeException e) {
+            log.warn("📖 [NOVEL] 다음 부 쓰기 실패 | id={} from={} | {}", id, from, e.toString());
+            endJob(id, jobId, Flow.FAILED);
+        } finally {
+            live.remove(jobId);
+        }
+    }
+
+    private void runEnd(Long id, String jobId) {
+        record Out(String title, String text, List<Status> people) {}
+        End done;
+        try {
+            NovelBook b = db.call(() -> book(novels.findById(id).orElseThrow(), scenes.findByNovelIdOrderByIdAsc(id)));
+            Out o = twice("결말 쓰기", () -> {
+                Out x = llm.json("결말 쓰기", props.planModel(), props.planEffort(), 32000, NovelPrompts.endSystem(b.setup()), NovelPrompts.endUser(b), NovelSchemas.end(keys(b.setup())), Out.class, null);
+                if (NovelBook.blank(x.text())) throw new IllegalArgumentException("결말이 비었습니다");
+                return x;
+            });
+            done = new End(Flow.DONE, jobId, System.currentTimeMillis(), cut(o.title(), 60), o.text().trim(),
+                NovelBook.nn(o.people()).stream().filter(p -> keys(b.setup()).contains(p.who()) && !NovelBook.blank(p.text())).toList());
+        } catch (RuntimeException e) {
+            log.warn("📖 [NOVEL] 결말 쓰기 실패 | id={} | {}", id, e.toString());
+            // 거절은 다시 해도 같다 — 결말 글 없이 마지막 장에서 끝난 이야기로 둔다
+            done = new End(e instanceof NovelLlmException x && "REFUSED".equals(x.code()) ? Flow.DONE : Flow.FAILED, jobId, System.currentTimeMillis(), null, null, null);
+        }
+        End result = done;
+        try {
+            db.run(() -> novels.lockById(id).ifPresent(n -> {
+                State st = state(n);
+                if (st.end() != null && jobId.equals(st.end().jobId())) n.setState(write(st.end(result)));   // 그사이 기록을 바꿨으면 버린다
+            }));
+        } finally {
+            live.remove(jobId);
+        }
+    }
+
+    /** 열린 장의 기록이 바뀌었다 — 그 장의 결과를 보고 미리 써 둔 것을 버린다. */
+    private void stale(Novel n) {
+        State s = state(n);
+        Plan p = read(n.getPlanJson(), Plan.class);
+        int c = n.getOpenNo();
+        Job j = s.job();
+        if (p.outline() != null && p.partEnd(c) == c) {
+            if (p.chapters().size() > c) n.setPlan(write(p.cut(c)));
+            if (j != null && j.from() > c) j = null;
+        }
+        n.setState(write(new State(NovelBook.flowsBefore(s, c), s.made(), j, null)));
     }
 
     private void runFlow(Long id, int c, String jobId) {
@@ -495,14 +624,14 @@ public class NovelService {
 
     private Map<String, Flow> flowsOf(Novel n) {
         State s = state(n);
-        return s == null || s.flows() == null ? Map.of() : s.flows();
+        return s.flows() == null ? Map.of() : s.flows();
     }
 
     private void putFlow(Novel n, int c, Flow f) {
         Map<String, Flow> m = new LinkedHashMap<>(flowsOf(n));
         if (f == null) m.remove(String.valueOf(c));
         else m.put(String.valueOf(c), f);
-        n.setState(write(new State(m)));
+        n.setState(write(state(n).flows(m)));
     }
 
     public NovelView rewind(String username, Long id, RewindRequest q) {
@@ -518,12 +647,15 @@ public class NovelService {
                 LocalDate d = LocalDate.now();
                 Novel copy = novels.save(n.copy(cut(n.getTitle(), 80) + " · " + d.getMonthValue() + "월 " + d.getDayOfMonth() + "일 보관본"));
                 Map<String, Flow> done = new LinkedHashMap<>(flowsOf(n));
-                done.values().removeIf(f -> !f.done());   // 쓰는 중이던 장은 원본에만 도착한다
-                copy.setState(write(new State(done)));
+                done.values().removeIf(f -> !f.done());   // 쓰는 중이던 글은 원본에만 도착한다
+                State st = state(n);
+                copy.setState(write(new State(done, st.made(), null, st.end() != null && st.end().done() ? st.end() : null)));
                 for (NovelScene s : list) if (s.isKept()) scenes.save(s.copyTo(copy.getId()));
             }
             for (NovelScene s : list) if (s.getChapterNo() >= c || !s.isKept()) scenes.delete(s);
-            n.setState(write(new State(NovelBook.flowsBefore(state(n), c))));
+            Plan p = read(n.getPlanJson(), Plan.class);
+            n.setState(write(NovelBook.rewound(state(n), p, c)));
+            if (p.outline() != null && p.chapters().size() > p.partEnd(c)) n.setPlan(write(p.cut(p.partEnd(c))));   // 뒤의 부는 거기 도착하면 새로 쓴다
             n.moveTo(c);
         });
         return view(username, id);
@@ -599,7 +731,7 @@ public class NovelService {
             NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(id));
             if (b.open() > b.total() || b.setup().fromOriginal()) throw conflict("지금은 들어갈 수 없어요.");
             Episode e = NovelBook.episode(b.chapter(b.open()), q.episodeKey());
-            if (e == null) throw conflict("지금 열린 장의 장면이 아니에요.");
+            if (e == null || !b.canEnter(e.key())) throw conflict("이미 지나간 장면이에요.");
             return new In(b, e, role(username, b.setup(), NovelPrompts.nz(q.as()), q.weight(), ""));
         });
         NovelBook b = in.b();
@@ -612,6 +744,99 @@ public class NovelService {
         HintView v = ask(() -> llm.json("들어가는 까닭", props.judgeModel(), "low", 3000, NovelPrompts.hintSystem(),
             NovelPrompts.reasonsUser(b, in.e(), place(b.setup(), in.e().place()), in.me(), seen), NovelSchemas.reasons(), HintView.class, null));
         return new HintView(NovelBook.nn(v.reasons()).stream().filter(x -> !NovelBook.blank(x)).map(x -> cut(clean(x), 120)).toList(), null, null);
+    }
+
+    // ━━━━━━━━━━ 내가 만드는 장면 ━━━━━━━━━━
+
+    /** 열린 장의 아직 지나지 않은 자리에 장면을 만들어 넣는다. 개수 제한은 없다. */
+    public NovelView make(String username, Long id, MadeRequest q) {
+        requireOn();
+        db.run(() -> {
+            Novel n = lock(username, id);
+            NovelBook b = writable(n);
+            int no = b.open();
+            List<NovelBook.Slot> l = b.slots(no);
+            int at = 0;
+            if (!NovelBook.blank(q.after())) {
+                while (at < l.size() && l.get(at).episodes().stream().noneMatch(e -> e.key().equals(q.after()))) at++;
+                if (at++ == l.size()) throw conflict("그사이 이야기가 달라졌어요. 다시 놓아 주세요.");
+            }
+            if (at < l.size() && l.get(at).pos() <= b.head(no)) throw conflict("이미 지나간 자리예요.");
+            double before = at == 0 ? l.get(0).pos() - 1 : l.get(at - 1).pos(), after = at == l.size() ? before + 2 : l.get(at).pos();
+            Episode near = l.get(at == 0 ? 0 : at - 1).episodes().get(0);
+            List<Made> all = new ArrayList<>(NovelBook.nn(b.state().made()));
+            int k = 1 + all.stream().mapToInt(m -> Integer.parseInt(m.e().key().substring(1))).max().orElse(0);
+            all.add(made(b, q, "u" + k, (before + after) / 2, near));
+            n.setState(write(b.state().made(all)));
+        });
+        return view(username, id);
+    }
+
+    /** 들어가기 전까지 고칠 수 있다. 하던 대화가 있으면 없던 일이 된다. */
+    public NovelView remake(String username, Long id, String key, MadeRequest q) {
+        requireOn();
+        db.run(() -> {
+            Novel n = lock(username, id);
+            NovelBook b = writable(n);
+            Made old = untouched(b, key);
+            n.setState(write(b.state().made(b.state().made().stream().map(m -> m == old ? made(b, q, key, old.pos(), old.e()) : m).toList())));
+            leave(id, key);
+        });
+        return view(username, id);
+    }
+
+    public NovelView unmake(String username, Long id, String key) {
+        requireOn();
+        db.run(() -> {
+            Novel n = lock(username, id);
+            NovelBook b = writable(n);
+            Made old = untouched(b, key);
+            n.setState(write(b.state().made(b.state().made().stream().filter(m -> m != old).toList())));
+            leave(id, key);
+        });
+        return view(username, id);
+    }
+
+    private NovelBook writable(Novel n) {
+        requireReady(n);
+        NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(n.getId()));
+        if (b.open() > b.total()) throw conflict("이미 끝난 이야기예요.");
+        return b;
+    }
+
+    private static Made untouched(NovelBook b, String key) {
+        Made m = b.made(key);
+        if (m == null) throw conflict("이미 지운 장면이에요.");
+        if (m.no() != b.open() || !b.canEnter(key)) throw conflict("이미 지나간 장면이에요.");
+        return m;
+    }
+
+    private void leave(Long id, String key) {
+        for (NovelScene s : scenes.findByNovelIdOrderByIdAsc(id)) {
+            if (s.isKept() || !key.equals(s.getEpisodeKey())) continue;
+            if (busyScenes.contains(s.getId())) throw conflict("앞 대사가 아직 끝나지 않았어요.");
+            scenes.delete(s);
+        }
+    }
+
+    private Made made(NovelBook b, MadeRequest q, String key, double pos, Episode near) {
+        Setup s = b.setup();
+        int no = b.open();
+        List<String> who = NovelBook.nn(q.who()).stream().filter(keys(s)::contains).distinct().toList();
+        if (who.isEmpty()) throw bad("함께할 사람을 골라 주세요.");
+        if (b.absent(no).stream().anyMatch(a -> who.contains(a.who()))) throw conflict("지금은 만날 수 없는 사람이 있어요.");
+        String say = plain(q.say(), 300), spot = plain(q.spot(), 30), name = plain(q.name(), 24);
+        Place p = s.places().stream().filter(x -> x.key().equals(q.place())).findFirst().orElse(null);
+        if (p == null && spot.isEmpty()) throw bad("어디인지 골라 주세요.");
+        if (p != null && !p.openAt(no)) throw conflict("지금은 갈 수 없는 곳이에요.");
+        String size = q.size() != null && List.of(Episode.BIG, Episode.MID, Episode.SMALL).contains(q.size()) ? q.size() : Episode.SMALL;
+        List<String> names = who.stream().map(b::name).toList();
+        String place = p != null ? p.key() : near.place();   // 직접 적은 곳에는 그림이 없다. 앞 장면의 배경을 빌린다
+        Episode e = new Episode(key, name.isEmpty() ? NovelBook.autoTitle(say, names) : name, place, near.time(), who.get(0), "neutral", who,
+            say.isEmpty() ? String.join(", ", names) + ". 큰일 없는 시간이다." : say, "", "",
+            Episode.SMALL.equals(size) ? "이 자리의 사람들 사이에 무엇이 남는가?" : "이 일은 어떻게 끝나는가?",
+            List.of(new Door("", "누군가", "그 자리에 간다", "", "")), size, null, null, p != null ? null : spot);
+        return new Made(no, pos, say, name, e);
     }
 
     // ━━━━━━━━━━ 장면 ━━━━━━━━━━
@@ -629,27 +854,17 @@ public class NovelService {
             String who = NovelBook.blank(q.as()) && b.setup().ofHero() ? "s" : q.as();
             if (as && NovelBook.blank(who)) throw bad("누구로 들어갈지 골라 주세요.");
             Role me = as ? role(username, b.setup(), who, q.weight(), q.reason()) : null;
-            NovelScene s;
-            if (!NovelBook.blank(q.episodeKey())) {
-                Episode e = NovelBook.episode(b.chapter(b.open()), q.episodeKey());
-                if (e == null) throw conflict("지금 열린 장의 장면이 아니에요.");
-                if (me != null && me.castKey() != null && !e.who().contains(me.castKey())) throw bad("이 장면에 없는 인물이에요.");
-                String lead = me != null && e.lead().equals(me.castKey()) ? e.who().stream().filter(k -> !k.equals(me.castKey())).findFirst().orElse("") : e.lead();
-                Integer door = as ? null : q.door() == null || q.door() < 0 || q.door() >= e.doors().size() ? 0 : q.door();
-                for (NovelScene x : list) if (x.isEpisode() && !x.isKept()) scenes.delete(x);
-                s = NovelScene.episode(n, b.open(), e.key(), door, lead, e.place(), e.time(), me == null ? null : write(me));
-            } else {
-                if (!b.canAdd()) throw conflict("지금은 장면을 넣을 수 없어요.");
-                if (!b.castKeys().contains(q.who())) throw bad("만날 사람을 골라 주세요.");
-                if (me != null && q.who().equals(me.castKey())) throw bad("자기 자신을 만날 수는 없어요.");
-                Role two = me == null ? null : new Role(me.key(), me.name(), me.role(), me.brief(), Role.MAIN, "");   // 단둘이 있는 장면에는 비중이 없다
-                if (b.away(b.open() - 1).stream().anyMatch(a -> a.who().equals(q.who()))) throw conflict("지금은 만날 수 없는 사람이에요.");
-                Place p = place(b.setup(), q.place());
-                if (!p.openAt(b.open() - 1)) throw conflict("지금은 갈 수 없는 곳이에요.");
-                for (NovelScene x : list) if (x.isSide() && !x.isKept()) scenes.delete(x);
-                s = NovelScene.side(n, b.open() - 1, q.who(), p.key(), q.time() != null && List.of("day", "sunset", "night").contains(q.time()) ? q.time() : "day",
-                    plain(q.wish(), 300), two == null ? null : write(two));
+            Episode e = NovelBook.blank(q.episodeKey()) ? null : NovelBook.episode(b.chapter(b.open()), q.episodeKey());
+            if (e == null) throw conflict("지금 열린 장의 장면이 아니에요.");
+            if (!b.canEnter(e.key())) throw conflict("이미 지나간 장면이에요.");
+            if (me != null && me.castKey() != null && !e.who().contains(me.castKey())) throw bad("이 장면에 없는 인물이에요.");
+            String lead = me != null && e.lead().equals(me.castKey()) ? e.who().stream().filter(k -> !k.equals(me.castKey())).findFirst().orElse("") : e.lead();
+            Integer door = as ? null : q.door() == null || q.door() < 0 || q.door() >= e.doors().size() ? 0 : q.door();
+            for (NovelScene x : list) if (!x.isKept()) {
+                if (busyScenes.contains(x.getId())) throw conflict("앞 장면의 대사가 아직 끝나지 않았어요.");
+                scenes.delete(x);
             }
+            NovelScene s = NovelScene.episode(n, b.open(), e.key(), door, lead, e.place(), e.time(), me == null ? null : write(me));
             scenes.save(s);
             return sceneView(s, b);
         });
@@ -715,7 +930,9 @@ public class NovelService {
         for (Msg m : before) ts.add("me".equals(m.role()) ? new Turn(true, player(m.text())) : new Turn(false, m.text()));
         int turn = s.getTurn() + (opening ? 0 : 1);
         if (!opening) {
-            String cue = NovelPrompts.turnCue(me, s.isSide(), turn, props.softTurns(), props.maxTurns(), s.isSettled());
+            boolean small = s.isSide() || e != null && e.small();
+            int soft = props.softTurns() + (e != null && Episode.BIG.equals(e.size()) ? 2 : 0);   // 큰 장면은 조금 더 길게 끈다
+            String cue = NovelPrompts.turnCue(me, small, turn, soft, props.maxTurns(), s.isSettled());
             ts.add(new Turn(true, player(said) + (cue.isEmpty() ? "" : "\n\n" + cue)));
         }
         // 플레이어가 맡은 인물은 대본에서 말하지 않는다
@@ -808,20 +1025,22 @@ public class NovelService {
         });
         if (!in.ready()) {
             Role me = in.b().role(in.r());
-            Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 6000, NovelPrompts.judgeSystem(me, in.b().setup()),
-                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), in.log()), NovelSchemas.judge(in.b().castKeys()), Result.class, null));
+            List<String> rest = NovelPrompts.rest(in.b(), in.r()).stream().map(Episode::key).toList();
+            Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 8000, NovelPrompts.judgeSystem(me, in.b().setup()),
+                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), in.log()), NovelSchemas.judge(in.b().castKeys(), rest), Result.class, null));
             if (NovelBook.blank(r.sum())) throw external();
             List<String> facts = NovelBook.nn(r.facts());
-            // 엑스트라는 결과를 못 바꾸고 기억되지 않는다 — 모델이 뭐라고 판정하든 여기서 정한다
-            Result fixed = new Result(r.sum().trim(), r.answer(), r.moved() && !in.r().side() && !me.extra(), me.extra() ? List.of() : NovelBook.nn(r.people()),
-                me.extra() ? facts.stream().limit(1).toList() : facts, cut(r.left(), 120));
+            // 엑스트라는 결과를 못 바꾸고 기억되지 않는다. 가벼운 장면은 다음 장을 바꾸지 않는다 — 모델이 뭐라고 판정하든 여기서 정한다
+            Result fixed = new Result(r.sum().trim(), r.answer(), r.moved() && !in.r().side() && !me.extra() && !(in.e() != null && in.e().small()), me.extra() ? List.of() : NovelBook.nn(r.people()),
+                me.extra() ? facts.stream().limit(1).toList() : facts, cut(r.left(), 120),
+                NovelBook.nn(r.later()).stream().filter(x -> rest.contains(x.key())).toList());
             db.run(() -> scenes.findById(sceneId).orElseThrow(() -> new NotFoundException("지워진 장면이에요.")).result(write(fixed)));
         }
     }
 
     public NovelView keep(String username, Long sceneId) {
         requireOn();
-        record Kept(Long novelId, int chapter, boolean flow) {}
+        record Kept(Long novelId, int chapter, boolean ahead) {}
         if (busyScenes.contains(sceneId)) throw conflict("앞 대사가 아직 끝나지 않았어요.");
         Kept k = db.call(() -> {
             NovelScene s = mineScene(username, sceneId);
@@ -831,29 +1050,20 @@ public class NovelService {
             if (s.getResultJson() == null) throw conflict("장면을 먼저 끝내 주세요.");
             List<NovelScene> list = scenes.findByNovelIdOrderByIdAsc(n.getId());
             NovelBook b = book(n, list);
-            if (s.isSide()) {
-                if (!b.canAdd() || s.getChapterNo() != b.open() - 1) throw conflict("이제는 이 사이에 장면을 넣을 수 없어요.");
-                s.keep();
-                putFlow(n, b.open(), null);   // 이미 다시 쓴 다음 장은 이 장면을 모른다
-                return new Kept(n.getId(), s.getChapterNo(), false);
-            }
-            if (s.getChapterNo() != b.open()) throw conflict("지금 열린 장의 장면이 아니에요.");
-            for (NovelScene x : list) {
-                if (x == s || x.getId().equals(s.getId())) continue;
-                if (x.isEpisode() && x.getChapterNo() == s.getChapterNo()) scenes.delete(x);
-                if (x.isSide() && !x.isKept()) scenes.delete(x);
-            }
-            putFlow(n, s.getChapterNo(), null);
+            if (s.isSide() || s.getChapterNo() != b.open()) throw conflict("지금 열린 장의 장면이 아니에요.");
+            if (!b.canEnter(s.getEpisodeKey())) throw conflict("이미 지나간 장면이에요.");
+            for (NovelScene x : list) if (!x.isKept() && !x.getId().equals(s.getId())) scenes.delete(x);
+            stale(n);
             s.keep();
             scenes.flush();
-            boolean flow = book(n, scenes.findByNovelIdOrderByIdAsc(n.getId())).needsFlow(s.getChapterNo());
-            return new Kept(n.getId(), s.getChapterNo(), flow);
+            NovelBook now = book(n, scenes.findByNovelIdOrderByIdAsc(n.getId()));
+            return new Kept(n.getId(), s.getChapterNo(), now.spent() && pending(now));
         });
-        if (k.flow() && llm.available()) startFlow(k.novelId(), k.chapter());   // 다음 장을 누르기 전에 미리 쓴다
+        if (k.ahead() && llm.available()) prepare(k.novelId(), k.chapter());   // 더 갈 곳이 없으면, 다음 장을 누르기 전에 미리 쓴다
         return view(username, k.novelId());
     }
 
-    /** 하던 장면을 없던 일로 하거나, 열린 장의 기록·넣은 장면을 지운다. 지나간 장의 기록은 되돌리기로만 지운다. */
+    /** 하던 장면을 없던 일로 하거나, 열린 장에서 마지막으로 함께한 장면의 기록을 지운다. 그 앞의 기록은 되돌리기로만 지운다. */
     public NovelView drop(String username, Long sceneId) {
         requireOn();
         Long id = db.call(() -> {
@@ -862,9 +1072,9 @@ public class NovelService {
             fresh(s);
             NovelBook b = book(n, scenes.findByNovelIdOrderByIdAsc(n.getId()));
             if (s.isKept()) {
-                boolean ok = s.isEpisode() ? s.getChapterNo() == b.open() : b.canAdd() && s.getChapterNo() == b.open() - 1;
-                if (!ok) throw conflict("이미 정해진 장면이에요. 그 장부터 다시 쓰면 지울 수 있어요.");
-                putFlow(n, b.open(), null);
+                Rec last = b.open() > b.total() ? null : b.last(b.open());
+                if (last == null || !last.sceneId().equals(s.getId())) throw conflict("이미 정해진 장면이에요. 그 장부터 다시 쓰면 지울 수 있어요.");
+                stale(n);
             }
             scenes.delete(s);
             return n.getId();
@@ -922,7 +1132,7 @@ public class NovelService {
     }
 
     private Setup setup(Novel n) { return read(n.getSetupJson(), Setup.class); }
-    private State state(Novel n) { return n.getStateJson() == null ? null : read(n.getStateJson(), State.class); }
+    private State state(Novel n) { return n.getStateJson() == null ? State.NONE : read(n.getStateJson(), State.class); }
 
     private NovelBook book(Novel n, List<NovelScene> list) {
         return new NovelBook(setup(n), read(n.getPlanJson(), Plan.class), state(n), list.stream().map(this::rec).toList(), n.getOpenNo());
@@ -986,10 +1196,4 @@ public class NovelService {
 
     static String cut(String s, int n) { return s == null ? "" : s.length() > n ? s.substring(0, n) : s; }
 
-    static int count(CharSequence text, String key) {
-        String t = text.toString();
-        int k = 0;
-        for (int i = t.indexOf(key); i >= 0; i = t.indexOf(key, i + key.length())) k++;
-        return k;
-    }
 }
