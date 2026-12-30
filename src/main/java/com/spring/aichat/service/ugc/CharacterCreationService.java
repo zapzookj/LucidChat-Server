@@ -51,7 +51,6 @@ public class CharacterCreationService {
     private final UserRepository userRepository;
     private final UgcWorldRepository ugcWorldRepository; // [세계관 빌더] 3택 소유 검증
     private final UgcPipelineProperties props;
-    private final UgcModerationService moderationService;
     private final UgcPipelineWorker worker;
     private final ReferenceImageService referenceImageService;   // [docs/56 §10 그림 방식]
     private final ReferenceGoldenService referenceGoldenService;
@@ -147,15 +146,6 @@ public class CharacterCreationService {
         //   [그림 방식] 외형은 그림이 정하므로 힌트를 병합하지 않는다(조정값은 별도 보관·프롬프트 컴파일).
         String concept = referenceId != null ? userConcept : withAppearanceHints(userConcept, appearanceHints);
         UgcDtos.ReferenceAdjustments adj = referenceId != null ? ReferencePrompts.sanitize(adjustments) : null;
-
-        // 하드 키워드 게이트 — 에너지 차감 전 (유저 손실 없음)
-        moderationService.assertRawConceptAllowed(concept);
-        if (adj != null && !ReferencePrompts.userText(adj).isBlank()) {
-            moderationService.assertRawConceptAllowed(ReferencePrompts.userText(adj));
-        }
-        if (name != null) {
-            moderationService.assertRawConceptAllowed(name);
-        }
 
         WorldId finalOfficialWorldId = officialWorldId;
         com.spring.aichat.domain.enums.CharacterGender finalGender = gender;
@@ -293,13 +283,6 @@ public class CharacterCreationService {
      * null 필드는 유지. 외형 태그(appearance_tags)는 이미지가 이미 생성되므로 편집 불가.
      */
     public void updateProfileDraft(String username, Long jobId, UgcDtos.UpdateProfileRequest req) {
-        // 하드 키워드 게이트 — 수정 텍스트에도 동일 적용
-        String combined = String.join(" ",
-            List.of(nz(req.name()), nz(req.tagline()), nz(req.personality()), nz(req.tone()),
-                nz(req.appearance()), nz(req.clothing()), nz(req.backstory()), nz(req.coreValues()),
-                nz(req.flaws()), nz(req.speechQuirks()), nz(req.firstGreeting()), nz(req.introNarration())));
-        moderationService.assertRawConceptAllowed(combined);
-
         // [D-19 / D-3.6 · docs/19_assets/decision_agenda.md D-19] 유저 입력 길이 상한 — 400 거부.
         // 여기서 막지 않으면 초과값이 잡 JSON에 그대로 실려, 전 스테이지를 완주한 뒤 최종 바인딩의
         // varchar 초과로 잡이 죽고 전액 환불된다(순 0E GPU 드레인). 절삭이 아니라 거부인 이유는
@@ -365,10 +348,6 @@ public class CharacterCreationService {
         return t.isEmpty() ? null : t;
     }
 
-    private static String nz(String s) {
-        return s == null ? "" : s;
-    }
-
     /** 외형 구조화 힌트를 [외형 지정] 블록으로 병합 — Stage 0 시스템 프롬프트가 이 블록을 태그에 강제 반영. */
     private static String withAppearanceHints(String concept, UgcDtos.AppearanceHints h) {
         String block = appearanceHintsBlock(h);
@@ -424,10 +403,6 @@ public class CharacterCreationService {
             return;
         }
         String hintsBlock = appearanceHintsBlock(appearanceEdit);
-        if (hintsBlock != null) {
-            // 하드 키워드 게이트 — 에너지 차감 전 (유저 손실 없음). 내부 디자인 지시문은 게이트 불요.
-            moderationService.assertRawConceptAllowed(hintsBlock);
-        }
         String effectiveBlock = hintsBlock != null ? hintsBlock : DESIGN_REROLL_DIRECTIVE;
 
         txTemplate.executeWithoutResult(tx -> {
@@ -453,9 +428,6 @@ public class CharacterCreationService {
 
     private void rerollReferenceGolden(String username, Long jobId, UgcDtos.ReferenceAdjustments adjustments) {
         UgcDtos.ReferenceAdjustments adj = adjustments == null ? null : ReferencePrompts.sanitize(adjustments);
-        if (adj != null && !ReferencePrompts.userText(adj).isBlank()) {
-            moderationService.assertRawConceptAllowed(ReferencePrompts.userText(adj));
-        }
         txTemplate.executeWithoutResult(tx -> {
             CharacterCreationJob job = lockOwnedJob(username, jobId);
             requireStatus(job, CreationJobStatus.GACHA_WAIT);
@@ -477,13 +449,17 @@ public class CharacterCreationService {
     public void fixGoldenShot(String username, Long jobId, int baseIndex, UgcDtos.ReferenceAdjustments adjustments) {
         UgcDtos.ReferenceAdjustments adj = ReferencePrompts.sanitize(adjustments);
         if (adj == null) throw new BadRequestException("바꿀 내용을 하나 이상 골라주세요.");
-        if (!ReferencePrompts.userText(adj).isBlank()) moderationService.assertRawConceptAllowed(ReferencePrompts.userText(adj));
         txTemplate.executeWithoutResult(tx -> {
             CharacterCreationJob job = lockOwnedJob(username, jobId);
             requireStatus(job, CreationJobStatus.GACHA_WAIT);
             if (!job.usesReference()) throw new BadRequestException("그림으로 만든 캐릭터만 원화를 고칠 수 있어요.");
             if (baseIndex < 0 || baseIndex >= json.readKeys(job.getGoldenShotKeysJson()).size()) {
                 throw new BadRequestException("잘못된 원화 선택입니다.");
+            }
+            var concept = json.readConcept(job.getStructuredConceptJson());
+            if (concept != null && concept.character() != null
+                && !ReferencePrompts.hasChanges(ReferencePrompts.forAge(adj, concept.character().age()))) {
+                throw new BadRequestException("19세 미만 캐릭터는 몸매를 따로 바꿀 수 없어요.");
             }
             User user = findUser(username);
             job.chargeEnergy(user.consumeEnergy(props.energy().goldenReroll()));

@@ -891,7 +891,7 @@ public class StoryV2Service {
         // 히로인 상태들 — UGC 월드는 secretAllowed=false 확정이라 시크릿 스탯 상시 차단
         List<ChatRoomHeroine> heroineRows = heroineRepository.findByChatRoom_Id(roomId);
         boolean effectiveSecretMode = room.isSecretModeActive() && worldView.secretAllowed()
-            && secretModeService.canAccessSecretMode(user);
+            && secretModeService.canAccessStorySecret(user, roomId);
 
         List<HeroineStateResponse> heroineStates = heroineRows.stream()
             .filter(h -> h.getCharacter() != null)   // [Phase 7-V2 Pivot Fix] 깨진 heroine(character null) 방어 — 새로고침 500 방지

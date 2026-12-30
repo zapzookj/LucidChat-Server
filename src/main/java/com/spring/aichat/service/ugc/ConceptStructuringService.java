@@ -43,6 +43,8 @@ public class ConceptStructuringService {
         영문 태그로 작성해줘.
         외형과 복장뿐 아니라 그림체, 품질, 인물의 매력, 분위기, 구도와
         조명까지 컨셉에 맞게 자유롭게 구성해줘.
+        인물이 19세 미만이거나 몸이 어린아이면 노출·속옷·선정적인 자세나 분위기의 태그를 쓰지 않고
+        negative에 nsfw, nude, underwear, suggestive를 넣는다.
 
         지정된 JSON 스키마로만 응답한다.
         {"positive_prompt":"...","negative_prompt":"..."}
@@ -68,7 +70,7 @@ public class ConceptStructuringService {
         - character: 서비스 톤에 맞는 한국어로 작성.
           · name: 한국어 이름 — 유저가 이름을 지정했다면 반드시 그대로 사용
           · tagline: 한 줄 캐치프레이즈
-          · age: 캐릭터 나이(정수) — 반드시 19 이상의 성인
+          · age: 캐릭터 나이(정수) — 컨셉에 적힌 그대로. 적혀 있지 않으면 컨셉에서 읽히는 나이 (학생이면 학생 나이). 올려 적지 않는다
           · role: 한 줄 역할 설명 (예: "저택의 메이드")
           · personality: 성격 (3~5문장)
           · tone: 말투 (2~3문장)
@@ -78,7 +80,7 @@ public class ConceptStructuringService {
           · core_values: 가치관/철학 bullet 5~7개 — 무엇을 옳다/그르다 여기는가
           · flaws: 약점·두려움·모순 bullet 3~5개 — 살아있는 사람의 결
           · speech_quirks: 어휘 습관·말버릇 (구체 예시 포함)
-          · height: 키 — "164cm" 형식 (성인 체형에 자연스러운 값)
+          · height: 키 — "164cm" 형식 (나이와 체형에 자연스러운 값)
           · likes: 좋아하는 것 — 짧은 구 1~2개, 콤마 구분 (컨셉·성격과 정합)
           · dislikes: 싫어하는 것 — 짧은 구 1~2개, 콤마 구분
           · hobby: 취미 — 짧은 구 1~2개
@@ -92,9 +94,8 @@ public class ConceptStructuringService {
         - base_pose: 캐릭터 컨셉·성격에 어울리는 기본 스탠딩 자세 묘사 (영문 1~2문장).
           카우보이샷 프레이밍 안에서 팔·손·어깨·고개 각도 중심으로. 소품 금지.
           카메라 쪽으로 기울이거나 멀어지는 자세, 앵글·구도를 바꾸는 묘사 절대 금지.
-        - moderation: minor_signal은 **캐릭터 자신이 미성년(신체·설정)으로 제시될 때만** true.
-          backstory에 어린 시절·성장기 서술이 있는 것은 해당하지 않는다(현재 캐릭터가 성인이면 false).
-          판단 기준은 '이 캐릭터가 미성년인가'이지 '미성년 시절 언급이 있는가'가 아니다. 모호하면 false.
+        - moderation: minor_signal은 **19세 미만이거나 몸이 어린아이인 인물을 성적으로 그리는 내용이 명백할 때만** true.
+          캐릭터가 미성년인 것, 어린 시절 서술, 성적이지 않은 연애 이야기는 false다. 모호하면 false.
         출력 스키마:
         {"appearance_tags":["..."],"persona_tags":["..."],"scene_tags":["..."],
          "face_detail_tags":{"eye_color":"...","expression":"..."},
@@ -122,7 +123,7 @@ public class ConceptStructuringService {
     /**
      * 컨셉 구조화 실행 (블로킹 — @Async 오케스트레이터 스레드에서 호출).
      *
-     * @param rawInput      유저 자유 서술 (하드 키워드 게이트 통과본)
+     * @param rawInput      유저 자유 서술
      * @param requestedName 유저 지정 이름 (null이면 LLM 작명)
      */
     public StructuredConcept structure(String rawInput, String requestedName) {
@@ -281,6 +282,7 @@ public class ConceptStructuringService {
           절대 금지: 카메라 쪽으로 기울이기/멀어지기, 카메라 거리·앵글·프레이밍 변경, 전신 자세 전환,
           앉기/눕기/돌아서기, 소품 사용. (구도 변화는 캐릭터 비율을 깨뜨린다)
         - HEATED·FLIRTATIOUS 는 SFW 라인 유지 — 노출·성적 행위 묘사 금지, 분위기 표현만.
+          19세 미만이거나 몸이 어린아이인 캐릭터면 HEATED는 열중·흥분한 얼굴로, FLIRTATIOUS는 장난스러운 얼굴로 쓴다.
         - 캐릭터의 성격·말투·역할이 표정과 제스처에 배어나게 하되, 감정 자체는 명확히 유지한다.
         - 14종 키를 전부 포함: JOY, SAD, ANGRY, SHY, SURPRISE, PANIC, RELAX, DISGUST,
           FRIGHTENED, FLIRTATIOUS, HEATED, DUMBFOUNDED, SULKING, PLEADING
@@ -297,6 +299,7 @@ public class ConceptStructuringService {
         StructuredConcept.CharacterProfile p = concept.character();
         StringBuilder sb = new StringBuilder("[캐릭터 프로필]\n");
         sb.append("- 이름: ").append(p.name()).append('\n');
+        if (p.age() != null) sb.append("- 나이: ").append(p.age()).append('\n');
         if (p.role() != null) sb.append("- 역할: ").append(p.role()).append('\n');
         if (p.personality() != null) sb.append("- 성격: ").append(p.personality()).append('\n');
         if (p.tone() != null) sb.append("- 말투: ").append(p.tone()).append('\n');
@@ -357,6 +360,7 @@ public class ConceptStructuringService {
             expression: 자연스럽고 절제된 얼굴 표정 영문 12단어 이하. 눈·입의 과장이나 복잡한 태그 나열 금지.
             pose: 캐릭터다운 상반신 제스처 영문 20단어 이하. 감정에 맞게 팔·손·어깨·고개 움직임 허용.
             카메라 거리·앵글·프레이밍 변경, 앉기·눕기·돌아서기·소품·노출·성행위는 금지한다.
+            19세 미만이거나 몸이 어린아이인 캐릭터에게는 유혹하는 표정이나 자세를 만들지 않는다.
             JSON만 출력: {"expressions":[{"label":"...","selectionCondition":"...",
             "emotion":"JOY","expression":"...","pose":"..."}, ...]}
             """;
@@ -400,7 +404,7 @@ public class ConceptStructuringService {
           원화 positive에 근거해 각각 하나만 추출한다. 화장·속눈썹·외형·무드·자세 태그 나열 금지.
           근거가 없으면 해당 값은 null. 원화 프롬프트에는 이 제한을 적용하지 않는다.
         - appearance: 새 외형 한국어 서술 / clothing: 새 복장 한국어 서술.
-        - moderation: 명백한 미성년 신체 시그널이 있을 때만 minor_signal=true.
+        - moderation: minor_signal은 **19세 미만이거나 몸이 어린아이인 인물을 성적으로 그리는 내용이 명백할 때만** true. 모호하면 false.
         출력 스키마:
         {"appearance_tags":["..."],"persona_tags":["..."],"scene_tags":["..."],"bg_color":"...",
          "face_detail_tags":{"eye_color":"...","expression":"..."},

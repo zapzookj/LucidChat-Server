@@ -33,12 +33,12 @@ public class DirectorPromptAssembler {
      * @param recentSummary   최근 대화 요약 (디렉터 컨텍스트용)
      * @param turnsSinceLastDirector  마지막 디렉터 개입 이후 경과 턴 수
      * @param topicConcluded  현재 topic_concluded 상태
+     * @param isSecretMode    이 방·캐릭터·페르소나로 실제 시크릿 자격이 있는가
      * @param relationGated   [블록 D · §G-5] 복장·장소 관계 해금 적용 여부 (이 클래스는 new로도 생성돼 필드 주입 불가)
      */
     public String assembleDirectorPrompt(Character character, ChatRoom room, User user,
                                          String recentSummary, int turnsSinceLastDirector,
-                                         boolean topicConcluded, boolean relationGated) {
-        boolean isSecretMode = user.getIsSecretMode();
+                                         boolean topicConcluded, boolean relationGated, boolean isSecretMode) {
         String characterName = character.getName();
         // [2026-09-11] 방 스냅샷의 프로필 이름이 정본 — 디렉터만 계정 닉네임을 쓰면
         //   같은 방 안에서 캐릭터 대사와 디렉터 연출이 유저를 다른 이름으로 부른다.

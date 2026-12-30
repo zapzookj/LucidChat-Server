@@ -99,6 +99,22 @@ class WorldBridgeTest {
     }
 
     @Test
+    @DisplayName("시크릿 승인은 심사받은 글에만 유효하다 — 글이나 세계관이 바뀌면 다시 심사로")
+    void secretApprovalFollowsText() {
+        Character c = ugcChar(null, 42L);
+        c.approveSecret(null);
+        c.updateUgcTexts(null, null, null, null, null);
+        assertTrue(c.isSecretEligible(), "바뀐 글이 없으면 그대로");
+        c.updateUgcTexts(null, null, "바뀐 성격", null, null);
+        assertFalse(c.isSecretEligible());
+        c.approveSecret(null);
+        c.linkUgcWorld(42L);
+        assertTrue(c.isSecretEligible(), "같은 세계관이면 그대로");
+        c.linkUgcWorld(7L);
+        assertFalse(c.isSecretEligible());
+    }
+
+    @Test
     @DisplayName("링크 전환 — linkUgcWorld=개방, linkOfficialWorld/unlinkWorld=해제")
     void linkTransitionsManageFlags() {
         Character c = ugcChar(null, 42L);

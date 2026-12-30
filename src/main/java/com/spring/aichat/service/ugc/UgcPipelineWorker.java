@@ -156,7 +156,8 @@ public class UgcPipelineWorker {
                 CharacterCreationJob job = jobRepository.findById(jobId).orElseThrow();
                 var entry = ExpressionCatalog.read(job.getExpressionCatalogJson()).stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
                 String quality = json.readScratch(job.getExternalJobsJson()).get("K_GPT_QUALITY_" + id);
-                receipt = gptEmotionClient.submit(promptAssembler.gptExpressionPrompt(entry),
+                receipt = gptEmotionClient.submit(UgcPromptAssembler.forCharacterAge(promptAssembler.gptExpressionPrompt(entry),
+                        job.getStructuredConceptJson() == null ? null : json.readConcept(job.getStructuredConceptJson())),
                     assetService.presignGet(job.getBaseStandingKey(), PRESIGN_TTL), quality);
                 active = json.writeScratch(Map.of("requestId", receipt.requestId(), "statusUrl", receipt.statusUrl(), "responseUrl", receipt.responseUrl()));
                 String accepted = active;
@@ -471,7 +472,7 @@ public class UgcPipelineWorker {
         String bgColor = job.getBgColor();
         String goldenUrl = assetService.presignGet(job.getSelectedGoldenShotKey(), PRESIGN_TTL);
 
-        standingEdit(promptAssembler.qwenPosePrompt(concept.basePose()), goldenUrl)
+        standingEdit(UgcPromptAssembler.forCharacterAge(promptAssembler.qwenPosePrompt(concept.basePose()), concept), goldenUrl)
             .thenCompose(pass1 -> standingEdit(promptAssembler.qwenBackgroundPrompt(bgColor), pass1.imageUrl()))
             // [적대적 리뷰 P3] 스윕 창(staleMinutes)을 넘겨 살아남는 future가 없게 — '키 없는 DERIVING = 죽은 체인'을 불변식으로.
             //   타임아웃은 err 분기로 들어가 후보 실패 경로(예산 소진 시 정상 실패)를 탄다.

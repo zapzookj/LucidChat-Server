@@ -110,7 +110,8 @@ public class ReferenceGoldenService {
             // 확정 원화 프롬프트 자리에 그림 판독(영문 태그)을 넣는다 — 프로필 LLM이 이 외형을 기준으로 서술한다.
             IllustrationPrompt prompt = new IllustrationPrompt(positive(features.appearanceEn(), adj), "");
             StructuredConcept concept = structureWithRetry(input, job.getRequestedName(), prompt);
-            moderationService.assertStructuredConceptAllowed(concept, job.getConceptInputRaw(), job.getUserId());
+            moderationService.assertStructuredConceptAllowed(concept,
+                job.getConceptInputRaw() + (adj == null ? "" : "\n\n[이번 디자인 변경 요청]:\n" + ReferencePrompts.koreanSummary(adj)), job.getUserId());
             Boolean applied = txTemplate.execute(tx -> {
                 CharacterCreationJob locked = jobRepository.findByIdForUpdate(jobId).orElse(null);
                 if (locked == null || locked.getStatus() != CreationJobStatus.CONCEPT_PROCESSING) return false;
@@ -158,6 +159,14 @@ public class ReferenceGoldenService {
         String sourceUrl;
         String prompt;
         try {
+            var concept = json.readConcept(job.getStructuredConceptJson());
+            Integer age = concept == null || concept.character() == null ? null : concept.character().age();
+            // 다시 뽑기·고치기의 직접 입력은 Stage0 판정을 거치지 않는다 — 미성년 캐릭터일 때만 따로 본다
+            if (UgcModerationService.isMinorAge(age) && !moderationService.isEditAllowed(age, ReferencePrompts.userText(adj), job.getUserId())) {
+                worker.failAndRefund(jobId, UgcModerationService.BLOCK_MESSAGE);
+                return;
+            }
+            adj = ReferencePrompts.forAge(adj, age);
             if ("FIX".equals(origin)) {
                 if (!ReferencePrompts.hasChanges(adj)) throw new IllegalStateException("고치기 조정값 없음");
                 List<String> keys = json.readKeys(job.getGoldenShotKeysJson());
@@ -168,6 +177,7 @@ public class ReferenceGoldenService {
                 sourceUrl = assetService.presignGet(ref.getStorageKey(), PRESIGN_TTL);
                 prompt = ReferencePrompts.golden(adj);
             }
+            prompt = ReferencePrompts.forAge(prompt, age);
         } catch (Exception e) {
             // 입력 준비 실패(원본 정리됨·인덱스 이탈) — CONCEPT_PROCESSING에 남겨 두면 스윕까지 30분 좀비가 된다
             log.warn("[UGC-REF] 원화 입력 준비 실패: jobId={}, {}", jobId, e.getMessage());

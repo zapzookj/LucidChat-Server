@@ -39,10 +39,9 @@ public final class NovelDocs {
      *
      * @param want  무엇을 바라는가
      * @param hero  이야기가 이 사람을 중심으로 짜였는가
-     * @param minor 19세 미만인가. 비면 소개글로 가린다
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Me(String name, String role, String brief, String want, Boolean hero, Boolean minor) {}
+    public record Me(String name, String role, String brief, String want, Boolean hero) {}
 
     /**
      * @param toMe  이야기가 시작될 때 주인공과의 사이
@@ -182,28 +181,29 @@ public final class NovelDocs {
      * @param role   한 줄 소개(화면에 보인다)
      * @param brief  프롬프트에 넣는 소개
      * @param reason 왜 거기 있나(유저가 적음). 비면 AI가 정한다
-     * @param minor  19세 미만인가. 그러면 인물들과의 사이가 연애로 흐르지 않는다. 옛 장면에는 없다(모두 성인이었다)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Role(String key, String name, String role, String brief, String weight, String reason, Boolean minor) {
+    public record Role(String key, String name, String role, String brief, String weight, String reason) {
         /** 내 행동으로 결과가 갈린다 / 곁에서 거든다, 크게 흔들 때만 바뀐다 / 지켜본다, 결과는 그대로다. */
         public static final String MAIN = "MAIN";
         public static final String SUB = "SUB";
         public static final String EXTRA = "EXTRA";
 
         static Role of(Me me) {
-            boolean minor = me.minor() != null ? me.minor() : NovelService.young(me.role()) || NovelService.young(me.brief());
-            return new Role(key(me.name(), minor), me.name(), me.role(), me.brief(), MAIN, "", minor);
+            return new Role(key(me.name()), me.name(), me.role(), me.brief(), MAIN, "");
         }
 
-        /** 나이를 고쳐 성인과 미성년을 오가면 다른 사람이다 — 어른으로 쌓은 사이를 미성년이 물려받지 않는다. */
-        static String key(String name, boolean minor) { return "p:" + name + (minor ? "|minor" : ""); }
+        static String key(String name) { return "p:" + name; }
+
+        /** 2026-12-30 이전 장면은 미성년 페르소나의 key 끝에 |minor가 붙어 있다 — 떼야 같은 사람으로 이어진다. */
+        public Role {
+            if (key != null && key.startsWith("p:") && key.endsWith("|minor")) key = key.substring(0, key.length() - 6);
+        }
 
         // is·get으로 시작하면 JSON에 섞여 저장된다
         public String castKey() { return key.startsWith("c:") ? key.substring(2) : null; }
         public boolean extra() { return EXTRA.equals(weight); }
         public boolean sub() { return SUB.equals(weight); }
-        public boolean underage() { return Boolean.TRUE.equals(minor); }
         boolean same(Role o) { return o != null && key.equals(o.key()); }
     }
 }

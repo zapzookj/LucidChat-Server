@@ -46,7 +46,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.regex.Pattern;
 
 /**
  * [docs/76] 이야기 — 만들기, 장 열기, 장면, 남기기, 되돌리기.
@@ -188,16 +187,10 @@ public class NovelService {
 
     /** 유저가 적은 주인공. 적은 것이 없으면 이름은 닉네임, 처지는 AI가 붙인 것이 된다. */
     private Me me(Hero h, String role) {
-        if (h == null) return new Me("", role, "", "", true, null);
+        if (h == null) return new Me("", role, "", "", true);
         String who = guard.sanitizePersona(h.who()).replaceAll("[<>]", "").replaceAll("(?m)^\\s*#+\\s*", "").trim();
         Integer age = h.age() == null || h.age() < 1 || h.age() > 9999 ? null : h.age();
-        return new Me(plain(h.name(), 30), NovelBook.blank(role) ? plain(firstLine(who), 61) : role, (age == null ? "" : age + "세. ") + who, plain(h.want(), 300), true,
-            youngHero(age, who, role));
-    }
-
-    /** 주인공이 19세 미만인가. 화면이 페르소나를 불러올 때 소개 앞에 성별을 붙인다 — 떼고 봐야 그 페르소나로 들어갈 때와 판정이 같다. */
-    static boolean youngHero(Integer age, String who, String role) {
-        return age == null ? young(who) || young(role) : age < 19 || saysYoung(NovelPrompts.nz(who).replaceFirst("^\\s*(?:여성|남성)\\.\\s*", ""));
+        return new Me(plain(h.name(), 30), NovelBook.blank(role) ? plain(firstLine(who), 61) : role, (age == null ? "" : age + "세. ") + who, plain(h.want(), 300), true);
     }
 
     private static List<String> keys(Setup s) { return s.cast().stream().map(Cast::key).toList(); }
@@ -262,7 +255,7 @@ public class NovelService {
                 Novel n = novels.findById(id).orElseThrow();
                 Setup x = setup(n);   // 주인공을 정하기 전에 만들다 멈춘 이야기도 다시 쓰면 주인공 중심이 된다
                 Me h = x.me();
-                return new In(x.ofHero() ? x : new Setup(x.line(), x.blurb(), x.tone(), x.world(), new Me(h.name(), h.role(), h.brief(), h.want(), true, h.minor()), x.cast(), x.places(), x.bans(), x.original(), x.folks()),
+                return new In(x.ofHero() ? x : new Setup(x.line(), x.blurb(), x.tone(), x.world(), new Me(h.name(), h.role(), h.brief(), h.want(), true), x.cast(), x.places(), x.bans(), x.original(), x.folks()),
                     n.getTotal(), n.getTitle());
             });
             int[] tries = {0};
@@ -553,7 +546,7 @@ public class NovelService {
                 if (s.ofHero() && p.getName().trim().equals(s.me().name())) continue;   // 주인공 자신이다
                 // 프로필은 카드의 사본일 때가 많다 — 이름과 소개가 같으면 하나만
                 if (seen.add(p.getName().trim() + "|" + NovelPrompts.nz(p.getPersonaText()).trim())) {
-                    out.add(new RolePick("p:" + p.getId(), Role.key(p.getName().trim(), minor(p)), p.getName().trim(), firstLine(p.getPersonaText()), block(s, p), p.getId()));
+                    out.add(new RolePick("p:" + p.getId(), Role.key(p.getName().trim()), p.getName().trim(), firstLine(p.getPersonaText()), block(s, p), p.getId()));
                 }
             }
             if (!s.fromOriginal()) out.add(s.ofHero() ? 0 : out.size(), new RolePick("s", Role.of(s.me()).key(), s.me().name(), s.me().role(), null, null));
@@ -562,27 +555,7 @@ public class NovelService {
     }
 
     private static String block(Setup s, UserPersona p) {
-        if (p.getAge() == null) return "NO_AGE";
         return s.cast().stream().anyMatch(c -> NovelScript.names(c.name(), null).contains(p.getName().trim())) ? "SAME_NAME" : null;
-    }
-
-    private static boolean minor(UserPersona p) { return !p.isAdultPersona() || saysYoung(p.getPersonaText()); }
-
-    /** 나이 칸은 성인인데 소개를 "17세 여고생이다"처럼 시작했는가. 재벌 3세, 고등학생 딸을 둔 아버지처럼 낱말만 스친 어른은 걸리면 안 된다 — 첫머리에서 잘라 말한 것만 본다. */
-    static boolean saysYoung(String t) { return t != null && SELF.matcher(t.strip()).find(); }
-    private static final String STUDENT = "(?:여고생|남고생|여중생|남중생|고등학생|중학생|초등학생)", END = "\\s*(?:$|[.!?\\n]|이다|입니다|이에요|이야)";
-    private static final Pattern SELF = Pattern.compile("^(?:(?:나는|저는|난|전)\\s*)?(?:평범한\\s*)?(?:(?:만\\s*)?(?:(?:\\d|1[0-8])\\s*[세살]|열(?:한|두|세|네|다섯|여섯|일곱|여덟)?\\s*살)(?:의|,)?\\s*(?:"
-        + STUDENT + "|소년|소녀|학생)|" + STUDENT + ")" + END);
-
-    private static final String KIN = "(?!\\s*(?:딸|아들|자녀|아이|동생|여동생|남동생|조카|손녀|손자|제자|학생들)(?:을|를|의|이|과|와|에게|들))";
-    private static final Pattern YOUNG = Pattern.compile("미성년|(?:유치원|초등학|중학|고등학|여고|남고|여중|남중)생(?!들|을|를|에게|의|\\s*(?:때|시절))" + KIN + "|어린아이|어린이(?!집|날)"
-        + "|(?<![가-힣])(?:열(?:한|두|세|네|다섯|여섯|일곱|여덟)?|다섯|여섯|일곱|여덟|아홉)\\s*살(?!\\s*(?:때|에(?![가-힣])|부터|시절|차이|위|아래))" + KIN);
-    private static final Pattern AGE = Pattern.compile("(?<!\\d)(?<!재벌 )(\\d{1,2})\\s*[세살](?!대|기|\\s*(?:때|에(?![가-힣])|부터|시절|차이|위|아래|연상|연하))" + KIN);
-
-    /** 나이 칸이 없는 소개글에 어린 사람이라고 적혀 있는가. */
-    static boolean young(String t) {
-        if (t == null) return false;
-        return YOUNG.matcher(t).find() || AGE.matcher(t).results().anyMatch(m -> Integer.parseInt(m.group(1)) < 19);
     }
 
     /** 지시문 안에 한 줄로 넣는 유저의 글 — 줄바꿈과 꺾쇠를 없애 자기 칸 밖으로 나오지 못하게 한다. */
@@ -594,23 +567,21 @@ public class NovelService {
         String why = plain(reason, 300);
         if (ref.startsWith("c:")) {
             Cast c = s.cast().stream().filter(x -> ref.equals("c:" + x.key())).findFirst().orElseThrow(() -> bad("누구로 들어갈지 골라 주세요."));
-            return new Role(ref, c.name(), c.role(), "", Role.MAIN, why, false);
+            return new Role(ref, c.name(), c.role(), "", Role.MAIN, why);
         }
         if ("s".equals(ref)) {
             Role me = Role.of(s.me());
-            return new Role(me.key(), me.name(), me.role(), ((me.underage() ? "미성년자. " : "성인. ") + NovelPrompts.nz(me.brief())).trim(), s.ofHero() ? Role.MAIN : w, cut(why, 120), me.minor());
+            return new Role(me.key(), me.name(), me.role(), NovelPrompts.nz(me.brief()).trim(), s.ofHero() ? Role.MAIN : w, cut(why, 120));
         }
         Long uid = user(username).getId();
         UserPersona p = (ref.matches("p:\\d{1,18}") ? personaRows.findById(Long.valueOf(ref.substring(2))) : java.util.Optional.<UserPersona>empty())
             .filter(x -> x.isOwnedBy(uid)).orElseThrow(() -> conflict("페르소나를 찾을 수 없어요. 다시 골라 주세요."));
-        String no = block(s, p);
         if (s.ofHero() && p.getName().trim().equals(s.me().name())) throw conflict("주인공과 이름이 같은 페르소나예요. 다른 사람을 골라 주세요.");
-        if ("SAME_NAME".equals(no)) throw conflict("등장인물과 이름이 겹치는 페르소나예요. 다른 사람을 골라 주세요.");
-        if (no != null) throw conflict("페르소나의 나이를 먼저 적어 주세요.");
+        if (block(s, p) != null) throw conflict("등장인물과 이름이 겹치는 페르소나예요. 다른 사람을 골라 주세요.");
         String name = p.getName().trim();
-        String brief = p.getAge() + "세" + (p.getGender() == null ? "" : p.getGender() == CharacterGender.FEMALE ? ", 여성" : ", 남성") + ". "
+        String brief = (p.getAge() == null ? "" : p.getAge() + "세. ") + (p.getGender() == null ? "" : p.getGender() == CharacterGender.FEMALE ? "여성. " : "남성. ")
             + guard.sanitizePersona(p.getPersonaText()).replaceAll("[<>]", "").replaceAll("(?m)^\\s*#+\\s*", "");
-        return new Role(Role.key(name, minor(p)), plain(name, 30), plain(firstLine(p.getPersonaText()), 61), brief, w, cut(why, 120), minor(p));
+        return new Role(Role.key(name), plain(name, 30), plain(firstLine(p.getPersonaText()), 61), brief, w, cut(why, 120));
     }
 
     private static String firstLine(String t) {
@@ -634,11 +605,11 @@ public class NovelService {
         NovelBook b = in.b();
         if (in.me().castKey() != null) {
             Cast c = b.setup().cast().stream().filter(x -> x.key().equals(in.me().castKey())).findFirst().orElseThrow();
-            return ask(() -> llm.json("인물 속사정", props.judgeModel(), "low", 3000, NovelPrompts.hintSystem(in.me()), NovelPrompts.insideUser(b, in.e(), c),
+            return ask(() -> llm.json("인물 속사정", props.judgeModel(), "low", 3000, NovelPrompts.hintSystem(), NovelPrompts.insideUser(b, in.e(), c),
                 NovelSchemas.inside(), HintView.class, null));
         }
         List<String> seen = NovelBook.nn(q.seen()).stream().limit(12).map(x -> cut(clean(x), 120)).toList();
-        HintView v = ask(() -> llm.json("들어가는 까닭", props.judgeModel(), "low", 3000, NovelPrompts.hintSystem(in.me()),
+        HintView v = ask(() -> llm.json("들어가는 까닭", props.judgeModel(), "low", 3000, NovelPrompts.hintSystem(),
             NovelPrompts.reasonsUser(b, in.e(), place(b.setup(), in.e().place()), in.me(), seen), NovelSchemas.reasons(), HintView.class, null));
         return new HintView(NovelBook.nn(v.reasons()).stream().filter(x -> !NovelBook.blank(x)).map(x -> cut(clean(x), 120)).toList(), null, null);
     }
@@ -671,7 +642,7 @@ public class NovelService {
                 if (!b.canAdd()) throw conflict("지금은 장면을 넣을 수 없어요.");
                 if (!b.castKeys().contains(q.who())) throw bad("만날 사람을 골라 주세요.");
                 if (me != null && q.who().equals(me.castKey())) throw bad("자기 자신을 만날 수는 없어요.");
-                Role two = me == null ? null : new Role(me.key(), me.name(), me.role(), me.brief(), Role.MAIN, "", me.minor());   // 단둘이 있는 장면에는 비중이 없다
+                Role two = me == null ? null : new Role(me.key(), me.name(), me.role(), me.brief(), Role.MAIN, "");   // 단둘이 있는 장면에는 비중이 없다
                 if (b.away(b.open() - 1).stream().anyMatch(a -> a.who().equals(q.who()))) throw conflict("지금은 만날 수 없는 사람이에요.");
                 Place p = place(b.setup(), q.place());
                 if (!p.openAt(b.open() - 1)) throw conflict("지금은 갈 수 없는 곳이에요.");

@@ -161,7 +161,7 @@ public class ChatService {
                 conversationContext,
                 character.getName(),
                 nickname
-            );
+            ) + "\n" + com.spring.aichat.service.prompt.MinorRule.block(character.getName(), character.getAge());
 
             String thought = openRouterClient.chatCompletion(
                 OpenAiChatRequest.withoutPenalty(
@@ -213,7 +213,7 @@ public class ChatService {
             // getCharacter().getId()가 NPE 500이었다. V2는 월드 시크릿 정책으로 판정.
             boolean roomEligible = room.getCharacter() != null
                 ? secretModeService.isCharacterSecretEligible(room.getCharacter().getId())
-                : (room.getWorld() != null && room.getWorld().isSecretAllowed());
+                : (room.getWorld() != null && room.getWorld().isSecretAllowed() && !secretModeService.hasMinorHeroine(room.getId()));
             if (!roomEligible) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST,
                     "이 이야기에서는 시크릿 모드를 사용할 수 없어요.");

@@ -453,7 +453,7 @@ public class TheaterBranchService {
             commandContext,
             minorToneGuidance,
             optionCount
-        );
+        ) + "\n" + com.spring.aichat.service.prompt.MinorRule.BLOCK;
     }
 
     private String extractContextNarration(String llmResponse) {

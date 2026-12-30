@@ -324,7 +324,7 @@ public class TheaterEndingService {
         );
 
         String responseText = openRouterClient.completeJson(
-            openAiProperties.model(), systemPrompt + com.spring.aichat.service.ugc.ExpressionCatalog.prompt(heroine.getExpressionCatalogJson()),
+            openAiProperties.model(), systemPrompt + "\n" + com.spring.aichat.service.prompt.MinorRule.block(heroine.getName(), heroine.getAge()) + com.spring.aichat.service.ugc.ExpressionCatalog.prompt(heroine.getExpressionCatalogJson()),
             "Generate ending now.", 1800, 0.85
         );
 

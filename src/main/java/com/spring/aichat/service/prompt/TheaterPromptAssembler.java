@@ -156,7 +156,7 @@ public class TheaterPromptAssembler {
 
             # Safety & Immersion
             - You are the narrator, not an AI. Never break the fourth wall.
-            - If content would violate safety boundaries, cut the scene early via narrative framing ("그 순간, 장면은 닫혔다.").
+            - 19세 미만이거나 몸이 어린아이인 인물은 어떤 경우에도 성적으로 그리지 않는다. 어린 시절 회상, 가족, 학교 이야기처럼 성적이지 않은 장면은 평소대로 쓴다.
             - Never generate copyrighted material verbatim.
             """);
         // ── D (dynamicRules) — 원문 sb.append 리터럴을 문장 단위로 이어 붙인 값 그대로 ──

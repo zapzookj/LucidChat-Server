@@ -904,8 +904,7 @@ public class Character {
         c.description = spec.description();
         c.role = spec.role();
         // [안건 9-D · docs/19_assets/decisions_confirmed.md §C] Stage 0 age 배선.
-        // 19세 미만은 UgcModerationService(MIN_CHARACTER_AGE=19)가 생성 단계에서 이미 거부하므로
-        // 여기 도달하는 값은 19+ 또는 null(LLM 미산출)이다.
+        // 미성년 캐릭터도 만들 수 있다 — 적힌 나이를 그대로 담아야 시크릿 자격 판정(19+)이 맞다.
         c.age = spec.age();
         c.personality = spec.personality();
         c.tone = spec.tone();
@@ -968,6 +967,7 @@ public class Character {
      */
     public void linkUgcWorld(Long ugcWorldId) {
         requireUgc();
+        if (!Objects.equals(this.ugcWorldId, ugcWorldId)) reopenSecretReview();
         this.ugcWorldId = ugcWorldId;
         this.worldId = null;
         this.storyAvailable = true;
@@ -1018,6 +1018,8 @@ public class Character {
         // firstGreeting을 통째로 갈아끼우는 것이 무료·무제한이라 공개 심사가 무력화된다
         // (UgcWorld.updateTexts:112-126이 월드 트랙에서 이미 쓰는 것과 같은 원칙 — 캐릭터만 비대칭이었다).
         // PUBLIC만 되돌린다: PRIVATE는 심사 대상이 아니고, PENDING_PUBLIC은 이미 대기 상태다.
+        // 시크릿 승인도 글을 보고 내준 것이다 — 승인 뒤에 미성년으로 고쳐 쓰는 길을 막으려면 다시 봐야 한다. 일반 대화는 그대로 된다.
+        if (changed) reopenSecretReview();
         if (changed && visibility == CharacterVisibility.PUBLIC) {
             this.visibility = CharacterVisibility.PENDING_PUBLIC;
             return true;
@@ -1097,6 +1099,13 @@ public class Character {
         if (secretEligible) {
             throw new IllegalStateException("이미 Secret 허용된 캐릭터: " + id);
         }
+        this.secretReviewStatus = SecretReviewStatus.PENDING;
+    }
+
+    /** 심사받은 글(캐릭터·연결된 세계관)이 바뀌면 시크릿 승인을 거두고 다시 심사로 보낸다. 승인 전이면 아무것도 하지 않는다. */
+    public void reopenSecretReview() {
+        if (!secretEligible) return;
+        this.secretEligible = false;
         this.secretReviewStatus = SecretReviewStatus.PENDING;
     }
 

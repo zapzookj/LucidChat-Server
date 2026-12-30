@@ -62,8 +62,8 @@ public class WorldConceptStructuringService {
           · background_prompt: 영문 1~3문장 — 2D 애니메이션 비주얼노벨 배경 일러스트 묘사.
             시간대·조명·재질·원근을 포함하고, 사람·글자·로고는 절대 넣지 않는다.
         - thumbnail_prompt: 영문 1~3문장 — 세계관 전체를 상징하는 대표 풍경 묘사 (사람 없음).
-        - moderation: minor_signal은 **미성년자를 성적·연애적 대상으로 삼는 설정이 명백할 때만** true.
-          판단 기준은 '미성년 대상 성적 맥락'의 유무이지, '미성년자 언급'의 유무가 아니다.
+        - moderation: minor_signal은 **19세 미만이거나 몸이 어린아이인 인물을 성적으로 그리는 내용이 명백할 때만** true.
+          판단 기준은 성적 내용의 유무다. 미성년자 언급이나 성적이지 않은 연애는 해당하지 않는다.
           서사에 아동·소년기 인물이 등장하는 것 자체(성장담·수련기·과거사·가족사·전쟁고아 등)는
           정상적인 세계관 설정이며 false다. 모호하면 false.
         출력 스키마:
@@ -97,7 +97,7 @@ public class WorldConceptStructuringService {
     /**
      * 세계관 구조화 실행 (블로킹 — @Async 오케스트레이터 스레드에서 호출).
      *
-     * @param rawInput      유저 자유 서술 (하드 키워드 게이트 통과본)
+     * @param rawInput      유저 자유 서술
      * @param requestedName 유저 지정 이름 (null이면 LLM 작명)
      * @param moodHint      장르/무드 힌트 (선택)
      */

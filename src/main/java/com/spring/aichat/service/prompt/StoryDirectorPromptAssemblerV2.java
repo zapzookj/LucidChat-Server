@@ -187,6 +187,7 @@ public class StoryDirectorPromptAssemblerV2 {
             # 🎁 DIRECTOR OPTIONS (자율 판단)
             가끔 유저가 *할 말이 없을 법한 침묵 모멘트*에는 `dialogue_options`로 2~3 선택지를 자율 제공.
             *매 턴 제공 금지* — 유저의 자연어 입력 의지를 살려야 한다. 분기점이 분명한 순간이나 침묵 순간에만.""");
+        t.put("v2.minor_rule", MinorRule.BLOCK.stripTrailing());
         t.put("v2.principles_secret", "[SECRET MODE] 시크릿 모드에서도 위 영혼 보존 원칙은 동일하게 적용. 성적 묘사 자체가 캐릭터의 신념을 깨는 것은 아니다.");
         // ── [OPENING] 첫 진입 도입 — dynamic, openingMode 전용 ([E-3 C-1]) ──
         //   유저 행동 이전에 디렉터가 첫 장면을 직접 여는 도입 나레이션을 생성하게 한다.
@@ -288,6 +289,7 @@ public class StoryDirectorPromptAssemblerV2 {
             java.util.Objects.requireNonNullElse(PersonaLensPromptBlock.build(room.getPersonaStatsJson()), "")));
         f.add(text("v2.principles", GROUP_STATIC, SECTION_SEP, true, vars));
         f.add(text("v2.principles_secret", GROUP_STATIC, SECTION_SEP, effectiveSecretMode, vars));
+        f.add(text("v2.minor_rule", GROUP_STATIC, SECTION_SEP, true, vars));
         f.add(slot("v2.output_format", GROUP_STATIC, SECTION_SEP, buildSection10Output(effectiveSecretMode)));
 
         // ═══ M2 = DYNAMIC PART (매 턴 변동) ═══

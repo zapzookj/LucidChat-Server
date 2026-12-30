@@ -49,6 +49,11 @@ public class UgcReviewRevertService {
      * @return 실제로 되돌린 캐릭터 수
      */
     public int revertLinkedPublicCharacters(Long worldId, String reason) {
+        // 시크릿 승인은 세계관 글까지 보고 내준 것이다. 비공개 캐릭터도 해당한다.
+        for (Character c : characterRepository.findByUgcWorldIdAndSecretEligibleTrue(worldId)) {
+            c.reopenSecretReview();
+            characterRepository.save(c);
+        }
         List<Character> published =
             characterRepository.findByUgcWorldIdAndVisibility(worldId, CharacterVisibility.PUBLIC);
         int reverted = 0;

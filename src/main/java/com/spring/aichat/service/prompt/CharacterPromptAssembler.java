@@ -201,6 +201,7 @@ public class CharacterPromptAssembler {
             - **Default:** Normal conversation = +1.
             - **Decrease:** Only if explicitly violent, hateful, or deeply disrespectful.
             """);
+        t.put("v1.minor_rule", MinorRule.BLOCK);
         t.put("v1.illust_trigger", """
         # 🎨 Illustration Trigger System
         Output `"generate_illustration"` (boolean) in your JSON.
@@ -437,6 +438,8 @@ public class CharacterPromptAssembler {
 
         // ── [Phase 5.5-Sep] 시크릿 모드: 수위 해제 블록 ──
         f.add(text("v1.secret_mode", GROUP_STATIC, "\n", effectiveSecretMode, vars));
+        // 시크릿 블록 바로 뒤 — 수위 해제보다 나중에 읽히게 한다
+        f.add(text("v1.minor_rule", GROUP_STATIC, "\n", true, vars));
 
         // ── [스토리 전용] 추가 블록들 ──
         f.add(slot("v1.scene_direction", GROUP_STATIC, "",

@@ -183,8 +183,14 @@ public class UgcPromptAssembler {
     }
 
     public String goldenShotNegative(StructuredConcept concept, boolean male) {
-        return concept.illustrationPrompt() != null ? concept.illustrationPrompt().negativePrompt() : "";
+        String negative = concept.illustrationPrompt() != null ? concept.illustrationPrompt().negativePrompt() : "";
+        // 미성년 캐릭터의 그림은 성적으로 나오지 않게 한다 — 태그를 쓰는 LLM의 판단과 별개로 항상 붙인다
+        Integer age = concept.character() == null ? null : concept.character().age();
+        if (age == null || age >= UgcModerationService.MIN_CHARACTER_AGE) return negative;
+        return negative == null || negative.isBlank() ? MINOR_NEGATIVE : negative + ", " + MINOR_NEGATIVE;
     }
+
+    static final String MINOR_NEGATIVE = "nsfw, explicit, nude, nipples, underwear, cleavage, sexually suggestive";
 
     /**
      * WF-2 = 프리픽스 + 성별 앵커 + 외형 태그 + 성격·무드 태그 + 자세 고정 태그 + 감정 태그 + 배경 지시.
@@ -350,6 +356,11 @@ public class UgcPromptAssembler {
 
     public String qwenNegative() {
         return QWEN_NEGATIVE;
+    }
+
+    /** 스탠딩·표정 편집에도 원화와 같은 선을 붙인다. */
+    static String forCharacterAge(String prompt, StructuredConcept concept) {
+        return ReferencePrompts.forAge(prompt, concept == null || concept.character() == null ? null : concept.character().age());
     }
 
     public String gptExpressionPrompt(com.spring.aichat.dto.ugc.CharacterExpression entry) {

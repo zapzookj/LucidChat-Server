@@ -11,7 +11,6 @@ import com.spring.aichat.exception.BusinessException;
 import com.spring.aichat.exception.ErrorCode;
 import com.spring.aichat.exception.NotFoundException;
 import com.spring.aichat.security.PromptInjectionGuard;
-import com.spring.aichat.service.ugc.UgcModerationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,7 @@ import java.util.List;
  * 구독 해지로 상한을 초과 보유하게 되면 기존 카드는 보존(로드·삭제 가능), 신규 저장만 차단.
  *
  * <p>렌즈 배분은 전 유저 공통 축당 0~10·총점 25(스탯 무료 — docs/14 #4 BM 확정).
- * 본문은 하드 키워드 게이트만(채팅 주입 시 sanitizePersona가 인젝션 방어 — 기존 배관).
+ * 본문은 검사하지 않는다(채팅 주입 시 sanitizePersona가 인젝션 방어 — 기존 배관).
  */
 @Slf4j
 @Service
@@ -42,7 +41,6 @@ public class UserPersonaService {
 
     private final UserPersonaRepository personaRepository;
     private final UserRepository userRepository;
-    private final UgcModerationService moderationService;
 
     public record ProfilePayload(String name, Integer age, String gender, String personaText,
                                  Integer allure, Integer friendliness, Integer trust,
@@ -114,6 +112,12 @@ public class UserPersonaService {
         return personaRepository.findByUserIdAndProfileTrue(userId)
             .map(UserPersona::isAdultPersona)
             .orElse(false);
+    }
+
+    /** 프로필이 미성년이라고 밝혀져 있는가 — 나이 미설정은 여기서 미성년이 아니다. */
+    @Transactional(readOnly = true)
+    public boolean isProfileMinor(Long userId) {
+        return personaRepository.findByUserIdAndProfileTrue(userId).map(UserPersona::isMinorPersona).orElse(false);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -237,10 +241,6 @@ public class UserPersonaService {
         String text = p.personaText() == null ? "" : p.personaText().trim();
         if (text.length() > TEXT_MAX) {
             throw new BadRequestException("소개는 %d자 이내로 입력해 주세요.".formatted(TEXT_MAX));
-        }
-        moderationService.assertRawConceptAllowed(name);
-        if (!text.isEmpty()) {
-            moderationService.assertRawConceptAllowed(text);
         }
 
         CharacterGender gender = CharacterGender.fromStringOrNull(p.gender());

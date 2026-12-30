@@ -35,8 +35,6 @@ import java.util.stream.Stream;
 public class NovelCastingService {
 
     static final int MAX_CAST = 15;
-    /** 이야기에는 성인 인물만 나온다(프롬프트의 전제와 같게). 나이가 비어 있으면 원래 서비스 기준을 따른다. */
-    static final int ADULT = 19;
 
     private final WorldRepository worlds;
     private final WorldLocationRepository locations;
@@ -71,7 +69,7 @@ public class NovelCastingService {
     }
 
     private static List<Character> playable(List<Character> l, Long userId) {
-        return l.stream().filter(c -> c.isAccessibleBy(userId) && (c.getAge() == null || c.getAge() >= ADULT)).toList();
+        return l.stream().filter(c -> c.isAccessibleBy(userId)).toList();
     }
 
     private static List<Pick> cast(List<Character> l) {
@@ -108,14 +106,14 @@ public class NovelCastingService {
         List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants, parts == null ? null : parts.get(c.getId()))).toList();
         String name = first(me.name(), u.getNickname());
         if (cast.stream().anyMatch(c -> NovelScript.names(c.name(), null).contains(name))) throw new BusinessException(ErrorCode.BAD_REQUEST, "주인공과 이름이 같은 인물이 있어요. 주인공의 이름을 바꾸거나 그 인물을 빼 주세요.");
-        return new Setup(line, blurb, "", world, new Me(name, first(me.role(), "이 세계에 막 발을 들인 사람"), me.brief(), me.want(), true, me.minor()), cast, places, List.of(), null, null);
+        return new Setup(line, blurb, "", world, new Me(name, first(me.role(), "이 세계에 막 발을 들인 사람"), me.brief(), me.want(), true), cast, places, List.of(), null, null);
     }
 
     private static Cast cast(Character c, List<Want> wants, String part) {
         String key = "c" + c.getId();
         String want = wants == null ? null : wants.stream().filter(w -> key.equals(w.who())).map(Want::want).findFirst().orElse(null);
         return new Cast(key, c.getName(), c.getName().substring(0, 1), cut(first(c.getRole(), c.getTagline()), 60),
-            c.getAge() == null ? "성인" : c.getAge() + "세", cut(join(c.getAppearance(), c.getClothing()), 500),
+            c.getAge() == null ? "" : c.getAge() + "세", cut(join(c.getAppearance(), c.getClothing()), 500),
             cut(join(c.getPersonality(), c.getCoreValues(), c.getFlaws()), 1200), cut(join(c.getTone(), c.getSpeechQuirks()), 700),
             c.getOocExample() == null ? List.of() : List.of(cut(c.getOocExample(), 400)), cut(first(want, c.getTagline()), 200),
             cut(c.getBackstory(), 1000), "", cut(first(c.getTagline(), c.getRole()), 40), c.getId(), c.getSlug(),

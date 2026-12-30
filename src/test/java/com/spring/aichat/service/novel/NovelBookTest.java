@@ -23,7 +23,7 @@ class NovelBookTest {
             List.of(new News("거리", no + " 소식")), List.of(new Status("a", no + " 뒤 가"), new Status("b", "늘 그대로")), List.of());
     }
 
-    static final Setup SETUP = new Setup("", "", "", new World("", "", "세계", "", List.of()), new Me("나", "", "", null, null, null),
+    static final Setup SETUP = new Setup("", "", "", new World("", "", "세계", "", List.of()), new Me("나", "", "", null, null),
         List.of(cast("a", "가람"), cast("b", "나래")), List.of(new Place("p", "광장", "", Map.of(), null, null)), List.of(), null, null);
     static final Plan PLAN = new Plan("t", "s", List.of(ch(1), ch(2), ch(3), ch(4)), null);
 
@@ -31,7 +31,7 @@ class NovelBookTest {
         return new Rec((long) c, false, c, key, "a", true, new Result("내가 바꿨다", "", moved, List.of(new Status("a", "내가 바꾼 가")), List.of("약속"), ""), null);
     }
 
-    static Role who(String key, String name, String weight) { return new Role(key, name, "떠돌이", "", weight, "", null); }
+    static Role who(String key, String name, String weight) { return new Role(key, name, "떠돌이", "", weight, ""); }
 
     static Rec by(int c, Role r, boolean moved) {
         Rec x = rec(c, "c" + c + "e1", moved);
@@ -217,13 +217,13 @@ class NovelBookTest {
         assertEquals("LEAD", om.readValue("{\"parts\":{\"12\":\"LEAD\"}}", com.spring.aichat.dto.novel.NovelDtos.MakeRequest.class).parts().get(12L));
     }
 
-    static Setup hero(Boolean minor) {
-        return new Setup("", "", "", SETUP.world(), new Me("하린", "쫓겨난 약사", "스승의 약방을 잃었다.", "약방을 되찾는다", true, minor), SETUP.cast(), SETUP.places(), List.of(), null, null);
+    static Setup hero() {
+        return new Setup("", "", "", SETUP.world(), new Me("하린", "쫓겨난 약사", "스승의 약방을 잃었다.", "약방을 되찾는다", true), SETUP.cast(), SETUP.places(), List.of(), null, null);
     }
 
     @Test
     void 주인공_이야기는_주인공을_중심으로_짠다() throws Exception {
-        Setup s = hero(false).tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
+        Setup s = hero().tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
         for (String t : List.of(NovelPrompts.pitchUser(s), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20)))
             assertTrue(t.contains("# 주인공 — 플레이어가 맡는 사람\n하린 — 쫓겨난 약사") && t.contains("약방을 되찾는다") && t.contains("처음에 하린와(과)의 사이: 약방 문서를 맡아 둔 사람") && t.contains("처음 만나는 사이"));
         for (String t : List.of(NovelPrompts.outlineSystem(), NovelPrompts.partSystem(), NovelPrompts.flowSystem(s)))
@@ -240,7 +240,7 @@ class NovelBookTest {
 
     @Test
     void 주인공으로_들어가면_아는_사이고_다른_사람으로_들어가면_주인공은_자리에_없다() {
-        Setup s = hero(false).tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
+        Setup s = hero().tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
         Role me = Role.of(s.me()), other = who("p:도윤", "도윤", Role.SUB);
         Episode e = PLAN.chapters().get(0).episodes().get(0);
         NovelBook k = new NovelBook(s, PLAN, null, List.of(by(1, other, true)), 2);
@@ -255,10 +255,6 @@ class NovelBookTest {
         assertFalse(flow.contains("원래 이야기의 주인공이 누구든"), "주인공에게까지 '남의 이야기에 들어온 사람'이라고 하지 않는다");
         assertTrue(NovelPrompts.judgeUser(k, by(1, me, false), e, "").contains("약방 문서를 맡아 둔 사람") && !NovelPrompts.judgeUser(k, by(1, other, false), e, "").contains("약방 문서를 맡아 둔 사람"));
         assertTrue(NovelPrompts.ideaSystem().contains("독자의 몫이다"), "줄거리 단계부터 주인공의 행동을 정하지 않는다");
-        for (String t : List.of("여성. 17세 여고생이다.", "남성. 17살, 학생", "17세 여고생이다.")) assertTrue(NovelService.youngHero(25, t, ""), t);
-        assertTrue(NovelService.youngHero(17, "약사", "") && NovelService.youngHero(null, "약사", "열일곱 살 견습생"));
-        assertFalse(NovelService.youngHero(25, "남성. 재벌 3세.", "") || NovelService.youngHero(null, "여성. 떠돌이 약사", "빚진 약사"));
-        assertTrue(Role.of(hero(true).me()).underage() && NovelPrompts.outlineUser(hero(true), 20).contains("미성년자다"), "페르소나의 나이가 주인공까지 이어진다");
     }
 
     @Test
@@ -311,36 +307,24 @@ class NovelBookTest {
     }
 
     @Test
-    void 나이_칸이_없는_소개에서_어린_사람을_가려낸다() {
-        for (String t : List.of("열일곱 살 학생", "17세 견습생", "마을의 여고생", "열 살 꼬마", "17세의 견습 마법사", "17살 아이돌 연습생", "백작가의 17살 아들", "17세 에스퍼")) assertTrue(NovelService.young(t), t);
-        for (String t : List.of("스물다섯 살 약사", "25세 용병", "중학생들을 가르치는 교사", "열일곱 살 때 집을 나온 검사", "500살 마녀", "고등학생 딸을 둔 아버지", "17살 동생을 찾는 용병", "고3 담임 교사", "중2병이 심한 화가",
-            "어린이집 교사", "1세대 헌터", "15세기 기사", "재벌 3세", "이야기의 끝을 정하는 자")) assertFalse(NovelService.young(t), t);
-    }
-
-    @Test
-    void 나이가_성인인_페르소나는_소개에_스친_낱말로_미성년이_되지_않는다() {
-        for (String t : List.of("17세 여고생이다.", "평범한 고등학생이다. 검을 든다", "나는 열일곱 살 소녀", "17살, 학생")) assertTrue(NovelService.saysYoung(t), t);
-        for (String t : List.of("재벌 3세.", "3세 경영인", "루이 14세", "재일교포 2세이다.", "고등학생인 딸을 둔 아버지", "17살인 동생을 찾는 용병", "딸(7살)을 혼자 키우는 요리사", "열 살 소녀를 구한 기사", "여동생은 열 살이다.",
-            "중학생, 고등학생을 가르치는 과외 교사", "15살, 부모를 잃었다. 지금은 스물셋.", "어린이집 교사", "고3 담임", "스물다섯 살이다", "118세 엘프.", "")) assertFalse(NovelService.saysYoung(t), t);
-    }
-
-    @Test
-    void 미성년_페르소나는_들어가되_어른과의_연애만_막는다() {
-        Role kid = new Role(Role.key("하린", true), "하린", "견습 기사", "17세, 여성.", Role.MAIN, "", true), grown = who("p:하린", "하린", Role.MAIN);
+    void 나이로_갈리는_지시는_없고_성적인_선만_모두에게_같다() {
+        Role kid = new Role(Role.key("하린"), "하린", "견습 기사", "17세. 여성.", Role.MAIN, "");
         Episode e = PLAN.chapters().get(0).episodes().get(0);
         NovelBook k = new NovelBook(SETUP, PLAN, null, List.of(), 1);
-        for (Role r : List.of(kid, grown)) {
-            String sys = NovelPrompts.sceneSystem(SETUP, r), ctx = NovelPrompts.sceneContext(k, by(1, r, false), e, null, SETUP.places().get(0), "day", null);
-            assertEquals(r == kid, sys.contains("미성년"), "성인 페르소나의 지시문은 그대로다");
-            assertEquals(r == kid, ctx.trim().endsWith("나이 이야기를 되풀이하지 않는다."));
-            assertEquals(r == kid, NovelPrompts.judgeSystem(r, false).contains("미성년"));
-            assertEquals(r == kid, NovelPrompts.hintSystem(r).contains("미성년"));
-        }
-        assertFalse(kid.same(grown), "나이를 고쳐도 어른으로 쌓은 사이를 물려받지 않는다");
-        assertTrue(new NovelBook(SETUP, PLAN, null, List.of(by(1, kid, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"), "다른 사람으로 들어와도 하린이 미성년인 것은 안다");
-        assertFalse(new NovelBook(SETUP, PLAN, null, List.of(by(1, grown, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"));
-        assertTrue(Role.of(new Me("하린", "열일곱 살 견습생", "", null, null, null)).underage());
-        assertFalse(Role.of(new Me("하린", "떠돌이 약사", "", null, null, null)).underage());
+        String sys = NovelPrompts.sceneSystem(SETUP, kid), ctx = NovelPrompts.sceneContext(k, by(1, kid, false), e, null, SETUP.places().get(0), "day", null);
+        String line = com.spring.aichat.service.prompt.MinorRule.TEXT;
+        assertTrue(sys.contains(line) && NovelPrompts.ideaSystem().contains(line) && NovelPrompts.hintSystem().contains(line));
+        assertTrue(sys.contains("성적인 장면은 쓰지 않는다"));
+        for (String t : List.of(sys, ctx, NovelPrompts.judgeSystem(kid, false), NovelPrompts.hintSystem(), NovelPrompts.ideaSystem()))
+            for (String gone : List.of("모두 성인", "미성년자다", "연인", "눈길, 말, 거리로만")) assertFalse(t.contains(gone), gone);
+    }
+
+    @Test
+    void 예전에_미성년으로_저장된_사람도_같은_사람으로_이어진다() throws Exception {
+        var om = new com.fasterxml.jackson.databind.ObjectMapper();
+        Role old = om.readValue("{\"key\":\"p:하린|minor\",\"name\":\"하린\",\"weight\":\"MAIN\",\"minor\":true}", Role.class);
+        assertTrue(old.same(who("p:하린", "하린", Role.MAIN)));
+        assertEquals("하린", om.readValue("{\"name\":\"하린\",\"hero\":true,\"minor\":true}", Me.class).name());
     }
 
     @Test
@@ -349,7 +333,7 @@ class NovelBookTest {
         Role r = who("c:a", "가람", Role.MAIN);
         String j = om.writeValueAsString(r);
         assertEquals(r, om.readValue(j, Role.class));
-        assertEquals(java.util.Set.of("key", "name", "role", "brief", "weight", "reason", "minor"), om.readValue(j, Map.class).keySet());
+        assertEquals(java.util.Set.of("key", "name", "role", "brief", "weight", "reason"), om.readValue(j, Map.class).keySet());
         assertNull(om.readValue("{\"sum\":\"s\",\"moved\":true}", Result.class).left(), "옛 장면의 결과도 읽힌다");
     }
 

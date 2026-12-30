@@ -215,10 +215,7 @@ public class ChatStreamServiceV2 {
                 }
             }
             // [에픽 A] UGC 월드 방(world==null)은 시크릿 불허 확정 — null 가드 겸 정책
-            boolean isSecretCheck = roomForCheck.isSecretModeActive()
-                && roomForCheck.getWorld() != null
-                && roomForCheck.getWorld().isSecretAllowed()
-                && secretModeService.canAccessSecretMode(roomForCheck.getUser());
+            boolean isSecretCheck = resolveSecretMode(roomForCheck);
 
             if (!userMessage.isBlank()) {
                 ContentModerationService.ModerationVerdict verdict =
@@ -1453,7 +1450,7 @@ public class ChatStreamServiceV2 {
         // [에픽 A] UGC 월드 방(world==null)은 시크릿 불허 확정 — 게이트 소실 방지 널가드 겸 정책
         if (room.getWorld() == null) return false;
         if (!room.getWorld().isSecretAllowed()) return false;
-        return secretModeService.canAccessSecretMode(room.getUser());
+        return secretModeService.canAccessStorySecret(room.getUser(), room.getId());
     }
 
     /**
