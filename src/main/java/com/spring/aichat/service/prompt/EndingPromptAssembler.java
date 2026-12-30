@@ -29,9 +29,9 @@ public class EndingPromptAssembler {
         boolean isSecretMode
     ) {
         if (endingType == EndingType.HAPPY) {
-            return buildHappyEndingPrompt(character, userNickname, affection, relationStatus, longTermMemory, isSecretMode);
+            return buildHappyEndingPrompt(character, userNickname, affection, relationStatus, longTermMemory, isSecretMode) + "\n" + MinorRule.block(character.getName(), character.getAge());
         } else {
-            return buildBadEndingPrompt(character, userNickname, affection, relationStatus, longTermMemory);
+            return buildBadEndingPrompt(character, userNickname, affection, relationStatus, longTermMemory) + "\n" + MinorRule.block(character.getName(), character.getAge());
         }
     }
 

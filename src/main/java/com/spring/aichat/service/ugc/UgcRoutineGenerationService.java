@@ -13,7 +13,7 @@ import com.spring.aichat.domain.character.CharacterRoutineRepository;
 import com.spring.aichat.domain.enums.DayPart;
 import com.spring.aichat.domain.ugc.UgcWorldLocationRepository;
 import com.spring.aichat.domain.world.WorldLocationRepository;
-import com.spring.aichat.external.OpenRouterClient;
+import com.spring.aichat.external.HeavyJsonClient;
 import com.spring.aichat.service.util.LlmOutputParser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,7 +65,7 @@ public class UgcRoutineGenerationService {
     private final CharacterRoutineRepository routineRepository;
     private final WorldLocationRepository worldLocationRepository;
     private final UgcWorldLocationRepository ugcWorldLocationRepository;
-    private final OpenRouterClient openRouterClient;
+    private final HeavyJsonClient heavyJsonClient;
     private final UgcPipelineProperties ugcProps;
     private final OpenAiProperties openAiProps;
     private final ObjectMapper objectMapper;
@@ -138,7 +138,7 @@ public class UgcRoutineGenerationService {
             locations.forEach((k, v) -> sb.append("- ").append(k).append(": ").append(v).append('\n'));
 
             String model = ugcProps.stage0ModelOrNull() != null ? ugcProps.stage0ModelOrNull() : openAiProps.model();
-            String raw = openRouterClient.completeJson(model, SYSTEM_PROMPT, sb.toString(), 4096, 0.7);
+            String raw = heavyJsonClient.completeJson(model, SYSTEM_PROMPT, sb.toString(), 4096, 0.7);
             RoutineEnvelope parsed = objectMapper.readValue(LlmOutputParser.extractJson(raw), RoutineEnvelope.class);
 
             // [실존 검증] 연결 월드의 실제 키만 통과 + (time, key) 중복 제거 — 유령 장소 루틴 차단

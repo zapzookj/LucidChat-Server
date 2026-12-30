@@ -10,7 +10,7 @@ import java.util.Map;
  * [docs/56 §10] 그림 방식 GPT Image 2.5 프롬프트 — PoC(docs/56 §3·§5) 검증 문구 기반.
  *
  * <p>유저 자유 입력(직접 입력 복장·기타 요청)은 따옴표로 감싼 '요청 데이터'로만 넣는다(지시문 승격 금지).
- * 호출측이 시작·리롤·고치기 전에 하드 키워드 게이트를 통과시킨다.
+ * 미성년 캐릭터면 ReferenceGoldenService가 이 문구를 따로 판정한다.
  */
 public final class ReferencePrompts {
     private ReferencePrompts() {}
@@ -33,6 +33,18 @@ public final class ReferencePrompts {
         (leave out any held weapon or prop), soft simple light background.
         Single character only. No text, no logo, no watermark, no border.
         """;
+
+    /** 미성년 캐릭터의 그림에만 붙는다 — 유저가 적은 변경보다 앞선다. */
+    static String forAge(String prompt, Integer age) {
+        return age == null || age >= UgcModerationService.MIN_CHARACTER_AGE ? prompt : prompt.stripTrailing() + MINOR_LINE;
+    }
+    /** 미성년이면 몸매 조정은 뺀다. */
+    static UgcDtos.ReferenceAdjustments forAge(UgcDtos.ReferenceAdjustments a, Integer age) {
+        return a == null || age == null || age >= UgcModerationService.MIN_CHARACTER_AGE ? a
+            : new UgcDtos.ReferenceAdjustments(a.outfit(), a.outfitText(), "keep", "keep", a.extra());
+    }
+    static final String MINOR_LINE = "\nThis character is a minor. Keep the picture entirely non-sexual: modest clothes, no exposure, "
+        + "no emphasis on the body, no suggestive pose. This overrides any change requested above.";
 
     /** 올린 그림 → 원화 (시작·다시 뽑기 공용). */
     public static String golden(UgcDtos.ReferenceAdjustments a) {
@@ -76,7 +88,7 @@ public final class ReferencePrompts {
         return String.join(", ", p);
     }
 
-    /** 유저 입력 원문(하드 키워드 게이트 대상) — 직접 입력 복장 + 기타 요청. */
+    /** 유저 입력 원문 — 직접 입력 복장 + 기타 요청. */
     public static String userText(UgcDtos.ReferenceAdjustments a) {
         if (a == null) return "";
         return ((isCustomOutfit(a) ? a.outfitText().strip() : "") + " " + (a.extra() == null ? "" : a.extra().strip())).strip();

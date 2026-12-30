@@ -14,6 +14,7 @@ import com.spring.aichat.service.audit.AuditLogService;
 import com.spring.aichat.service.llmroute.LlmRouteConfig.Step;
 import com.spring.aichat.service.llmroute.LlmRouteValidator.Issue;
 import com.spring.aichat.service.promptlab.PromptLabAdminService;
+import com.spring.aichat.service.promptlab.PromptLabCatalog;
 import com.spring.aichat.service.promptlab.PromptLabConfig.EffectiveSlot;
 import com.spring.aichat.service.promptlab.PromptLabRuntime;
 import com.spring.aichat.service.promptlab.SlotCodeDefaults;
@@ -52,7 +53,7 @@ public class LlmRouteAdminService {
     /** 화면 자동완성용 추천 모델 — 고정 목록이 아니다(직접 입력 가능). 2026-12-15 AI Studio models.list·운영 설정 기준. */
     private static final Map<String, List<String>> SUGGESTED = Map.of(
         LlmRouteConfig.CLAUDE, List.of("claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"),
-        LlmRouteConfig.GOOGLE, List.of("gemini-3-flash-preview", "gemini-3.1-pro-preview", "gemini-3.8-flash",
+        LlmRouteConfig.GOOGLE, List.of("gemini-helium", "gemini-4-neon", "gemini-3-flash-preview", "gemini-3.1-pro-preview", "gemini-3.8-flash",
             "gemini-3.6-flash", "gemini-3.5-flash-lite"),
         LlmRouteConfig.OPENROUTER, List.of("google/gemini-3-flash-preview", "google/gemini-3.1-pro-preview",
             "google/gemini-3.8-flash"));
@@ -130,7 +131,7 @@ public class LlmRouteAdminService {
         out.put("dropped", st.dropped());
         out.put("publisher", labAdmin.isPublisher(username));
         out.put("providers", providers);
-        out.put("thinkingLevels", List.of("minimal", "low", "medium", "high"));
+        out.put("thinkingLevels", List.of("minimal", "low", "medium", "high", "xhigh"));
         out.put("points", points);
         out.put("statsSince", stats.startedAt());
         out.put("googleCooldowns", google.cooldownStatus());
@@ -140,6 +141,8 @@ public class LlmRouteAdminService {
     /** 설정이 비었을 때 이 호출 지점이 타는 경로 — 프롬프트 실험실 라이브 칸 설정까지 반영한 실효값. */
     private List<Map<String, Object>> codePath(LlmRouteCatalog.Point p) {
         List<Map<String, Object>> out = new ArrayList<>();
+        Step first = runtime.defaultFirst(p.secret(), PromptLabCatalog.BOOST.equals(p.slot()));
+        if (first != null) out.add(Map.of("provider", first.provider(), "model", first.model()));
         try {
             Map<String, EffectiveSlot> d = codeDefaults.forMode(p.mode());
             EffectiveSlot eff = d.get(p.slot());

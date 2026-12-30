@@ -316,7 +316,7 @@ public class SceneRequestService {
             // [에픽 A] UGC 월드 방(world==null)은 시크릿 불허 확정 — sfw 강제 유지
             return room.getWorld() != null
                 && room.getWorld().isSecretAllowed()
-                && secretModeService.canAccessSecretMode(room.getUser());
+                && secretModeService.canAccessStorySecret(room.getUser(), room.getId());
         }
         return room.getCharacter() != null
             && secretModeService.canAccessSecretMode(room.getUser(), room.getCharacter().getId());

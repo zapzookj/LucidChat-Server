@@ -82,7 +82,7 @@ public final class LlmRouteValidator {
                             out.add(new Issue(key, rank, "MODEL_PROVIDER_MISMATCH",
                                 rank + "순위: AI Studio 직결 모델 이름에는 '/'가 없습니다(예: gemini-3-flash-preview)"));
                         if (s.thinking() != null && !GoogleAiClient.THINKING_LEVELS.contains(s.thinking()))
-                            out.add(new Issue(key, rank, "THINKING_LEVEL", rank + "순위: 사고 수준은 minimal·low·medium·high 중 하나입니다"));
+                            out.add(new Issue(key, rank, "THINKING_LEVEL", rank + "순위: 사고 수준은 minimal·low·medium·high·xhigh 중 하나입니다"));
                     }
                     case LlmRouteConfig.OPENROUTER -> {
                         if (!model.contains("/"))

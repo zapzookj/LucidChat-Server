@@ -53,6 +53,9 @@ public interface ChatRoomHeroineRepository extends JpaRepository<ChatRoomHeroine
 
     long countByChatRoom_Id(Long chatRoomId);
 
+    /** 이 방에 나이가 age보다 어린 히로인이 있는가(나이 미기재는 세지 않는다). */
+    boolean existsByChatRoom_IdAndCharacter_AgeLessThan(Long chatRoomId, int age);
+
     /**
      * [Chunk D / Lobby N+1 방지] 여러 방의 히로인 수를 단일 쿼리로 일괄 조회.
      *

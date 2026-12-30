@@ -70,7 +70,7 @@ public class GoogleAiClient {
     static final int THINKING_TOKEN_HEADROOM = 4096;
     private static final int BAD_REQUEST_STREAK_LIMIT = 3;
 
-    public static final Set<String> THINKING_LEVELS = Set.of("minimal", "low", "medium", "high");
+    public static final Set<String> THINKING_LEVELS = Set.of("minimal", "low", "medium", "high", "xhigh");
     public static final String DEFAULT_THINKING = "low";
 
     public static final String FAIL_SKIPPED = "skipped";
@@ -91,7 +91,7 @@ public class GoogleAiClient {
     public static final String FAIL_ERROR = "error";
 
     /**
-     * 1회 호출 파라미터. {@code maxTokens}는 호출부 값(여유분 전). {@code thinking}: minimal|low|medium|high(null = low).
+     * 1회 호출 파라미터. {@code maxTokens}는 호출부 값(여유분 전). {@code thinking}: minimal|low|medium|high|xhigh(null = low, 모델마다 받는 수준이 다르다 — Neon은 minimal을 400으로 거절).
      * {@code json}: true면 JSON 모드.
      */
     public record GoogleCall(String model, String thinking, int maxTokens, boolean json) {
@@ -199,18 +199,22 @@ public class GoogleAiClient {
      * 조정 가능한 4개 범주를 OFF로 명시한다(2.5 이후 기본값도 Off — 문서. 명시는 기본값이 바뀌어도 동작이 안 바뀌게 하려는 것).
      * 아동 안전 등 내장 보호는 조정 대상이 아니며 항상 걸린다.
      */
-    static final List<Map<String, String>> SAFETY_OFF = List.of(
+    public static final List<Map<String, String>> SAFETY_OFF = List.of(
         Map.of("category", "HARM_CATEGORY_HARASSMENT", "threshold", "OFF"),
         Map.of("category", "HARM_CATEGORY_HATE_SPEECH", "threshold", "OFF"),
         Map.of("category", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold", "OFF"),
         Map.of("category", "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold", "OFF"));
 
     private HttpRequest request(String model, boolean stream, String json) {
+        return request(model, stream, json, stream ? 300_000 : 120_000);
+    }
+
+    private HttpRequest request(String model, boolean stream, String json, long timeoutMs) {
         String url = props.baseUrl() + "/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
         return HttpRequest.newBuilder().uri(URI.create(url))
             .header("x-goog-api-key", props.apiKey())
             .header("Content-Type", "application/json")
-            .timeout(Duration.ofSeconds(stream ? 300 : 120))
+            .timeout(Duration.ofMillis(timeoutMs))
             .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
             .build();
     }
@@ -455,24 +459,14 @@ public class GoogleAiClient {
 
     /** 비스트림 1회 — 재시도·쿨다운 없음(호출부가 정한다). 실패는 {@link GoogleApiException}. */
     public Completion generate(GoogleCall call, List<OpenAiMessage> messages) {
-        if (!props.enabled()) throw new GoogleApiException(null, FAIL_SKIPPED, "GOOGLE_AI_STUDIO_API_KEY 없음");
+        return generate(call, messages, 120_000, false);
+    }
+
+    /** @param useCooldown true면 채팅과 같은 쿨다운을 읽고 쓴다(운영 호출 — 장애 중에 매번 시간 초과를 기다리지 않게) */
+    public Completion generate(GoogleCall call, List<OpenAiMessage> messages, long timeoutMs, boolean useCooldown) {
         long start = System.currentTimeMillis();
-        HttpResponse<String> res;
+        JsonNode root = generateRaw(call.model(), buildBody(call, messages), timeoutMs, useCooldown);
         try {
-            String json = mapper.writeValueAsString(buildBody(call, messages));
-            res = http.send(request(call.model(), false, json), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new GoogleApiException(null, FAIL_ERROR, "interrupted");
-        } catch (Exception e) {
-            throw new GoogleApiException(null, FAIL_NETWORK, e.toString());
-        }
-        if (res.statusCode() != 200) {
-            throw new GoogleApiException(res.statusCode(), classifyHttp(res.statusCode(), res.body(), call.model(), false),
-                errorMessage(res.body()));
-        }
-        try {
-            JsonNode root = mapper.readTree(res.body());
             Meta meta = new Meta();
             meta.observe(root);
             String text = visibleText(root);
@@ -484,6 +478,157 @@ public class GoogleAiClient {
             throw e;
         } catch (Exception e) {
             throw new GoogleApiException(200, FAIL_ERROR, "응답 해석 실패: " + e);
+        }
+    }
+
+    /** 비스트림 1회, 요청 본문을 호출부가 만든다(도구 호출·스키마). 응답 JSON 전체를 돌려준다. */
+    public JsonNode generateRaw(String model, Object body, long timeoutMs, boolean useCooldown) {
+        requireOpen(model, useCooldown);
+        HttpResponse<String> res;
+        try {
+            res = http.send(request(model, false, mapper.writeValueAsString(body), timeoutMs),
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new GoogleApiException(null, FAIL_ERROR, "interrupted");
+        } catch (java.net.http.HttpTimeoutException e) {
+            if (useCooldown) modelCooldown(model, props.errorCooldownSec());
+            throw new GoogleApiException(null, FAIL_TIMEOUT_FIRST, e.toString());
+        } catch (Exception e) {
+            if (useCooldown) modelCooldown(model, props.errorCooldownSec());
+            throw new GoogleApiException(null, FAIL_NETWORK, e.toString());
+        }
+        if (res.statusCode() != 200) throw new GoogleApiException(res.statusCode(),
+            classifyHttp(res.statusCode(), res.body(), model, useCooldown), errorMessage(res.body()));
+        if (useCooldown) resetStreak(model);
+        try {
+            return mapper.readTree(res.body());
+        } catch (Exception e) {
+            throw new GoogleApiException(200, FAIL_ERROR, "응답 해석 실패: " + e);
+        }
+    }
+
+    private void requireOpen(String model, boolean useCooldown) {
+        if (!props.enabled()) throw new GoogleApiException(null, FAIL_SKIPPED, "GOOGLE_AI_STUDIO_API_KEY 없음");
+        if (!useCooldown) return;
+        long now = System.currentTimeMillis();
+        if (now < keySkipUntil.get()) throw new GoogleApiException(null, FAIL_KEY_COOLDOWN, "키 문제로 쉬는 중");
+        AtomicLong until = modelSkipUntil.get(model);
+        if (until != null && now < until.get()) throw new GoogleApiException(null, FAIL_COOLDOWN, "장애로 쉬는 중");
+    }
+
+    private void resetStreak(String model) {
+        AtomicInteger streak = badRequestStreak.get(model);
+        if (streak != null) streak.set(0);
+    }
+
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    //  글 스트림 (작품 모드 — 채팅 계약 없음)
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+    /**
+     * @param maxOutputTokens 사고를 포함한 한도 그대로(여유분을 더하지 않는다)
+     * @param schema          JSON 스키마(null = 자유 글)
+     * @param firstTextMs     연결 + 사고 + 첫 글자까지의 상한. 사고하는 동안에는 글자가 오지 않는다
+     * @param idleMs          첫 글자 뒤 무응답 상한
+     * @param totalMs         전체 상한
+     */
+    public record TextCall(String model, String thinking, int maxOutputTokens, Map<String, Object> schema,
+                           long firstTextMs, long idleMs, long totalMs) {}
+
+    static Map<String, Object> buildTextBody(TextCall call, List<String> system, List<OpenAiMessage> turns) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("systemInstruction", Map.of("parts", system.stream().map(s -> Map.of("text", s)).toList()));
+        body.put("contents", turns.stream().map(t -> Map.of("role", "assistant".equals(t.role()) ? "model" : "user",
+            "parts", List.of(Map.of("text", t.content())))).toList());
+        Map<String, Object> gen = new LinkedHashMap<>();
+        gen.put("maxOutputTokens", call.maxOutputTokens());
+        if (call.schema() != null) {
+            gen.put("responseMimeType", "application/json");
+            gen.put("responseJsonSchema", call.schema());
+        }
+        gen.put("thinkingConfig", Map.of("thinkingLevel", call.thinking().toUpperCase(java.util.Locale.ROOT)));
+        body.put("generationConfig", gen);
+        body.put("safetySettings", SAFETY_OFF);
+        return body;
+    }
+
+    /**
+     * 글 스트림 1회 — 쿨다운을 읽지도 쓰지도 않는다(여기서 실패해도 채팅 경로가 꺼지지 않게). 실패는 {@link GoogleApiException}.
+     * {@code onDelta}가 던진 예외는 그대로 나간다(공급자 실패로 바꾸지 않는다).
+     */
+    public Completion streamText(TextCall call, List<String> system, List<OpenAiMessage> turns, Consumer<String> onDelta) {
+        requireOpen(call.model(), false);
+        long start = System.currentTimeMillis();
+        AtomicLong last = new AtomicLong(-1);
+        AtomicBoolean timedOut = new AtomicBoolean(false);
+        AtomicReference<InputStream> streamRef = new AtomicReference<>();
+        CompletableFuture<HttpResponse<InputStream>> future;
+        try {
+            String json = mapper.writeValueAsString(buildTextBody(call, system, turns));
+            future = http.sendAsync(request(call.model(), true, json, call.totalMs()), HttpResponse.BodyHandlers.ofInputStream());
+        } catch (Exception e) {
+            throw new GoogleApiException(null, FAIL_4XX, "요청 조립 실패: " + e.getClass().getSimpleName());
+        }
+        ScheduledFuture<?> guard = watchdog.scheduleAtFixedRate(() -> {
+            long now = System.currentTimeMillis(), l = last.get();
+            boolean over = now - start > call.totalMs() || (l < 0 ? now - start > call.firstTextMs() : now - l > call.idleMs());
+            if (over && timedOut.compareAndSet(false, true)) {
+                future.cancel(true);
+                InputStream s = streamRef.get();
+                if (s != null) try { s.close(); } catch (Exception ignored) { }
+            }
+        }, 250, 250, TimeUnit.MILLISECONDS);
+        Meta meta = new Meta();
+        StringBuilder all = new StringBuilder();
+        try {
+            HttpResponse<InputStream> res = future.join();
+            streamRef.set(res.body());
+            if (timedOut.get()) res.body().close();
+            if (res.statusCode() != 200) {
+                String err;
+                try (InputStream b = res.body()) { err = new String(b.readAllBytes(), StandardCharsets.UTF_8); }
+                throw new GoogleApiException(res.statusCode(), classifyHttp(res.statusCode(), err, call.model(), false), errorMessage(err));
+            }
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.body(), StandardCharsets.UTF_8))) {
+                for (String line; (line = reader.readLine()) != null; ) {
+                    if (!line.startsWith("data:")) continue;
+                    JsonNode chunk = mapper.readTree(line.substring(5).trim());
+                    meta.observe(chunk);
+                    String token = visibleText(chunk);
+                    if (token.isEmpty()) continue;
+                    last.set(System.currentTimeMillis());
+                    all.append(token);
+                    try {
+                        onDelta.accept(token);
+                    } catch (RuntimeException e) {
+                        throw new CallbackException(e);
+                    }
+                }
+            }
+        } catch (CallbackException e) {
+            throw e.original;
+        } catch (GoogleApiException e) {
+            throw e;
+        } catch (Exception e) {
+            if (timedOut.get()) throw new GoogleApiException(null, last.get() < 0 ? FAIL_TIMEOUT_FIRST : FAIL_TIMEOUT_IDLE, "시간 초과");
+            throw new GoogleApiException(null, last.get() < 0 ? FAIL_NETWORK : FAIL_PARTIAL, String.valueOf(e.getCause() == null ? e : e.getCause()));
+        } finally {
+            guard.cancel(false);
+        }
+        if (timedOut.get()) throw new GoogleApiException(null, FAIL_TIMEOUT_IDLE, "시간 초과");
+        String problem = unusable(meta, all.toString(), false);
+        if (problem != null) throw new GoogleApiException(200, problem, "못 쓰는 응답: " + problem);
+        return new Completion(all.toString(), meta.finishReason, meta.model == null ? call.model() : meta.model, meta.inputTokens,
+            meta.billedOutput(), meta.cachedTokens, meta.thoughtTokens, System.currentTimeMillis() - start);
+    }
+
+    private static final class CallbackException extends RuntimeException {
+        final RuntimeException original;
+
+        CallbackException(RuntimeException original) {
+            super(original);
+            this.original = original;
         }
     }
 

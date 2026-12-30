@@ -37,7 +37,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class TheaterBatchGenerator {
 
-    private final OpenRouterClient openRouterClient;
+    private final com.spring.aichat.external.HeavyJsonClient heavyJsonClient;
     private final TheaterPromptAssembler promptAssembler;
     private final com.spring.aichat.service.prompt.fragment.PromptShadowComparator promptShadow;
     private final TheaterBatchCacheService batchCache;
@@ -247,7 +247,7 @@ public class TheaterBatchGenerator {
             generated = batchLab.generate(new com.spring.aichat.service.promptlab.TheaterBatchLab.Request(
                     room.getId(), state.getCurrentAct().getNumber(), state.getCurrentChapter(), state.getCurrentBatchId(),
                     boostOf(room), promptCtx, recentScenesMemory, systemPrompt, codeModel),
-                this::invokeLlm, out -> validateBatch(out, speaker, targetSize));
+                call -> invokeLlm(call, params.effectiveSecretMode() || room.isSecretModeActive()), out -> validateBatch(out, speaker, targetSize));
         } catch (com.spring.aichat.service.promptlab.TheaterBatchLab.ValidationFailed v) {
             throw v.original();
         } catch (Exception e) {
@@ -770,9 +770,9 @@ public class TheaterBatchGenerator {
      * 파싱 실패는 종전 문구 "배치 JSON 파싱 실패: …"의 {@code ParseFailed}(ExternalApiException 하위)로 던진다.
      */
     private com.spring.aichat.service.promptlab.TheaterBatchLab.Invocation invokeLlm(
-            com.spring.aichat.service.promptlab.TheaterBatchLab.Call call) {
-        OpenRouterClient.JsonCompletion completion = openRouterClient.completeJsonDetailed(
-            call.model(), call.system(), call.user(), call.maxTokens(), call.temperature());
+            com.spring.aichat.service.promptlab.TheaterBatchLab.Call call, boolean secret) {
+        OpenRouterClient.JsonCompletion completion = heavyJsonClient.completeJsonDetailed(
+            call.model(), call.system(), call.user(), call.maxTokens(), call.temperature(), secret);
         String responseText = completion.content();
 
         String cleanJson = extractJson(responseText);

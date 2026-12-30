@@ -64,6 +64,7 @@ public class SecretModeService {
     private final RedisCacheService cacheService;
     // [블록 B] 페르소나 나이 하드 게이트 — 활성 프로필 age 판정 소스
     private final com.spring.aichat.service.persona.UserPersonaService userPersonaService;
+    private final com.spring.aichat.domain.heroine.ChatRoomHeroineRepository heroineRepository;
 
     private static final String SECRET_PASS_PREFIX = "secret_pass:";
 
@@ -133,7 +134,7 @@ public class SecretModeService {
      *
      * <p>⚠ <b>적용 범위</b>: 이 함수는 V1 SANDBOX·엔딩·V1 씬일러 축만 덮는다.
      * V2 STORY 4곳(ChatStreamServiceV2:176·:1157 · StoryV2Service:847 · SceneRequestService:230)은
-     * 1-arg canAccessSecretMode + world.secretAllowed만 보고 캐릭터 자격을 조회하지 않는다(안건 9-A′ 미착수).
+     * {@link #canAccessStorySecret} + world.secretAllowed로 판정한다(히로인 나이는 보고, 캐릭터별 승인은 보지 않는다).
      */
     public boolean isCharacterSecretEligible(Long characterId) {
         return characterRepository.findById(characterId)
@@ -175,6 +176,20 @@ public class SecretModeService {
             return true;
         }
         return hasAnyActive24hPass(user.getId());
+    }
+
+    /** 스토리 방 — 유저 조건에 더해, 방의 히로인 가운데 미성년이 있으면 열지 않는다. */
+    public boolean canAccessStorySecret(User user, Long roomId) {
+        return canAccessSecretMode(user) && !hasMinorHeroine(roomId);
+    }
+
+    public boolean hasMinorHeroine(Long roomId) {
+        return heroineRepository.existsByChatRoom_IdAndCharacter_AgeLessThan(roomId, com.spring.aichat.service.ugc.UgcModerationService.MIN_CHARACTER_AGE);
+    }
+
+    /** 캐릭터나 유저 페르소나가 미성년인가. 나이를 적지 않은 쪽은 미성년으로 보지 않는다. */
+    public boolean involvesMinor(User user, Character character) {
+        return !isCharacterAgeAllowed(character) || userPersonaService.isProfileMinor(user.getId());
     }
 
     /** [블록 B] 페르소나 프로필 나이 19+ 여부 — 프로필 미존재·나이 미설정도 false(하드 게이트). */

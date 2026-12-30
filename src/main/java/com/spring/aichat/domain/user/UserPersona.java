@@ -119,6 +119,21 @@ public class UserPersona {
         return p;
     }
 
+    /** 프로필을 거치지 않고 바로 만드는 카드(이야기에 들어갈 때 새로 만드는 페르소나). 중립 렌즈. */
+    public static UserPersona createCard(Long userId, String name, Integer age, CharacterGender gender, String personaText) {
+        UserPersona card = createProfile(userId, name);
+        card.profile = false;
+        card.age = age;
+        card.gender = gender;
+        card.personaText = personaText;
+        return card;
+    }
+
+    /** 비어 있던 나이를 적는다. */
+    public void fillAge(int age) {
+        if (this.age == null) this.age = age;
+    }
+
     /** 카드 저장 — 프로필의 스냅샷 사본(세이브 슬롯). */
     public static UserPersona snapshotOf(UserPersona source) {
         UserPersona card = new UserPersona();
@@ -161,8 +176,20 @@ public class UserPersona {
 
     /** 시크릿 활성 게이트 — 나이 미설정(null)도 차단(하드 게이트, 우회 불가). */
     public boolean isAdultPersona() {
-        return age != null && age >= ADULT_AGE;
+        return age != null && !isMinorPersona();
     }
+
+    /** 나이 칸이 19세 미만이거나 소개가 스스로 미성년이라고 밝힌다. 시크릿에만 쓴다 — 일반 모드는 이것으로 막지 않는다. */
+    public boolean isMinorPersona() {
+        return (age != null && age < ADULT_AGE) || saysYoung(personaText);
+    }
+
+    private static final String STUDENT = "(?:여고생|남고생|여중생|남중생|고등학생|중학생|초등학생)", END = "\\s*(?:$|[.!?\\n]|이다|입니다|이에요|이야)";
+    private static final java.util.regex.Pattern SELF = java.util.regex.Pattern.compile("^(?:(?:나는|저는|난|전)\\s*)?(?:평범한\\s*)?(?:(?:만\\s*)?(?:(?:\\d|1[0-8])\\s*[세살]|열(?:한|두|세|네|다섯|여섯|일곱|여덟)?\\s*살)(?:의|,)?\\s*(?:"
+        + STUDENT + "|소년|소녀|학생)|" + STUDENT + ")" + END);
+
+    /** "17세 여고생이다"처럼 첫머리에서 잘라 말한 것만 본다. 재벌 3세, 고등학생 딸을 둔 아버지처럼 낱말만 스친 어른은 걸리지 않는다. */
+    static boolean saysYoung(String t) { return t != null && SELF.matcher(t.strip()).find(); }
 
     public CharacterGender getGenderOrDefault() {
         return gender != null ? gender : CharacterGender.MALE;

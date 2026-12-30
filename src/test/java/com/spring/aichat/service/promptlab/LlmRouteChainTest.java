@@ -95,6 +95,68 @@ class LlmRouteChainTest {
         }
     }
 
+    static LlmRouteRuntime googleFirst(String saved, GoogleAiClient g) {
+        LlmRouteRuntime rt = runtime(saved);
+        when(g.enabled()).thenReturn(true);
+        rt.setGoogleFirst(new com.spring.aichat.service.llmroute.GoogleFirst(
+            new com.spring.aichat.config.GoogleFirstProperties(true, true, null, null, "medium", null, null, null), g, true));
+        return rt;
+    }
+
+    /** [docs/74 §8] 저장된 순위가 없으면 Helium이 1순위 — 답하면 끝. 시크릿 칸은 부르지 않고, 저장된 순위가 있으면 그쪽이 이긴다. */
+    @Test
+    void googleFirst_answersNormalAndBoost_neverSecret() throws Exception {
+        try (LocalSseServer server = new LocalSseServer()) {
+            OpenAiProperties oprops = props(server.baseUrl());
+            ClaudeChatStreamClient claude = failingClaude(ClaudeChatStreamClient.FAIL_CREDIT);
+            GoogleAiClient g = google(GOOGLE_OK);
+            ChatModelChain chain = new ChatModelChain(claude, new OpenRouterStreamClient(oprops, MAPPER), new LlmCircuitBreaker(),
+                defaults(CLAUDE_PROD, oprops));
+            chain.routing(googleFirst(null, g), g, new LlmRouteStats());
+            for (boolean boost : new boolean[]{false, true}) {
+                ChatModelChain.Outcome o = chain.run(PromptLabCatalog.STORY, null, false, boost, MESSAGES, s -> { }, s -> { }, 1L, "T");
+                assertThat(o.provider()).isEqualTo("google");
+                assertThat(o.fallbackReason()).isNull();
+                verify(g).tryStream(eq(new GoogleCall("gemini-helium", boost ? "medium" : "low", 8192, true)), same(MESSAGES), any(), any());
+            }
+            verifyNoInteractions(claude);
+            assertThat(server.bodies).isEmpty();
+
+            clearInvocations(g);
+            for (boolean boost : new boolean[]{false, true})
+                assertThat(chain.run(PromptLabCatalog.FREE, null, true, boost, MESSAGES, s -> { }, s -> { }, 1L, "T").provider()).isEqualTo("openrouter");
+            chain.run(PromptLabCatalog.FREE, null, false, false, MESSAGES, s -> { }, s -> { }, 1L, "T", false);   // 라우팅 밖 턴
+            verify(g, never()).tryStream(any(), any(), any(), any());
+
+            chain.routing(googleFirst(THREE, g), g, new LlmRouteStats());
+            chain.run(PromptLabCatalog.FREE, null, false, false, MESSAGES, s -> { }, s -> { }, 1L, "T");
+            verify(g).tryStream(eq(new GoogleCall("gemini-3-flash-preview", "medium", 6144, true)), any(), any(), any());
+        }
+    }
+
+    /** 1순위가 첫 장면을 내보낸 뒤 끊겨도 원래 경로가 예전 바이트로 이어받고, 첫 장면은 다시 나가지 않는다. */
+    @Test
+    void googleFirst_failure_runsOriginalPath() throws Exception {
+        try (LocalSseServer server = new LocalSseServer()) {
+            OpenAiProperties oprops = props(server.baseUrl());
+            ClaudeChatStreamClient claude = failingClaude(ClaudeChatStreamClient.FAIL_CREDIT);
+            GoogleAiClient g = google(new GoogleAiClient.Attempt(null, true, false, GoogleAiClient.FAIL_PARTIAL, null));
+            LlmRouteStats stats = new LlmRouteStats();
+            ChatModelChain chain = new ChatModelChain(claude, new OpenRouterStreamClient(oprops, MAPPER), new LlmCircuitBreaker(),
+                defaults(CLAUDE_PROD, oprops));
+            chain.routing(googleFirst(null, g), g, stats);
+            List<String> scenes = new java.util.ArrayList<>();
+            ChatModelChain.Outcome o = chain.run(PromptLabCatalog.FREE, null, false, false, MESSAGES, scenes::add, s -> { }, 1L, "T");
+            assertThat(o.ok()).isTrue();
+            assertThat(o.provider()).isEqualTo("openrouter");
+            assertThat(o.fallbackReason()).startsWith("route:google=partial>");
+            assertThat(scenes).isEmpty();
+            verify(claude).tryStream(any(ClaudeCall.class), eq(false), same(MESSAGES), any(), any());
+            assertThat(server.bodies).containsExactly(expected(FLASH, LlmCircuitBreaker.PROVIDER_AI_STUDIO, 6144));
+            assertThat(stats.snapshot().get("FREE.NORMAL").rank2()).isEqualTo(1);
+        }
+    }
+
     /** 1순위 Claude 실패 → 2순위 Google 실패 → 3순위 OpenRouter가 응답. 순서·모델·사유·집계. */
     @Test
     void fallsThroughRanksInOrder() throws Exception {

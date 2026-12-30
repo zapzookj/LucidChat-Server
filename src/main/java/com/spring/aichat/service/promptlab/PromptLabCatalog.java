@@ -93,7 +93,7 @@ public final class PromptLabCatalog {
      */
     public static final Set<String> FREE_LOCKED = Set.of(
         "v1.expr_catalog", "v1.identity", "v1.scene_direction", "v1.director_event",
-        "v1.memory", "v1.output_format", "v1.output_guide", "v1.tts");
+        "v1.memory", "v1.output_format", "v1.output_guide", "v1.tts", "v1.minor_rule");
 
     /**
      * 스토리(V2): 역할(M1 첫 블록) · 월드(장소 키 = location_change 허용값) · 히로인(ID 계약·카탈로그) · 출력 형식 ·
@@ -101,7 +101,7 @@ public final class PromptLabCatalog {
      */
     public static final Set<String> STORY_LOCKED = Set.of(
         "v2.role", "v2.world", "v2.heroines", "v2.output_format", "v2.present_scene",
-        "v2.ending_signal", "v2.promotion_signal", "v2.compass", "v2.tts");
+        "v2.ending_signal", "v2.promotion_signal", "v2.compass", "v2.tts", "v2.minor_rule");
 
     /**
      * 극장 배치: 역할·원칙·안전(S 유일 블록, Safety 포함) · 표현 카탈로그 · 화자 정체성(허용 Location/Outfit enum) ·
@@ -126,7 +126,7 @@ public final class PromptLabCatalog {
             {"v1.expr_catalog", S, "M1", ""}, {"v1.identity", S, "M1", ""}, {"v1.soul_rules", T, "M1", "\n"},
             {"v1.behavior_guide", S, "M1", "\n"}, {"v1.narration_rules", T, "M1", "\n\n"}, {"v1.emotion_guide", T, "M1", "\n"},
             {"v1.stat_system", T, "M1", "\n\n"}, {"v1.stat_system_secret", T, "M1", ""}, {"v1.world", S, "M1", ""},
-            {"v1.secret_mode", T, "M1", "\n"}, {"v1.scene_direction", S, "M1", ""}, {"v1.illust_trigger", T, "M1", "\n"},
+            {"v1.secret_mode", T, "M1", "\n"}, {"v1.minor_rule", T, "M1", "\n"}, {"v1.scene_direction", S, "M1", ""}, {"v1.illust_trigger", T, "M1", "\n"},
             {"v1.dynamic_location", S, "M1", ""}, {"v1.ugc_location_pool", S, "M1", ""}, {"v1.inner_thought", S, "M1", ""},
             {"v1.topic_concluded", T, "M1", ""}, {"v1.director_event", S, "M1", ""}, {"v1.npc_director", T, "M1", ""},
             {"v1.easter_egg", S, "M1", ""}, {"v1.illust_hint", T, "M1", "\n"}, {"v1.history_guide", T, "M1", "\n"},
@@ -141,7 +141,7 @@ public final class PromptLabCatalog {
         Object[][] v2Rows = {
             {"v2.role", T, "M1", n2}, {"v2.role_secret", T, "M1", n2}, {"v2.world", S, "M1", n2},
             {"v2.heroines", S, "M1", n2}, {"v2.persona", T, "M1", n2}, {"v2.persona_lens", S, "M1", ""},
-            {"v2.principles", T, "M1", n2}, {"v2.principles_secret", T, "M1", n2}, {"v2.output_format", S, "M1", n2},
+            {"v2.principles", T, "M1", n2}, {"v2.principles_secret", T, "M1", n2}, {"v2.minor_rule", T, "M1", n2}, {"v2.output_format", S, "M1", n2},
             {"v2.present_scene", S, "M2", n2}, {"v2.speaker_marker", S, "M2", n2}, {"v2.others_present", S, "M2", n2},
             {"v2.offscreen", S, "M2", n2}, {"v2.memory", S, "M2", n2}, {"v2.ending_signal", S, "M2", n2},
             {"v2.promotion_signal", S, "M2", n2}, {"v2.notifications", S, "M2", n2}, {"v2.compass", S, "M2", n2},

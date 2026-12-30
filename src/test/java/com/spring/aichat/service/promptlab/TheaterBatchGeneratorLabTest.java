@@ -188,7 +188,7 @@ class TheaterBatchGeneratorLabTest {
     TheaterBatchGenerator generator(PromptLabRuntime rt) {
         OpenAiProperties props = new OpenAiProperties("test-key", server.baseUrl(), FLASH, "google/pro", null, "https://ref.test", "title");
         TheaterBatchLab lab = new TheaterBatchLab(rt, codeDefaults, labAssembler, theaterAssembler, recorder, earlyWatch);
-        return new TheaterBatchGenerator(new OpenRouterClient(mapper, props, null), theaterAssembler, shadow, cache, director,
+        return new TheaterBatchGenerator(new com.spring.aichat.external.HeavyJsonClient(new OpenRouterClient(mapper, props, null), null, mapper), theaterAssembler, shadow, cache, director,
             worlds, mock(CharacterRepository.class), affections, sceneLogs, mock(TheaterDirectorNoteRepository.class),
             mock(TheaterAutoNoteService.class), mock(BackgroundGenerationService.class), props, mapper,
             new TheaterModelResolver(props), lab);
@@ -423,7 +423,7 @@ class TheaterBatchGeneratorLabTest {
         doThrow(new IllegalStateException("boom")).when(broken).templateVariables(any());
         OpenAiProperties props = new OpenAiProperties("test-key", server.baseUrl(), FLASH, "google/pro", null, "https://ref.test", "title");
         TheaterBatchLab lab = new TheaterBatchLab(runtime, codeDefaults, labAssembler, broken, recorder, earlyWatch);
-        TheaterBatchGenerator gen = new TheaterBatchGenerator(new OpenRouterClient(mapper, props, null), theaterAssembler, shadow, cache,
+        TheaterBatchGenerator gen = new TheaterBatchGenerator(new com.spring.aichat.external.HeavyJsonClient(new OpenRouterClient(mapper, props, null), null, mapper), theaterAssembler, shadow, cache,
             director, worlds, mock(CharacterRepository.class), affections, sceneLogs, mock(TheaterDirectorNoteRepository.class),
             mock(TheaterAutoNoteService.class), mock(BackgroundGenerationService.class), props, mapper, new TheaterModelResolver(props), lab);
         server.reply(200, OK_BATCH);

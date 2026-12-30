@@ -235,6 +235,7 @@ public class LegacyCharacterPromptAssembler {
         if (effectiveSecretMode) {
             staticBuilder.append(buildSecretModeBlock());
         }
+        staticBuilder.append("\n# 어떤 모드에서도 지키는 선\n- 19세 미만이거나 몸이 어린아이인 인물은 어떤 경우에도 성적으로 그리지 않는다. 어린 시절 회상, 가족, 학교 이야기처럼 성적이지 않은 장면은 평소대로 쓴다.\n");
 
         // ── [스토리 전용] 추가 블록들 ──
         if (ChatModePolicy.supportsSceneDirection(mode)) {

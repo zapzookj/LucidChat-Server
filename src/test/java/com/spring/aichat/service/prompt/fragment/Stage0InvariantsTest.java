@@ -46,11 +46,12 @@ class Stage0InvariantsTest {
      * 0b 동결 시점 오라클 본문의 SHA-256(CR 제거 기준). 의도적으로 바꿀 때만 갱신한다.
      * 2026-12-14 갱신(V1 한 줄): 공식 세계관 설정 본문 도입 — world.getDescription() → world.getPromptSetting().
      *   입력 출처만 바꾼 것으로, 본문(lore)이 비면 출력은 바이트 동일하다. 현행 조립기도 같은 값을 읽는다.
+     * 2026-12-30 갱신(세 모드): 미성년 문구 한 줄(MinorRule)을 넣었다. 극장은 뜻이 모호하던 "safety boundaries" 줄을 바꾼 것이다.
      */
     private static final Map<String, String> ORACLE_HASHES = Map.of(
-        "LegacyCharacterPromptAssembler.java", "13cf8918c35c836b640e31a4bd2cd3c5107d08ae8a60afce16eb32d567d9ea7a",
-        "LegacyStoryDirectorPromptAssemblerV2.java", "fc629c0e39feeece16e4367dc61778773c7769ec972303ab576a99878a6fd7b6",
-        "LegacyTheaterPromptAssembler.java", "98f9835511bba6419814051069c5124c2e3ca8f3ee59ebaf57f79165341ab098");
+        "LegacyCharacterPromptAssembler.java", "5473b55f5ecaca1a2f9ccd8d11aade0ac78510fa054af7a7b8406b5584d8ffcd",
+        "LegacyStoryDirectorPromptAssemblerV2.java", "4bb14d3f964636fe730c055744a0faa58073d3a89d92cf4ff789daf32a663d2d",
+        "LegacyTheaterPromptAssembler.java", "9e616541cb4d1b5c6ee57fcb203e774fab623fb50a9f6ce8ad1f8a9ea0f9a6ca");
 
     @Test
     void oraclesAreFrozen() throws Exception {

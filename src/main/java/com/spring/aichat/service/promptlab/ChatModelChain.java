@@ -140,6 +140,12 @@ public class ChatModelChain {
             return result != null;
         }
 
+        /** 원래 흐름보다 앞서 실패한 1순위의 흔적을 fallbackReason 앞에 붙인다. */
+        Outcome after(String trail) {
+            return new Outcome(result, failure, slot, versionNo, provider, requestModel, claudeAttempted,
+                clip80(fallbackReason == null ? trail : trail + ">" + fallbackReason), errorKind, error, mode, claudeFailure, latencyMs);
+        }
+
         Outcome finish(String mode, String claudeFailure, long latencyMs) {
             return new Outcome(result, failure, slot, versionNo, provider, requestModel, claudeAttempted, fallbackReason,
                 errorKind, error, mode, claudeFailure, latencyMs);
@@ -180,6 +186,38 @@ public class ChatModelChain {
                 .finish(mode, null, System.currentTimeMillis() - start);
         }
 
+        // [docs/74 §8] 저장된 순위가 없으면 기본 1순위(Google Helium)를 먼저 시도하고, 실패하면 아래 원래 흐름을 그대로 탄다.
+        com.spring.aichat.service.llmroute.LlmRouteConfig.Step first = !routable || routeRuntime == null || googleClient == null ? null
+            : routeRuntime.defaultFirst(secret, boost);
+        if (first == null) return runCode(mode, slot, versionNo, eff, secret, messages, onFirstScene, onEventStatus, roomId, logTag, start);
+        String point = com.spring.aichat.service.llmroute.LlmRouteCatalog.key(mode, slot);
+        com.spring.aichat.external.GoogleAiClient.Attempt g = googleStep(first, mode, eff, messages, onFirstScene, onEventStatus);
+        if (g.succeeded()) {
+            if (routeStats != null) routeStats.record(point, 1);
+            return new Outcome(g.result(), Failure.NONE, slot, versionNo, "google", first.model(), false, null, null, null)
+                .finish(mode, null, System.currentTimeMillis() - start);
+        }
+        String why = g.failureReason() == null ? "error" : g.failureReason();
+        if (routeStats != null) routeStats.failure(point, 1, first.provider(), why);
+        log.warn("🧭 [{}-ROUTE] {} 기본 1순위 google {} 실패({}) — 원래 경로로 | roomId={}", logTag, point, first.model(), why, roomId);
+        // 이미 나간 first_scene·event_status는 다시 쏘지 않는다
+        Outcome o = runCode(mode, slot, versionNo, eff, secret, messages, g.firstSceneEmitted() ? s -> { } : onFirstScene,
+            g.eventStatusEmitted() ? s -> { } : onEventStatus, roomId, logTag, start);
+        if (routeStats != null) routeStats.record(point, o.ok() ? 2 : 0);
+        return o.after("route:google=" + why);
+    }
+
+    private com.spring.aichat.external.GoogleAiClient.Attempt googleStep(com.spring.aichat.service.llmroute.LlmRouteConfig.Step step,
+            String mode, EffectiveSlot eff, List<OpenAiMessage> messages, Consumer<String> onFirstScene, Consumer<String> onEventStatus) {
+        OpenRouterStage or = eff.openrouter();
+        int maxTokens = or.maxTokens() != null ? or.maxTokens() : SlotCodeDefaults.defaultMaxTokens(mode);
+        return googleClient.tryStream(new com.spring.aichat.external.GoogleAiClient.GoogleCall(step.model(), step.thinking(), maxTokens,
+            !SlotCodeDefaults.JSON_NONE.equals(or.jsonMode())), messages, onFirstScene, onEventStatus);
+    }
+
+    /** 원래 흐름: Claude 직결 → OpenRouter. */
+    private Outcome runCode(String mode, String slot, int versionNo, EffectiveSlot eff, boolean secret, List<OpenAiMessage> messages,
+                            Consumer<String> onFirstScene, Consumer<String> onEventStatus, Long roomId, String logTag, long start) {
         // ── [Claude 직결 1차] 성공하면 끝. 실패·크레딧 소진·시크릿·칸에 Claude 없음이면 아래 OpenRouter 경로 ──
         // 시크릿 칸은 Claude 단계가 없다(해석기가 제거) — 여기서도 null로 고정(이중 방어, 클라이언트도 secret이면 건너뛴다)
         ClaudeCall call = secret ? null : codeDefaults.claudeCall(mode, slot, eff);
@@ -254,7 +292,6 @@ public class ChatModelChain {
         Consumer<String> es = s -> { if (!emitted[1]) { emitted[1] = true; if (onEventStatus != null) onEventStatus.accept(s); } };
         OpenRouterStage codeOr = codeDefaults.forMode(mode).get(slot).openrouter();
         OpenRouterStage effOr = eff.openrouter();
-        int maxTokens = effOr.maxTokens() != null ? effOr.maxTokens() : SlotCodeDefaults.defaultMaxTokens(mode);
         StringBuilder trail = new StringBuilder();
         boolean claudeAttempted = false;
         Outcome last = null;          // 마지막으로 실제 시도한 순위의 실패(건너뛴 순위 제외)
@@ -294,9 +331,7 @@ public class ChatModelChain {
                     if (googleClient == null) {
                         failure = "skipped";
                     } else {
-                        com.spring.aichat.external.GoogleAiClient.Attempt a = googleClient.tryStream(
-                            new com.spring.aichat.external.GoogleAiClient.GoogleCall(step.model(), step.thinking(), maxTokens,
-                                !SlotCodeDefaults.JSON_NONE.equals(effOr.jsonMode())), messages, fs, es);
+                        com.spring.aichat.external.GoogleAiClient.Attempt a = googleStep(step, mode, eff, messages, fs, es);
                         if (a.succeeded())
                             o = new Outcome(a.result(), Failure.NONE, slot, versionNo, provider, step.model(), claudeAttempted,
                                 fallbackReason, null, null);

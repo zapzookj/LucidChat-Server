@@ -16,7 +16,7 @@ import com.spring.aichat.exception.BadRequestException;
 import com.spring.aichat.exception.BusinessException;
 import com.spring.aichat.exception.ErrorCode;
 import com.spring.aichat.exception.NotFoundException;
-import com.spring.aichat.external.OpenRouterClient;
+import com.spring.aichat.external.HeavyJsonClient;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +51,7 @@ public class TheaterEndingService {
     private final TheaterBranchChoiceRepository branchChoiceRepository;
     private final TheaterDirectorNoteRepository directorNoteRepository;
     private final TheaterBatchCacheService batchCache;
-    private final OpenRouterClient openRouterClient;
+    private final HeavyJsonClient heavyJsonClient;
     private final OpenAiProperties openAiProperties;
     private final ObjectMapper objectMapper;
     private final com.spring.aichat.domain.ending.EndingResultRepository endingResultRepository;
@@ -323,9 +323,9 @@ public class TheaterEndingService {
             buildDramaContext(room, state)
         );
 
-        String responseText = openRouterClient.completeJson(
-            openAiProperties.model(), systemPrompt + com.spring.aichat.service.ugc.ExpressionCatalog.prompt(heroine.getExpressionCatalogJson()),
-            "Generate ending now.", 1800, 0.85
+        String responseText = heavyJsonClient.completeJson(
+            openAiProperties.model(), systemPrompt + "\n" + com.spring.aichat.service.prompt.MinorRule.block(heroine.getName(), heroine.getAge()) + com.spring.aichat.service.ugc.ExpressionCatalog.prompt(heroine.getExpressionCatalogJson()),
+            "Generate ending now.", 1800, 0.85, room.isSecretModeActive()
         );
 
         try {

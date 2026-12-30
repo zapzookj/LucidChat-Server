@@ -5,7 +5,7 @@ import com.spring.aichat.config.OpenAiProperties;
 import com.spring.aichat.config.UgcPipelineProperties;
 import com.spring.aichat.dto.ugc.StructuredConcept;
 import com.spring.aichat.exception.ExternalApiException;
-import com.spring.aichat.external.OpenRouterClient;
+import com.spring.aichat.external.HeavyJsonClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,7 +16,7 @@ import static org.mockito.ArgumentMatchers.*;
 
 class ConceptIllustrationSplitTest {
     final ObjectMapper mapper = new ObjectMapper();
-    OpenRouterClient llm;
+    HeavyJsonClient llm;
     ConceptStructuringService service;
     static final String PROMPT = """
         {"positive_prompt":"masterpiece, best quality, anime style, silver hair, delicate features, smile, sunset",
@@ -31,7 +31,7 @@ class ConceptIllustrationSplitTest {
          "illustration_prompt":{"positive_prompt":"ignored","negative_prompt":"ignored"}}
         """;
     @BeforeEach void setup() {
-        llm = mock(OpenRouterClient.class);
+        llm = mock(HeavyJsonClient.class);
         service = new ConceptStructuringService(llm,
             new OpenAiProperties(null,null,"fallback",null,null,null,null),
             new UgcPipelineProperties(null,null,null,null,null,null,"approved-model",null),mapper);

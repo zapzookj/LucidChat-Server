@@ -44,6 +44,7 @@ public class DirectorService {
     private final ChatRoomRepository chatRoomRepository;
     private final ChatLogMongoRepository chatLogRepository;
     private final RedisCacheService cacheService;
+    private final com.spring.aichat.service.payment.SecretModeService secretModeService;
 
     private static final String DIRECTIVE_KEY_PREFIX = "director:directive:";
     private static final String LAST_INTERVENTION_KEY_PREFIX = "director:last_turn:";
@@ -79,6 +80,16 @@ public class DirectorService {
     //  3. 유저 수동 디렉터 호출
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+    private static final String SECRET_CARD = """
+        3. **Secret** (tone: "secret", energy_cost: 4, is_secret: true):
+           A bold, provocative, or intimate scenario. Secret Mode flavor.
+        """;
+    /** 미성년이 낀 방에는 도발적인 카드를 시키지 않는다. */
+    private static final String ADVENTURE_CARD = """
+        3. **Bold** (tone: "bold", energy_cost: 4, is_secret: false):
+           A daring, unexpected adventure or challenge. Nothing sexual.
+        """;
+
     /**
      * [v3] 수동 호출 → 항상 BRANCH_SCENARIO (3장 시나리오 카드)
      *
@@ -107,9 +118,7 @@ public class DirectorService {
                A plausible, everyday event. Slice-of-life, comedy, or mild tension.
             2. **Affection** (tone: "affection", energy_cost: 3):
                A romantic or heartwarming scenario that deepens the relationship.
-            3. **Secret** (tone: "secret", energy_cost: 4, is_secret: true):
-               A bold, provocative, or intimate scenario. Secret Mode flavor.
-            
+            %s            
             Each option's `label` should be a short title (2-5 words).
             Each option's `detail` should describe what happens (1-2 sentences).
             
@@ -120,7 +129,7 @@ public class DirectorService {
             ❌ "branch_mode": "CHOICE" is FORBIDDEN. Use "SCENARIO" only.
             
             Output valid JSON only.
-            """;
+            """.formatted(secretModeService.involvesMinor(room.getUser(), room.getCharacter()) ? ADVENTURE_CARD : SECRET_CARD);
 
         DirectorDirective directive = callDirectorLlm(
             room.getCharacter(), room, room.getUser(),
@@ -194,7 +203,8 @@ public class DirectorService {
                                               boolean topicConcluded, String additionalPrompt) {
         String systemPrompt = directorPromptAssembler.assembleDirectorPrompt(
             character, room, user, recentSummary, turnsSince, topicConcluded,
-            legacy.getUnlock().isRelationGated());
+            legacy.getUnlock().isRelationGated(),
+            Boolean.TRUE.equals(user.getIsSecretMode()) && secretModeService.canAccessSecretMode(user, character.getId()));
 
         String userPrompt = "Analyze the conversation and decide your intervention. Output JSON only.";
         if (additionalPrompt != null && !additionalPrompt.isBlank()) {
@@ -202,7 +212,7 @@ public class DirectorService {
         }
 
         List<OpenAiMessage> messages = List.of(
-            OpenAiMessage.system(systemPrompt),
+            OpenAiMessage.system(systemPrompt + "\n\n" + com.spring.aichat.service.prompt.MinorRule.block(character.getName(), character.getAge())),
             OpenAiMessage.user(userPrompt)
         );
 

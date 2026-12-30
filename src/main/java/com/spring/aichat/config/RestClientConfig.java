@@ -15,8 +15,10 @@ import org.springframework.web.client.RestClient;
 @Configuration
 @EnableConfigurationProperties({
     OpenAiProperties.class,
+    ModerationGateProperties.class, // [docs/78] 채팅 모더레이션 게이트
     ClaudeConsoleProperties.class,  // Claude Console 직결 채팅 경로
-    GoogleAiStudioProperties.class, // [LLM 라우팅 · docs/74] Google AI Studio 직결 경로
+    GoogleAiStudioProperties.class,
+    GoogleFirstProperties.class, // [LLM 라우팅 · docs/74] Google AI Studio 직결 경로
     HelperProperties.class,         // [docs/69] 로비 도우미(노아)
     CharacterSeedProperties.class,
     WorldSeedProperties.class,

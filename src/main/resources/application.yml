@@ -73,6 +73,12 @@ spring:
 # 서사 어휘('몰살' 등)를 오탐 차단(프로드 실측) → 런칭 전 재설계까지 전체 비활성.
 moderation:
   chat-enabled: ${CHAT_MODERATION_ENABLED:false}
+  # [docs/78] AI 게이트. RECORD = 일반 모드 대화를 뒤에서 검사하고 점수만 남긴다(막지 않음, 시크릿 방 제외). OFF = 검사 안 함.
+  gate:
+    mode: ${MODERATION_GATE_MODE:OFF}
+    model: typesafe/jev-1.13
+    explicit-threshold: ${MODERATION_GATE_EXPLICIT_THRESHOLD:0.4}
+    timeout-ms: 5000
 
 # [블록 D · docs/14 §C#6] 레거시 미연시 문법 게이트 — "코드 보존, 진입만 차단"이 원칙.
 #   삭제가 아니라 노브인 이유: 되살릴 여지를 남기고, 되살릴 때 데이터 정합이 이미 맞아 있어야 하기 때문.
@@ -187,6 +193,16 @@ google-ai-studio:
 # [LLM 라우팅 · docs/74] 호출 지점별 1~3순위 경로. false면 저장된 라우팅을 읽지도 적용하지도 않는다(전 호출 지점 코드 경로 — 재시작만으로 비상 탈출).
 llm-routing:
   enabled: ${LLM_ROUTING_ENABLED:true}
+  # [docs/74 §8 · 종원 결정 2026-12-31] Google 직결을 1순위로(채팅 = Helium, 무거운 작업 = Neon). 실패하면 원래 경로(Claude·OpenRouter)로.
+  # GOOGLE_AI_STUDIO_API_KEY가 없으면 전부 원래 경로. 시크릿 턴은 대상이 아니다. 채팅 칸은 어드민에 저장한 순위가 우선한다.
+  google-first:
+    chat: ${LLM_GOOGLE_FIRST_CHAT:true}
+    heavy: ${LLM_GOOGLE_FIRST_HEAVY:true}
+    chat-model: ${LLM_GOOGLE_CHAT_MODEL:gemini-helium}
+    chat-thinking: ${LLM_GOOGLE_CHAT_THINKING:low}
+    boost-thinking: ${LLM_GOOGLE_BOOST_THINKING:medium}
+    heavy-model: ${LLM_GOOGLE_HEAVY_MODEL:gemini-4-neon}
+    heavy-thinking: ${LLM_GOOGLE_HEAVY_THINKING:low}
 
 # [docs/69 · decisions_confirmed §O] 로비 도우미(노아) — Claude 직결(키는 위 CLAUDE_API_KEY 공유), 폴백 없음(장애 시 정적 응답).
 #   CLAUDE.md §2-4 관례: 기본값은 꺼짐. 롤아웃 = enabled=true + admin-only=true(관리자만) → admin-only=false(전체).
@@ -200,6 +216,28 @@ helper:
   daily-limit: ${HELPER_DAILY_LIMIT:20}                       # D-5 확정: 20회/일, KST 0시, 구독자 동일
   global-daily-message-cap: ${HELPER_GLOBAL_DAILY_CAP:3000}    # 전역 안전판(0=무제한). 초과 시 HELPER_UNAVAILABLE
   output-filter-enabled: ${HELPER_OUTPUT_FILTER_ENABLED:true}  # moderation.chat-enabled와 분리된 별도 노브(§4-5)
+
+# [docs/73 §H-4] 스토리 시뮬레이터 「만약에…」 — 기본 켜짐은 의도(프런트 입구가 ?sim=1 숨은 입구).
+#   끄면 새 가정을 열 수 없다(이미 만든 가정 방의 가드는 그대로). 보조 호출은 Claude Haiku 직결(위 CLAUDE_API_KEY 공유) —
+#   키가 비면 재료·전제 읽기·대역·판정·끝 정리가 정적 폴백으로 간다.
+story:
+  sim:
+    enabled: ${STORY_SIM_ENABLED:true}
+    max-turns: 8
+    model: ${STORY_SIM_MODEL:claude-haiku-5-5}
+    call-timeout-ms: ${STORY_SIM_TIMEOUT_MS:20000}
+    max-tokens: 1024
+    daily-start-limit: ${STORY_SIM_DAILY_START_LIMIT:30}   # 유저 1인당 하루 가정 시작 상한(넘으면 429 SIM_DAILY_LIMIT)
+
+# [docs/76] 이야기(소설 한 편에 끼어드는 스토리 타임라인) — 기본 꺼짐(엔드포인트 전부 404). 켤 때 CLAUDE_API_KEY가 있어야 한다.
+novel:
+  enabled: ${NOVEL_ENABLED:false}
+  plan-model: ${NOVEL_PLAN_MODEL:claude-opus-5-6}       # 이야기 짜기·뒤 장 다시 쓰기·살 붙이기
+  scene-model: ${NOVEL_SCENE_MODEL:claude-sonnet-5-6}   # 장면 턴
+  judge-model: ${NOVEL_JUDGE_MODEL:claude-sonnet-5-6}   # 장면 끝 정리
+  chapters: ${NOVEL_CHAPTERS:20}   # 4부로 나누어 나란히 쓴다
+  turn-energy: ${NOVEL_TURN_ENERGY:1}
+  make-energy: ${NOVEL_MAKE_ENERGY:0}
 
 # Fal.ai
 fal:

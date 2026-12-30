@@ -11,7 +11,6 @@ import com.spring.aichat.exception.BusinessException;
 import com.spring.aichat.exception.ErrorCode;
 import com.spring.aichat.exception.NotFoundException;
 import com.spring.aichat.security.PromptInjectionGuard;
-import com.spring.aichat.service.ugc.UgcModerationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,7 +26,7 @@ import java.util.List;
  * 구독 해지로 상한을 초과 보유하게 되면 기존 카드는 보존(로드·삭제 가능), 신규 저장만 차단.
  *
  * <p>렌즈 배분은 전 유저 공통 축당 0~10·총점 25(스탯 무료 — docs/14 #4 BM 확정).
- * 본문은 하드 키워드 게이트만(채팅 주입 시 sanitizePersona가 인젝션 방어 — 기존 배관).
+ * 본문은 검사하지 않는다(채팅 주입 시 sanitizePersona가 인젝션 방어 — 기존 배관).
  */
 @Slf4j
 @Service
@@ -42,7 +41,6 @@ public class UserPersonaService {
 
     private final UserPersonaRepository personaRepository;
     private final UserRepository userRepository;
-    private final UgcModerationService moderationService;
 
     public record ProfilePayload(String name, Integer age, String gender, String personaText,
                                  Integer allure, Integer friendliness, Integer trust,
@@ -116,6 +114,12 @@ public class UserPersonaService {
             .orElse(false);
     }
 
+    /** 프로필이 미성년이라고 밝혀져 있는가 — 나이 미설정은 여기서 미성년이 아니다. */
+    @Transactional(readOnly = true)
+    public boolean isProfileMinor(Long userId) {
+        return personaRepository.findByUserIdAndProfileTrue(userId).map(UserPersona::isMinorPersona).orElse(false);
+    }
+
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     //  저장 카드 (세이브 슬롯)
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -131,6 +135,41 @@ public class UserPersonaService {
     @Transactional
     public UserPersona saveCard(String username) {
         User user = findUser(username);
+        UserPersona card = personaRepository.save(UserPersona.snapshotOf(slotLock(user)));
+        log.info("[PERSONA] 카드 저장: userId={} cardId={} name={}", user.getId(), card.getId(), card.getName());
+        return card;
+    }
+
+    /** [docs/76] 프로필을 건드리지 않고 새 카드를 만든다 — 이야기에 들어갈 사람을 그 자리에서 만들 때. 렌즈는 중립. */
+    @Transactional
+    public UserPersona createCard(String username, ProfilePayload p) {
+        User user = findUser(username);
+        Validated v = validate(p);
+        UserPersona profile = slotLock(user);
+        // 이야기 모드의 사람들은 이름으로 기억한다 — 이름이 같으면 두 사람이 한 사람이 된다
+        if (v.name().equals(profile.getName()) || personaRepository.findByUserIdAndProfileFalseOrderByUpdatedAtDesc(user.getId()).stream().anyMatch(x -> v.name().equals(x.getName()))) {
+            throw new BadRequestException("같은 이름의 페르소나가 이미 있어요. 다른 이름을 지어 주세요.");
+        }
+        UserPersona card = personaRepository.save(UserPersona.createCard(user.getId(), v.name(), v.age(), v.gender(), v.text()));
+        log.info("[PERSONA] 카드 생성: userId={} cardId={}", user.getId(), card.getId());
+        return card;
+    }
+
+    /** [docs/76] 나이가 비어 있는 프로필·카드에 나이를 적는다. 이미 적힌 나이는 바꾸지 않는다. */
+    @Transactional
+    public UserPersona fillAge(String username, Long personaId, Integer age) {
+        User user = findUser(username);
+        if (age == null || age < 1 || age > AGE_MAX) {
+            throw new BadRequestException("나이는 1~%d 사이로 입력해 주세요.".formatted(AGE_MAX));
+        }
+        UserPersona p = personaRepository.findById(personaId).filter(x -> x.isOwnedBy(user.getId()))
+            .orElseThrow(() -> new NotFoundException("페르소나를 찾을 수 없어요."));
+        p.fillAge(age);
+        return p;
+    }
+
+    /** 슬롯 상한을 확인하고, 같은 유저의 동시 저장을 줄 세운다. 잠근 프로필을 돌려준다. */
+    private UserPersona slotLock(User user) {
         getOrCreateProfile(user);
         // [리뷰픽스] 슬롯 상한 check-then-insert 레이스 — 유저당 1행인 프로필 행을 락 앵커로
         // 동시 저장을 직렬화(카드 행엔 DB 제약이 없어 락 없이는 동시 요청이 상한을 초과한다).
@@ -147,9 +186,7 @@ public class UserPersonaService {
             throw new BadRequestException(
                 "페르소나 카드는 최대 %d장까지 보관할 수 있어요.".formatted(limit));
         }
-        UserPersona card = personaRepository.save(UserPersona.snapshotOf(profile));
-        log.info("[PERSONA] 카드 저장: userId={} cardId={} name={}", user.getId(), card.getId(), card.getName());
-        return card;
+        return profile;
     }
 
     /** 카드 로드 — 카드 내용을 프로필로 복사(카드 보존). */
@@ -204,10 +241,6 @@ public class UserPersonaService {
         String text = p.personaText() == null ? "" : p.personaText().trim();
         if (text.length() > TEXT_MAX) {
             throw new BadRequestException("소개는 %d자 이내로 입력해 주세요.".formatted(TEXT_MAX));
-        }
-        moderationService.assertRawConceptAllowed(name);
-        if (!text.isEmpty()) {
-            moderationService.assertRawConceptAllowed(text);
         }
 
         CharacterGender gender = CharacterGender.fromStringOrNull(p.gender());

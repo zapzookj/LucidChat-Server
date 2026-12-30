@@ -66,7 +66,6 @@ public class UgcWorldService {
     /** [E-5.3.b] 월드 텍스트 수정 시 연결된 공개 캐릭터 재심사 회귀 — 장소 추가분은 워커가 부른다. */
     private final UgcReviewRevertService reviewRevertService;
     private final UgcPipelineProperties props;
-    private final UgcModerationService moderationService;
     private final UgcWorldPipelineWorker worker;
     private final UgcWorldJobJson json;
     private final RedisCacheService cacheService;
@@ -93,10 +92,6 @@ public class UgcWorldService {
             throw new BadRequestException("무드 힌트는 200자 이하로 입력해 주세요.");
         }
 
-        // 하드 키워드 게이트 — 에너지 차감 전 (유저 손실 없음)
-        moderationService.assertRawConceptAllowed(concept);
-        if (name != null) moderationService.assertRawConceptAllowed(name);
-        if (moodHint != null) moderationService.assertRawConceptAllowed(moodHint);
 
         Long jobId = txTemplate.execute(tx -> {
             User user = findUser(username);
@@ -127,20 +122,6 @@ public class UgcWorldService {
      * (일러 시작 후에는 배경과 어긋나므로 잠금). 텍스트(이름/소개/lore/무드)는 REVIEW_WAIT에도 허용.
      */
     public void updateDraft(String username, Long jobId, UgcWorldDtos.DraftUpdateRequest req) {
-        // 하드 키워드 게이트 — 수정 텍스트에도 동일 적용
-        StringBuilder combined = new StringBuilder();
-        append(combined, req.name());
-        append(combined, req.intro());
-        append(combined, req.lore());
-        if (req.moodTags() != null) req.moodTags().forEach(t -> append(combined, t));
-        if (req.locations() != null) {
-            req.locations().forEach(l -> {
-                append(combined, l.displayName());
-                append(combined, l.description());
-            });
-        }
-        moderationService.assertRawConceptAllowed(combined.toString());
-
         validateTextLimits(req);
 
         txTemplate.executeWithoutResult(tx -> {
@@ -400,13 +381,6 @@ public class UgcWorldService {
 
     /** 설정 텍스트 수정 — 무료. 판정 이력(APPROVED/REJECTED)은 NONE으로 리셋(재검수 대상). */
     public void updateWorld(String username, Long worldId, UgcWorldDtos.UpdateWorldRequest req) {
-        StringBuilder combined = new StringBuilder();
-        append(combined, req.name());
-        append(combined, req.intro());
-        append(combined, req.lore());
-        if (req.moodTags() != null) req.moodTags().forEach(t -> append(combined, t));
-        moderationService.assertRawConceptAllowed(combined.toString());
-
         // [리뷰 픽스] 빈 이름은 조용한 무시 대신 명시 거부 — FE가 성공 토스트를 띄우는 혼선 차단
         if (req.name() != null && req.name().isBlank()) {
             throw new BadRequestException("이름은 비울 수 없어요.");
@@ -464,7 +438,6 @@ public class UgcWorldService {
             throw new BadRequestException(
                 "장소 설명은 %d자 이하로 입력해 주세요.".formatted(LOCATION_DESC_MAX_LENGTH));
         }
-        moderationService.assertRawConceptAllowed(displayName + " " + description);
 
         Long locationId = txTemplate.execute(tx -> {
             // [리뷰 픽스] 월드 row 비관적 락 — 동시 추가 2건이 상한 검사를 함께 통과하는 TOCTOU 차단
@@ -651,7 +624,4 @@ public class UgcWorldService {
         return s == null ? "" : s.trim();
     }
 
-    private static void append(StringBuilder sb, String s) {
-        if (s != null && !s.isBlank()) sb.append(s).append(' ');
-    }
 }

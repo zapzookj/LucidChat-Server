@@ -54,6 +54,17 @@ public class LlmRouteRuntime implements SmartInitializingSingleton {
     private final Supplier<Availability> availability;
     private final SecretModelPolicy secretPolicy;
     private final AtomicReference<State> state = new AtomicReference<>(EMPTY);
+    private GoogleFirst googleFirst;   // null = 기본 1순위 없음(테스트)
+
+    @Autowired(required = false)
+    public void setGoogleFirst(GoogleFirst googleFirst) {
+        this.googleFirst = googleFirst;
+    }
+
+    /** [docs/74 §8] 저장된 순위가 없는 채팅 칸의 기본 1순위. null이면 원래 경로만. */
+    public Step defaultFirst(boolean secret, boolean boost) {
+        return googleFirst == null ? null : googleFirst.chatStep(secret, boost);
+    }
 
     @Autowired
     public LlmRouteRuntime(LlmRouteVersionRepository repository, @Value("${llm-routing.enabled:true}") boolean enabled,
