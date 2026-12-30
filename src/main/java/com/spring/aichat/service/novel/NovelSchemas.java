@@ -46,7 +46,8 @@ final class NovelSchemas {
         return obj("a", str("누가 전하는지 또는 어디 소식인지"), "b", str("소식 한두 문장"));
     }
 
-    static Map<String, Object> chapter(List<String> cast, List<String> places) {
+    /** hero = 주인공 중심으로 짠 이야기인가 */
+    static Map<String, Object> chapter(List<String> cast, List<String> places, boolean hero) {
         Map<String, Object> door = obj(
             "who", en(plus(cast, "none")), "whoName", str("who가 none일 때 부를 이름(예: 부두 관리인), 아니면 빈칸"),
             "title", str("들어가는 행동, 16자 안팎. '~한다'로 끝낸다(예: 화물칸 문을 잡아 준다)"),
@@ -56,10 +57,10 @@ final class NovelSchemas {
             "title", str("에피소드 제목, 12자 안팎"), "place", en(places), "time", en(List.of("day", "sunset", "night")),
             "lead", en(cast), "emo", en(List.of("neutral", "joy", "sad", "angry", "shy", "surprise", "relax", "panic")),
             "who", arr(en(cast), "그 자리에 있는 인물, 많아야 4명"),
-            "pre", str("지금 벌어지려는 일, 2~3문장. 결과는 쓰지 않는다"),
+            "pre", str(hero ? "지금 벌어지려는 일과 주인공이 그 자리에 갈 까닭, 2~3문장. 결과도, 주인공의 행동도 쓰지 않는다" : "지금 벌어지려는 일, 2~3문장. 결과는 쓰지 않는다"),
             "hint", str("눈에 띄는 이상한 점 한 문장. 거기서 무엇이 밝혀지는지, 누가 어떻게 하는지는 말하지 않는다"),
-            "def", str("플레이어가 없으면 실제로 이렇게 된다, 2~3문장, 과거형"),
-            "question", str("플레이어의 행동으로 갈리는 물음 한 문장. 인물이 이렇게 할지 저렇게 할지"),
+            "def", str(hero ? "주인공이 그 자리에 가지 않으면 실제로 이렇게 된다, 2~3문장, 과거형. 인물들이 한 일만 쓴다" : "플레이어가 없으면 실제로 이렇게 된다, 2~3문장, 과거형"),
+            "question", str((hero ? "주인공" : "플레이어") + "의 행동으로 갈리는 물음 한 문장. 인물이 이렇게 할지 저렇게 할지"),
             "doors", arr(door, "정확히 2개"));
         return obj("chapterNo", num("장 번호"), "name", str("장 제목, 8자 안팎"), "date", str("날짜나 계절, 10자 안팎"),
             "episodes", arr(ep, "2개. 가장 큰 고비인 장만 3개"),
@@ -69,31 +70,31 @@ final class NovelSchemas {
     }
 
     static Map<String, Object> outline(int chapters, List<String> cast) {
-        Map<String, Object> scene = obj("who", arr(str("이름"), "그 자리에 있는 사람. 인물표의 인물이 한 명은 있다"),
-            "run", str("누가 무엇을 하려다 어떻게 끝나는가, 2~3문장. 결과를 분명히 적는다"), "title", str("에피소드 제목, 12자 안팎. 일이 시작되기 전에 이미 거기 있는 물건이나 장소의 이름. 하게 될 일과 결과는 드러내지 않는다"));
+        Map<String, Object> scene = obj("who", arr(str("이름"), "그 자리에 있는 사람(주인공은 빼고 적는다). 인물표의 인물이 한 명은 있다"),
+            "run", str("주인공이 이 자리에 갈 까닭 한 문장, 그리고 주인공이 가지 않으면 누가 무엇을 하다 어떻게 끝나는지 2~3문장. 결과를 분명히 적는다"), "title", str("에피소드 제목, 12자 안팎. 일이 시작되기 전에 이미 거기 있는 물건이나 장소의 이름. 하게 될 일과 결과는 드러내지 않는다"));
         Map<String, Object> step = obj("no", num("장 번호"), "name", str("장 제목, 8자 안팎. 이 장에서 무엇이 결정나는지 드러내지 않는다"), "date", str("날짜나 계절, 10자 안팎"),
             "move", str("이 장이 끝나면 앞 장과 무엇이 돌이킬 수 없이 달라지는가, 한 문장"), "episodes", arr(scene, "2개. 부의 마지막 장처럼 큰 고비만 3개"),
             "keep", str("이 장이 끝난 때의 사실, 2~3문장. 첫 장부터 얼마나 지났는지, 중요한 물건이 누구에게 있는지, 누가 무엇을 새로 알게 됐고 누가 아직 모르는지, 누가 어디로 갔는지"));
-        return obj("title", str("작품 제목, 14자 안팎"), "question", str("작품 전체를 끌고 가는 질문 한 문장"),
-            "truth", str("이야기가 시작되기 전에 벌어진 일의 진상. 누가 무엇을 왜 했고 누가 어디까지 아는가, 4~6문장"),
-            "force", str("맞서는 힘이 누구고, 무엇을 옳다고 믿으며, 부마다 어떤 차례로 움직이는가, 4~6문장"),
-            "spine", str("처음부터 결말까지의 줄거리. 부마다 3~4문장. 결말은 질문에 어떤 답이 났고 무엇을 치렀는지까지"),
+        return obj("title", str("작품 제목, 14자 안팎"), "question", str("작품 전체를 끌고 가는 질문 한 문장. 주인공이 바라는 것이나 잃을 것에서 나온다"),
+            "truth", str("이야기가 시작되기 전에 벌어진 일. 주인공의 처지가 왜 이렇게 됐고, 누가 무엇을 왜 했고, 누가 어디까지 아는가, 2~6문장. 감춰진 것이 없으면 없다고 적는다"),
+            "force", str("맞서는 힘이 누구고, 무엇을 옳다고 믿으며, 주인공과 무엇을 두고 부딪치고, 부마다 어떤 차례로 움직이는가, 4~6문장"),
+            "spine", str("처음부터 결말까지의 줄거리. 부마다 3~4문장. 주인공에게 무엇이 닥치고 둘레가 어떻게 움직이는지로 쓴다. 결말은 주인공이 무엇을 골라야 하는지와, 고르지 않으면 어떤 답이 나고 무엇을 치르는지까지"),
             "folks", arr(obj("name", str("이름"), "who", str("어떤 사람인가, 한 문장. 성인"), "want", str("무엇을 바라는가, 한 문장")), "인물표에 없는 사람 " + (cast.size() > 8 ? "0~3명. 인물표의 인물이 맡을 수 있는 몫이면 새로 만들지 않는다" : "2~6명")),
-            "arcs", arr(obj("who", en(cast), "text", str("주연은 처음에 바라는 것 → 저지르는 잘못 → 잃는 것 → 끝에 달라진 모습, 두세 문장. 조연은 바라는 것과 그 사람이 아니면 안 되는 일이 몇 장에서 벌어지는지, 한두 문장"), "part", en(List.of("주연", "조연"))), "인물표의 모든 인물, 한 사람에 하나씩 " + cast.size() + "개"),
-            "threads", arr(obj("what", str("물건·말·의문 하나와, 거둘 때 뜻이 어떻게 바뀌는가"), "plant", num("심는 장"), "pay", num("거두는 장")), "6~10개. 부를 건너가는 것이 절반을 넘는다"),
+            "arcs", arr(obj("who", en(cast), "tie", str("이야기가 시작될 때 주인공과의 사이. 누구고, 서로 무엇을 알고, 무엇이 걸려 있는지 한두 문장. 독자가 처음부터 읽는 글이니 주인공도 아는 것만 적는다. 모르는 사이면 '처음 만나는 사이'"), "text", str("주연은 처음에 바라는 것 → 저지르는 잘못 → 잃는 것 → 주인공과의 사이가 어디까지 달라질 수 있는지, 두세 문장. 조연은 바라는 것과 맡는 일이 몇 장에서 벌어지는지, 한두 문장. 이야기에 안 나오는 인물은 어디서 무엇을 하며 지내는지 한 문장"), "part", en(List.of("주연", "조연", "안 나옴"))), "인물표의 모든 인물, 한 사람에 하나씩 " + cast.size() + "개"),
+            "threads", arr(obj("what", str("앞에서 보여 두는 물건·말·의문 하나와, 뒤에서 그것이 어떻게 쓰이는가"), "plant", num("심는 장"), "pay", num("거두는 장")), "4~8개. 부를 건너가는 것이 절반을 넘는다"),
             "chapters", arr(step, "정확히 " + chapters + "개, 1장부터 차례로"));
     }
 
     static Map<String, Object> part(List<String> cast, List<String> places, int size) {
-        return obj("chapters", arr(chapter(cast, places), "맡은 장 정확히 " + size + "개, 차례로"));
+        return obj("chapters", arr(chapter(cast, places, true), "맡은 장 정확히 " + size + "개, 차례로"));
     }
 
-    static Map<String, Object> flow(List<String> cast, List<String> places) {
+    static Map<String, Object> flow(List<String> cast, List<String> places, boolean hero) {
         Map<String, Object> course = obj("no", num("장 번호"), "same", bool("원래 이야기를 그대로 써도 모순이 없으면 true"),
             "line", str("그 장이 어떻게 흘러가는지 한두 문장"));
         return obj("news", arr(news(), "방금 끝난 장 뒤에 퍼지는 소식 2~3개"),
             "away", arr(away(cast), "지금부터 다음 장이 열리기 전까지 만날 수 없는 인물"),
-            "next", chapter(cast, places), "course", arr(course, "다음 장보다 뒤의 모든 장"));
+            "next", chapter(cast, places, hero), "course", arr(course, "다음 장보다 뒤의 모든 장"));
     }
 
     static Map<String, Object> judge(List<String> cast) {
@@ -103,6 +104,11 @@ final class NovelSchemas {
             "people", arr(status(cast), "이 장면으로 처지나 마음이 달라진 인물만"),
             "left", str("이 장면이 뒤에 남긴 것 한 문장, 40자 안팎, 해요체. 누가 무엇을 기억하는지, 누구에게 무엇이 남았는지(예: 문지기가 젖은 손수건을 갖고 있어요)"),
             "facts", arr(str("뒤 이야기가 지켜야 할 사실 한 줄 — 약속, 들킨 비밀, 건넨 물건, 생긴 상처"), "0~6개"));
+    }
+
+    static Map<String, Object> heroes() {
+        return obj("heroes", arr(obj("name", str("이름. 이 세계에 어울리게"), "who", str("어떤 사람인가, 2~3문장. 성별, 하는 일, 이 세계에서의 처지, 지금 곤란한 일 하나"),
+            "want", str("무엇을 바라는가, 한 문장, 40자 안팎"), "age", num("나이. 이 세계와 인물들에 어울리게")), "서로 처지가 다른 3명"));
     }
 
     static Map<String, Object> reasons() {
@@ -115,17 +121,17 @@ final class NovelSchemas {
 
     static Map<String, Object> enrich(List<String> cast) {
         return obj("title", str("작품 제목"), "blurb", str("독자가 읽을 첫머리, 3~4문장. 결말은 숨긴다"),
-            "parts", arr(obj("text", str("이 부의 줄거리, 5~7문장. 누가 무엇을 왜 하고 그래서 어떻게 됐는지. 마지막 부는 결말까지"),
-                "teaser", str("독자에게 보일 한 문장, 40자 안팎. 이 부에서 판이 어떻게 바뀌는지 궁금하게. 뒤에 밝혀질 진상과 결말은 말하지 않는다"), "name", str("부 제목, 10자 안팎")), "정확히 4개, 1부부터 차례로"), "meRole", str("이 이야기에서 플레이어의 처지, 14자 안팎. 나이는 적지 않는다"),
-            "wants", arr(obj("who", en(cast), "want", str("이 이야기에서 바라는 것 한 문장")), "모든 인물"));
+            "parts", arr(obj("text", str("이 부의 줄거리, 5~7문장. 주인공에게 무엇이 닥치고, 누가 무엇을 왜 하고, 그래서 판이 어떻게 됐는지. 마지막 부는 주인공이 무엇을 골라야 하는지와, 고르지 않으면 어떻게 끝나는지까지"),
+                "teaser", str("독자에게 보일 한 문장, 40자 안팎. 이 부에서 판이 어떻게 바뀌는지 궁금하게. 뒤에 밝혀질 진상과 결말은 말하지 않는다"), "name", str("부 제목, 10자 안팎")), "정확히 4개, 1부부터 차례로"), "meRole", str("이 이야기에서 주인공의 처지, 14자 안팎. 나이는 적지 않는다"),
+            "wants", arr(obj("who", en(cast), "want", str("이 이야기에서 바라는 것 한 문장. 주인공과 어떻게 얽히는지가 보이게")), "이 이야기에 나오는 인물만"));
     }
 
     static Map<String, Object> pitches() {
         return obj("pitches", arr(obj("t", str("작품 제목"),
-            "s", str("작품 소개, 3~4문장. 이 세계에 무슨 일이 닥쳤고, 누가 무엇을 걸고 누구와 맞서는가"),
+            "s", str("작품 소개, 3~4문장. 주인공이 어떤 처지고, 무슨 일이 닥쳤고, 무엇을 걸고 누구와 맞서게 되는가. 인물 이름은 넷까지"),
             "q", str("작품을 끝까지 끌고 가는 질문 한 문장"),
-            "parts", arr(obj("text", str("이 부에서 벌어지는 가장 큰 일과 그 때문에 바뀌는 판, 한두 문장, 90자 안팎"), "name", str("부 제목, 10자 안팎")), "정확히 4개. 4부는 마지막에 무엇과 맞서고 무엇을 골라야 하는지까지만 쓰고 결말은 말하지 않는다"),
+            "parts", arr(obj("text", str("이 부에서 주인공에게 닥치는 가장 큰 일과 그 때문에 바뀌는 판, 한두 문장, 90자 안팎"), "name", str("부 제목, 10자 안팎")), "정확히 4개. 4부는 마지막에 무엇과 맞서고 무엇을 골라야 하는지까지만 쓰고 결말은 말하지 않는다"),
             "tag", str("열쇠말 2~3개, ' · '로 잇는다"),
-            "why", str("어느 인물·세계 설정에서 나왔는지, '~에서'로 끝낸다")), "서로 결이 다른 3개"));
+            "why", str("주인공·인물·세계 설정 가운데 어디서 나왔는지, '~에서'로 끝낸다")), "서로 결이 다른 3개"));
     }
 }

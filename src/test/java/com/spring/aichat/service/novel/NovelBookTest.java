@@ -23,7 +23,7 @@ class NovelBookTest {
             List.of(new News("거리", no + " 소식")), List.of(new Status("a", no + " 뒤 가"), new Status("b", "늘 그대로")), List.of());
     }
 
-    static final Setup SETUP = new Setup("", "", "", new World("", "", "세계", "", List.of()), new Me("나", "", ""),
+    static final Setup SETUP = new Setup("", "", "", new World("", "", "세계", "", List.of()), new Me("나", "", "", null, null, null),
         List.of(cast("a", "가람"), cast("b", "나래")), List.of(new Place("p", "광장", "", Map.of(), null, null)), List.of(), null, null);
     static final Plan PLAN = new Plan("t", "s", List.of(ch(1), ch(2), ch(3), ch(4)), null);
 
@@ -173,7 +173,7 @@ class NovelBookTest {
         List<Step> steps = java.util.stream.IntStream.rangeClosed(1, 8).mapToObj(i -> new Step(i, i + "장 이름", "봄", "판이 바뀐다",
             List.of(new Scene("일 " + i, List.of("가람", "오 집사"), i + "의 끝")), "열쇠는 " + i + "번 서랍")).toList();
         Outline o = new Outline("큰 이야기", "누가 지키는가", "불을 지른 것은 나래다", "상단이 다리를 산다", "처음부터 끝까지", List.of(new Folk("오 집사", "집을 지킨다.", "빚을 갚고 싶다.")),
-            List.of(new Arc("가람", "주연", "지키려다 잃는다")), List.of(new Clue("부러진 열쇠", 1, 8)), steps);
+            List.of(new Arc("가람", "주연", "지키려다 잃는다", "")), List.of(new Clue("부러진 열쇠", 1, 8)), steps);
         String t = NovelPrompts.partUser(SETUP, o, 3, 4);
         for (int i = 1; i <= 8; i++) assertTrue(t.contains("■ " + i + "장") && t.contains(i + "의 끝") && t.contains("이 장이 끝난 때: 열쇠는 " + i + "번 서랍"));
         assertTrue(t.contains("가람 (주연): 지키려다 잃는다"), "나누어 쓰는 작가도 비중을 안다");
@@ -206,15 +206,59 @@ class NovelBookTest {
             assertTrue(t.contains("주연(독자가 정했다): 인물0\n") && t.contains("조연(독자가 정했다): 인물1\n") && t.contains("주연이나 조연으로 정한다: 인물2\n") && t.contains("바꾸지 않는다"));
         }
         assertFalse(NovelPrompts.parts(with(null, null)).contains("독자가 정했다"));
-        assertFalse(NovelPrompts.parts(with(Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, null)).contains("4~6명"), "맡긴 사람이 적으면 조연을 끌어올리게 하지 않는다");
-        assertTrue(NovelPrompts.parts(with(Cast.LEAD, null, null, null, null, null, null)).contains("4~6명"));
+        assertFalse(NovelPrompts.parts(with(Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, null)).contains("3~4명"), "맡긴 사람이 적으면 조연을 끌어올리게 하지 않는다");
+        assertTrue(NovelPrompts.parts(with(Cast.LEAD, null, null, null, null, null, null)).contains("3~4명"));
         assertTrue(NovelPrompts.parts(with(Cast.SUPPORT, Cast.SUPPORT)).contains("주연이 따로 없다"));
         assertFalse(NovelPrompts.sceneSystem(s, who("p:하린", "하린", Role.MAIN)).contains("독자가 정했다"), "장면의 비중은 플레이어의 것이다");
-        Outline o = new Outline("", "", "", "", "", List.of(), List.of(new Arc("인물0", "조연", "가"), new Arc("인물2", "조연", "나")), List.of(), List.of()).keep(s);
+        Outline o = new Outline("", "", "", "", "", List.of(), List.of(new Arc("인물0", "조연", "가", "빚을 졌다"), new Arc("인물2", "조연", "나", null)), List.of(), List.of()).keep(s);
         assertEquals(List.of("인물0 주연", "인물2 조연", "인물1 조연"), o.arcs().stream().map(a -> a.who() + " " + a.part()).toList(), "AI가 바꿔 적거나 빠뜨려도 유저가 정한 비중이 남는다");
         var om = new com.fasterxml.jackson.databind.ObjectMapper();
         assertNull(om.readValue("{\"key\":\"a\",\"name\":\"가람\"}", Cast.class).part(), "옛 이야기도 읽힌다");
         assertEquals("LEAD", om.readValue("{\"parts\":{\"12\":\"LEAD\"}}", com.spring.aichat.dto.novel.NovelDtos.MakeRequest.class).parts().get(12L));
+    }
+
+    static Setup hero(Boolean minor) {
+        return new Setup("", "", "", SETUP.world(), new Me("하린", "쫓겨난 약사", "스승의 약방을 잃었다.", "약방을 되찾는다", true, minor), SETUP.cast(), SETUP.places(), List.of(), null, null);
+    }
+
+    @Test
+    void 주인공_이야기는_주인공을_중심으로_짠다() throws Exception {
+        Setup s = hero(false).tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
+        for (String t : List.of(NovelPrompts.pitchUser(s), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20)))
+            assertTrue(t.contains("# 주인공 — 플레이어가 맡는 사람\n하린 — 쫓겨난 약사") && t.contains("약방을 되찾는다") && t.contains("처음에 하린와(과)의 사이: 약방 문서를 맡아 둔 사람") && t.contains("처음 만나는 사이"));
+        for (String t : List.of(NovelPrompts.outlineSystem(), NovelPrompts.partSystem(), NovelPrompts.flowSystem(s)))
+            assertTrue(t.contains("주인공이 무엇을 하고, 말하고, 느끼고, 골랐는지는 쓰지 않는다") && t.contains("2. 같은 장의"));
+        assertFalse(NovelPrompts.flowSystem(s).contains("장마다 다른 사람일 수 있다"));
+        // 옛 이야기와 원작은 그대로다
+        assertFalse(SETUP.ofHero());
+        assertTrue(NovelPrompts.flowSystem(SETUP).contains("장마다 다른 사람일 수 있다") && !NovelPrompts.flowSystem(SETUP).contains("주인공이 무엇을 하고, 말하고"));
+        assertFalse(NovelPrompts.sceneSystem(SETUP, who("p:하린", "하린", Role.MAIN)).contains("# 주인공"));
+        var om = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertTrue(om.readValue(om.writeValueAsString(s), Setup.class).ofHero());
+        assertFalse(new Setup("", "", "", null, om.readValue("{\"name\":\"나\",\"role\":\"\",\"brief\":\"\"}", Me.class), List.of(), List.of(), List.of(), null, null).ofHero());
+    }
+
+    @Test
+    void 주인공으로_들어가면_아는_사이고_다른_사람으로_들어가면_주인공은_자리에_없다() {
+        Setup s = hero(false).tied(List.of(new Arc("가람", "주연", "지킨다", "약방 문서를 맡아 둔 사람")));
+        Role me = Role.of(s.me()), other = who("p:도윤", "도윤", Role.SUB);
+        Episode e = PLAN.chapters().get(0).episodes().get(0);
+        NovelBook k = new NovelBook(s, PLAN, null, List.of(by(1, other, true)), 2);
+        String mine = NovelPrompts.sceneSystem(s, me), theirs = NovelPrompts.sceneSystem(s, other);
+        assertTrue(mine.contains("플레이어가 이 사람이 되어") && !mine.contains("# 플레이어가 맡은 사람\n"));
+        assertTrue(theirs.contains("이번에는 플레이어가 맡지 않았다") && theirs.contains("# 플레이어가 맡은 사람\n도윤"));
+        assertTrue(NovelPrompts.sceneContext(k, by(1, me, false), e, null, SETUP.places().get(0), "day", null).contains("처음부터 안다"));
+        assertTrue(NovelPrompts.sceneContext(k, by(1, other, false), e, null, SETUP.places().get(0), "day", null).contains("처음 보는 사람이다"));
+        String flow = NovelPrompts.flowUser(k, 1);
+        assertTrue(flow.contains("# 주인공 — 플레이어가 맡는 사람\n하린") && flow.contains("# 플레이어가 잠깐 맡았던 다른 사람들\n도윤"));
+        assertTrue(NovelPrompts.judgeSystem(me, s).contains("이 작품의 주인공이다") && !NovelPrompts.judgeSystem(other, s).contains("이 작품의 주인공이다"));
+        assertFalse(flow.contains("원래 이야기의 주인공이 누구든"), "주인공에게까지 '남의 이야기에 들어온 사람'이라고 하지 않는다");
+        assertTrue(NovelPrompts.judgeUser(k, by(1, me, false), e, "").contains("약방 문서를 맡아 둔 사람") && !NovelPrompts.judgeUser(k, by(1, other, false), e, "").contains("약방 문서를 맡아 둔 사람"));
+        assertTrue(NovelPrompts.ideaSystem().contains("독자의 몫이다"), "줄거리 단계부터 주인공의 행동을 정하지 않는다");
+        for (String t : List.of("여성. 17세 여고생이다.", "남성. 17살, 학생", "17세 여고생이다.")) assertTrue(NovelService.youngHero(25, t, ""), t);
+        assertTrue(NovelService.youngHero(17, "약사", "") && NovelService.youngHero(null, "약사", "열일곱 살 견습생"));
+        assertFalse(NovelService.youngHero(25, "남성. 재벌 3세.", "") || NovelService.youngHero(null, "여성. 떠돌이 약사", "빚진 약사"));
+        assertTrue(Role.of(hero(true).me()).underage() && NovelPrompts.outlineUser(hero(true), 20).contains("미성년자다"), "페르소나의 나이가 주인공까지 이어진다");
     }
 
     @Test
@@ -295,8 +339,8 @@ class NovelBookTest {
         assertFalse(kid.same(grown), "나이를 고쳐도 어른으로 쌓은 사이를 물려받지 않는다");
         assertTrue(new NovelBook(SETUP, PLAN, null, List.of(by(1, kid, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"), "다른 사람으로 들어와도 하린이 미성년인 것은 안다");
         assertFalse(new NovelBook(SETUP, PLAN, null, List.of(by(1, grown, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"));
-        assertTrue(Role.of(new Me("하린", "열일곱 살 견습생", "")).underage());
-        assertFalse(Role.of(new Me("하린", "떠돌이 약사", "")).underage());
+        assertTrue(Role.of(new Me("하린", "열일곱 살 견습생", "", null, null, null)).underage());
+        assertFalse(Role.of(new Me("하린", "떠돌이 약사", "", null, null, null)).underage());
     }
 
     @Test

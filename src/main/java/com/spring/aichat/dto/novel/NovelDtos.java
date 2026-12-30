@@ -11,11 +11,11 @@ public final class NovelDtos {
 
     // ── 요청 ──
     /** ticket: 누를 때마다 새로 만드는 번호. 끊겨서 다시 물을 때 같은 번호를 보내면 쓰던 것을 이어받는다. */
-    /** parts: 캐릭터 id → LEAD(주연) | SUPPORT(조연). 없는 인물은 AI가 정한다. */
-    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String line, String meName, String ticket) {}
+    /** hero: 주인공. 이야기는 이 사람을 중심으로 짠다. parts: 캐릭터 id → LEAD(주연) | SUPPORT(조연). 없는 인물은 AI가 정한다. */
+    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String line, Hero hero, String ticket) {}
     public record MakeRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String title, String line, String blurb,
-                              String meName, String meRole, List<Want> wants) {}
-    /** as: 누구로("p:페르소나 id" | "s" 작품에 적힌 사람 | "c:인물 key"). 비면 작품에 적힌 사람이 주연으로 들어간다. weight: MAIN|SUB|EXTRA */
+                              Hero hero, String meRole, List<Want> wants) {}
+    /** as: 누구로("p:페르소나 id" | "s" 작품에 적힌 사람(주인공) | "c:인물 key"). 비면 주인공으로 들어간다. 주인공은 늘 주연이다. weight: MAIN|SUB|EXTRA */
     public record SceneRequest(String episodeKey, Integer door, String who, String place, String time, String wish, String as, String weight,
                                String reason) {}
     /** seen: 이미 보여 준 까닭 */
@@ -29,6 +29,9 @@ public final class NovelDtos {
     public record WorldPick(String kind, String ref, String name, String tagline, String img, List<Pick> cast) {}
 
     // ── 초안 ──
+    /** 주인공. who = 어떤 사람인가, want = 무엇을 바라는가(비울 수 있다), age = 비울 수 있다. */
+    public record Hero(String name, Integer age, String who, String want) {}
+    public record Heroes(List<Hero> heroes) {}
     public record Want(String who, String want) {}
     /** 부(部) 하나. 제안에서는 text가 한두 문장, 살을 붙인 뒤에는 그 부의 줄거리다. */
     public record Part(String name, String text) {}
@@ -50,7 +53,8 @@ public final class NovelDtos {
     public record NovelCard(Long id, String title, String status, int open, int made, int total, boolean finished, String worldName,
                             String img, String updatedAt) {}
 
-    public record CastView(String key, String name, String seal, String role, Long characterId, String slug, String img, String thumb) {}
+    /** tie: 이야기가 시작될 때 주인공과의 사이. 처음 만나는 사이거나 주인공이 없는 이야기면 null */
+    public record CastView(String key, String name, String seal, String role, Long characterId, String slug, String img, String thumb, String tie) {}
     public record PersonView(String who, String text, boolean changed) {}
     public record DoorView(String who, String whoName, String title, String sub) {}
 

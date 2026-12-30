@@ -109,6 +109,18 @@ public class NovelService {
         return db.call(() -> casting.worlds(user(username).getId()));
     }
 
+    /** 주인공 후보 3명. 유저가 골라 고쳐 쓴다. */
+    public Heroes heroes(String username, DraftRequest q) {
+        Setup s = draft(username, new DraftRequest(q.worldKind(), q.worldRef(), q.characterIds(), null, "", new Hero("주인공", null, "", ""), q.ticket()));
+        return resume(username, q.ticket(), () -> twice("주인공 후보", () -> {
+            List<Hero> l = NovelBook.nn(llm.json("주인공 후보", props.judgeModel(), "medium", 8000, NovelPrompts.heroSystem(), NovelPrompts.heroUser(s),
+                NovelSchemas.heroes(), Heroes.class, null).heroes()).stream().filter(h -> !NovelBook.blank(h.name()) && !NovelBook.blank(h.who()))
+                .filter(h -> s.cast().stream().noneMatch(c -> NovelScript.names(c.name(), null).contains(h.name().trim()))).limit(3).toList();
+            if (l.isEmpty()) throw new NovelLlmException("CUT", "쓸 수 있는 주인공 후보가 없습니다", null);
+            return new Heroes(l);
+        }));
+    }
+
     public Enriched enrich(String username, DraftRequest q) {
         Setup s = draft(username, q);
         if (NovelBook.blank(q.line())) throw bad("스토리 라인을 적어 주세요.");
@@ -171,7 +183,21 @@ public class NovelService {
     private Setup draft(String username, DraftRequest q) {
         requireOn();
         return db.call(() -> casting.setup(user(username), q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), "",
-            cut(q.meName(), 30), "", List.of()));
+            me(q.hero(), ""), List.of()));
+    }
+
+    /** 유저가 적은 주인공. 적은 것이 없으면 이름은 닉네임, 처지는 AI가 붙인 것이 된다. */
+    private Me me(Hero h, String role) {
+        if (h == null) return new Me("", role, "", "", true, null);
+        String who = guard.sanitizePersona(h.who()).replaceAll("[<>]", "").replaceAll("(?m)^\\s*#+\\s*", "").trim();
+        Integer age = h.age() == null || h.age() < 1 || h.age() > 9999 ? null : h.age();
+        return new Me(plain(h.name(), 30), NovelBook.blank(role) ? plain(firstLine(who), 61) : role, (age == null ? "" : age + "세. ") + who, plain(h.want(), 300), true,
+            youngHero(age, who, role));
+    }
+
+    /** 주인공이 19세 미만인가. 화면이 페르소나를 불러올 때 소개 앞에 성별을 붙인다 — 떼고 봐야 그 페르소나로 들어갈 때와 판정이 같다. */
+    static boolean youngHero(Integer age, String who, String role) {
+        return age == null ? young(who) || young(role) : age < 19 || saysYoung(NovelPrompts.nz(who).replaceFirst("^\\s*(?:여성|남성)\\.\\s*", ""));
     }
 
     private static List<String> keys(Setup s) { return s.cast().stream().map(Cast::key).toList(); }
@@ -192,7 +218,7 @@ public class NovelService {
                 if (novels.findByUserIdOrderByUpdatedAtDesc(u.getId()).stream().filter(x -> Novel.MAKING.equals(x.getStatus()) && live.contains(String.valueOf(x.getJobId()))).count() >= 2)
                     throw conflict("지금 쓰고 있는 이야기가 끝난 뒤에 새로 만들 수 있어요.");
                 Setup s = casting.setup(u, q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), cut(q.blurb(), 1000),
-                    plain(q.meName(), 30), plain(q.meRole(), 60), q.wants());
+                    me(q.hero(), plain(q.meRole(), 60)), q.wants());
                 EnergySplit charge = u.consumeEnergy(props.makeEnergy());
                 Novel n = Novel.create(u.getId(), NovelBook.blank(q.title()) ? "새 이야기" : cut(q.title().trim(), 60), props.chapters(), write(s));
                 n.startMaking(jobId, charge);
@@ -234,11 +260,15 @@ public class NovelService {
             record In(Setup s, int total, String title) {}
             In in = db.call(() -> {
                 Novel n = novels.findById(id).orElseThrow();
-                return new In(setup(n), n.getTotal(), n.getTitle());
+                Setup x = setup(n);   // 주인공을 정하기 전에 만들다 멈춘 이야기도 다시 쓰면 주인공 중심이 된다
+                Me h = x.me();
+                return new In(x.ofHero() ? x : new Setup(x.line(), x.blurb(), x.tone(), x.world(), new Me(h.name(), h.role(), h.brief(), h.want(), true, h.minor()), x.cast(), x.places(), x.bans(), x.original(), x.folks()),
+                    n.getTotal(), n.getTitle());
             });
-            Outline o = twice("이야기 설계", () -> outline(in.s(), in.total()));
-            Setup s = in.s().with(NovelBook.nn(o.folks()));
-            Plan plan = normalize(new Plan(o.title(), NovelPrompts.spine(o), chapters(id, jobId, in.s(), o), o.truth()), s);
+            int[] tries = {0};
+            Outline o = twice("이야기 설계", () -> outline(in.s(), in.total(), tries[0]++ > 0));
+            Setup s = in.s().with(NovelBook.nn(o.folks())).tied(o.arcs());
+            Plan plan = normalize(new Plan(o.title(), NovelPrompts.spine(o), chapters(id, jobId, s, o), o.truth()), s);
             db.run(() -> novels.lockById(id).filter(n -> jobId.equals(n.getJobId())).ifPresent(n -> {
                 n.setSetupJson(write(s));
                 n.made("새 이야기".equals(in.title()) ? cut(plan.title(), 60) : in.title(), write(plan), plan.chapters().size());
@@ -251,15 +281,16 @@ public class NovelService {
         }
     }
 
-    private Outline outline(Setup s, int total) {
+    /** @param last 마지막 시도인가. 유저가 정한 조연이 끝내 빠졌다고 이야기 전체를 버리지는 않는다 */
+    private Outline outline(Setup s, int total, boolean last) {
         Outline o = llm.json("이야기 설계", props.planModel(), props.planEffort(), 96000, NovelPrompts.outlineSystem(),
             NovelPrompts.outlineUser(s, total), NovelSchemas.outline(total, s.cast().stream().map(Cast::name).distinct().toList()), Outline.class, null);
         if (NovelBook.nn(o.chapters()).size() != total) throw new IllegalArgumentException("설계도의 장이 " + NovelBook.nn(o.chapters()).size() + "개입니다");
         for (Step c : o.chapters()) if (NovelBook.nn(c.episodes()).size() < 2) throw new IllegalArgumentException("설계도 " + c.no() + "장에 고를 장면이 모자랍니다");
         List<String> absent = s.cast().stream().map(Cast::name).filter(n -> o.chapters().stream().noneMatch(c -> c.episodes().stream().anyMatch(e -> NovelBook.nn(e.who()).stream().anyMatch(w -> w.contains(n) || n.contains(w))))).toList();
         if (!absent.isEmpty()) log.warn("📖 [NOVEL] 설계도에 나오지 않는 인물 | {}", absent);
-        List<String> lost = s.cast().stream().filter(c -> Cast.LEAD.equals(c.part()) && absent.contains(c.name())).map(Cast::name).toList();
-        if (!lost.isEmpty()) throw new IllegalArgumentException("독자가 정한 주연이 설계도에 없습니다 " + lost);
+        List<String> lost = s.cast().stream().filter(c -> (Cast.LEAD.equals(c.part()) || c.part() != null && !last) && absent.contains(c.name())).map(Cast::name).toList();
+        if (!lost.isEmpty()) throw new IllegalArgumentException("독자가 정한 인물이 설계도에 없습니다 " + lost);
         return o.keep(s);
     }
 
@@ -450,7 +481,7 @@ public class NovelService {
             NovelBook b = db.call(() -> book(novels.findById(id).orElseThrow(), scenes.findByNovelIdOrderByIdAsc(id)));
             Setup s = b.setup();
             Out o = llm.json("다음 장 다시 쓰기", props.planModel(), props.reviseEffort(), 24000, NovelPrompts.flowSystem(b.setup()),
-                NovelPrompts.flowUser(b, c), NovelSchemas.flow(keys(s), s.places().stream().map(Place::key).toList()), Out.class, null);
+                NovelPrompts.flowUser(b, c), NovelSchemas.flow(keys(s), s.places().stream().map(Place::key).toList(), s.ofHero()), Out.class, null);
             Chapter next = NovelBook.normalize(o.next(), c + 1, s);
             done = new Flow(Flow.DONE, jobId, System.currentTimeMillis(), o.news(),
                 NovelBook.nn(o.away()).stream().filter(a -> keys(s).contains(a.who())).toList(), next, o.course());
@@ -519,12 +550,13 @@ public class NovelService {
             List<RolePick> out = new ArrayList<>();
             Set<String> seen = new java.util.HashSet<>();
             for (UserPersona p : all) {
+                if (s.ofHero() && p.getName().trim().equals(s.me().name())) continue;   // 주인공 자신이다
                 // 프로필은 카드의 사본일 때가 많다 — 이름과 소개가 같으면 하나만
                 if (seen.add(p.getName().trim() + "|" + NovelPrompts.nz(p.getPersonaText()).trim())) {
                     out.add(new RolePick("p:" + p.getId(), Role.key(p.getName().trim(), minor(p)), p.getName().trim(), firstLine(p.getPersonaText()), block(s, p), p.getId()));
                 }
             }
-            if (!s.fromOriginal()) out.add(new RolePick("s", Role.of(s.me()).key(), s.me().name(), s.me().role(), null, null));
+            if (!s.fromOriginal()) out.add(s.ofHero() ? 0 : out.size(), new RolePick("s", Role.of(s.me()).key(), s.me().name(), s.me().role(), null, null));
             return new RolesView(out, cards.slotLimit(), cards.slotUsed());
         });
     }
@@ -566,12 +598,13 @@ public class NovelService {
         }
         if ("s".equals(ref)) {
             Role me = Role.of(s.me());
-            return new Role(me.key(), me.name(), me.role(), ((me.underage() ? "미성년자. " : "성인. ") + NovelPrompts.nz(me.brief())).trim(), w, cut(why, 120), me.minor());
+            return new Role(me.key(), me.name(), me.role(), ((me.underage() ? "미성년자. " : "성인. ") + NovelPrompts.nz(me.brief())).trim(), s.ofHero() ? Role.MAIN : w, cut(why, 120), me.minor());
         }
         Long uid = user(username).getId();
         UserPersona p = (ref.matches("p:\\d{1,18}") ? personaRows.findById(Long.valueOf(ref.substring(2))) : java.util.Optional.<UserPersona>empty())
             .filter(x -> x.isOwnedBy(uid)).orElseThrow(() -> conflict("페르소나를 찾을 수 없어요. 다시 골라 주세요."));
         String no = block(s, p);
+        if (s.ofHero() && p.getName().trim().equals(s.me().name())) throw conflict("주인공과 이름이 같은 페르소나예요. 다른 사람을 골라 주세요.");
         if ("SAME_NAME".equals(no)) throw conflict("등장인물과 이름이 겹치는 페르소나예요. 다른 사람을 골라 주세요.");
         if (no != null) throw conflict("페르소나의 나이를 먼저 적어 주세요.");
         String name = p.getName().trim();
@@ -622,8 +655,9 @@ public class NovelService {
             NovelBook b = book(n, list);
             if (b.open() > b.total()) throw conflict("이미 끝난 이야기예요.");
             boolean as = !b.setup().fromOriginal();
-            if (as && NovelBook.blank(q.as())) throw bad("누구로 들어갈지 골라 주세요.");
-            Role me = as ? role(username, b.setup(), q.as(), q.weight(), q.reason()) : null;
+            String who = NovelBook.blank(q.as()) && b.setup().ofHero() ? "s" : q.as();
+            if (as && NovelBook.blank(who)) throw bad("누구로 들어갈지 골라 주세요.");
+            Role me = as ? role(username, b.setup(), who, q.weight(), q.reason()) : null;
             NovelScene s;
             if (!NovelBook.blank(q.episodeKey())) {
                 Episode e = NovelBook.episode(b.chapter(b.open()), q.episodeKey());
@@ -803,7 +837,7 @@ public class NovelService {
         });
         if (!in.ready()) {
             Role me = in.b().role(in.r());
-            Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 6000, NovelPrompts.judgeSystem(me, in.b().setup().fromOriginal()),
+            Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 6000, NovelPrompts.judgeSystem(me, in.b().setup()),
                 NovelPrompts.judgeUser(in.b(), in.r(), in.e(), in.log()), NovelSchemas.judge(in.b().castKeys()), Result.class, null));
             if (NovelBook.blank(r.sum())) throw external();
             List<String> facts = NovelBook.nn(r.facts());

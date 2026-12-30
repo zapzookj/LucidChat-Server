@@ -27,7 +27,7 @@ final class NovelViews {
         boolean canAdd = b != null && b.plan() != null && b.canAdd();
         return new NovelView(n.getId(), n.getTitle(), n.getStatus(), n.getError(), n.getOpenNo(), n.getMade(), n.getTotal(),
             n.isReady() && n.isFinished(), s == null ? "" : s.blurb(), s == null ? "" : s.world().name(), s == null ? null : s.me(),
-            s == null ? List.of() : s.cast().stream().map(NovelViews::cast).toList(), s == null || b.plan() == null ? List.of() : places(b),
+            s == null ? List.of() : s.cast().stream().map(c -> cast(c, s.ofHero())).toList(), s == null || b.plan() == null ? List.of() : places(b),
             chapters, b == null ? List.of() : people(b.startPeople(), Set.of()), s != null && s.fromOriginal(), canAdd,
             canAdd ? b.away(b.open() - 1).stream().map(a -> new AwayView(a.who(), a.why())).toList() : List.of(),
             new RewriteView(rewrite), turnEnergy, b != null && b.plan() != null && b.ripples(b.open()));
@@ -47,8 +47,9 @@ final class NovelViews {
         return new RoleView(x.key(), x.name(), x.role(), x.castKey() != null ? Role.MAIN : x.weight(), x.reason());
     }
 
-    static CastView cast(Cast c) {
-        return new CastView(c.key(), c.name(), c.seal(), c.role(), c.characterId(), c.slug(), c.img(), c.thumb());
+    static CastView cast(Cast c, boolean hero) {
+        return new CastView(c.key(), c.name(), c.seal(), c.role(), c.characterId(), c.slug(), c.img(), c.thumb(),
+            hero && !NovelBook.blank(c.toMe()) && !c.toMe().startsWith("처음 만나는") ? c.toMe() : null);
     }
 
     private static ChapterView chapter(NovelBook b, List<NovelScene> scenes, int c) {

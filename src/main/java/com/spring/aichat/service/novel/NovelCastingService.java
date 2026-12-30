@@ -79,7 +79,7 @@ public class NovelCastingService {
             first(c.getThumbnailUrl(), c.getDefaultImageUrl()))).toList();
     }
 
-    Setup setup(User u, String kind, String ref, List<Long> ids, Map<Long, String> parts, String line, String blurb, String meName, String meRole, List<Want> wants) {
+    Setup setup(User u, String kind, String ref, List<Long> ids, Map<Long, String> parts, String line, String blurb, Me me, List<Want> wants) {
         NovelDocs.World world;
         List<Character> pool;
         List<Place> places = new ArrayList<>();
@@ -106,8 +106,9 @@ public class NovelCastingService {
         List<Character> picked = ids == null || ids.isEmpty() ? pool : pool.stream().filter(c -> ids.contains(c.getId())).toList();
         if (picked.isEmpty()) throw new BusinessException(ErrorCode.BAD_REQUEST, "함께할 인물을 골라 주세요.");
         List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants, parts == null ? null : parts.get(c.getId()))).toList();
-        String name = first(meName, u.getNickname());
-        return new Setup(line, blurb, "", world, new Me(name, first(meRole, "이 세계에 막 발을 들인 사람"), ""), cast, places, List.of(), null, null);
+        String name = first(me.name(), u.getNickname());
+        if (cast.stream().anyMatch(c -> NovelScript.names(c.name(), null).contains(name))) throw new BusinessException(ErrorCode.BAD_REQUEST, "주인공과 이름이 같은 인물이 있어요. 주인공의 이름을 바꾸거나 그 인물을 빼 주세요.");
+        return new Setup(line, blurb, "", world, new Me(name, first(me.role(), "이 세계에 막 발을 들인 사람"), me.brief(), me.want(), true, me.minor()), cast, places, List.of(), null, null);
     }
 
     private static Cast cast(Character c, List<Want> wants, String part) {
@@ -117,7 +118,7 @@ public class NovelCastingService {
             c.getAge() == null ? "성인" : c.getAge() + "세", cut(join(c.getAppearance(), c.getClothing()), 500),
             cut(join(c.getPersonality(), c.getCoreValues(), c.getFlaws()), 1200), cut(join(c.getTone(), c.getSpeechQuirks()), 700),
             c.getOocExample() == null ? List.of() : List.of(cut(c.getOocExample(), 400)), cut(first(want, c.getTagline()), 200),
-            cut(c.getBackstory(), 1000), "처음 만나는 사이", cut(first(c.getTagline(), c.getRole()), 40), c.getId(), c.getSlug(),
+            cut(c.getBackstory(), 1000), "", cut(first(c.getTagline(), c.getRole()), 40), c.getId(), c.getSlug(),
             standing(c), c.getThumbnailUrl(), Cast.LEAD.equals(part) || Cast.SUPPORT.equals(part) ? part : null);
     }
 

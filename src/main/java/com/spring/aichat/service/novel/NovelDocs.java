@@ -17,7 +17,14 @@ public final class NovelDocs {
     public record Setup(String line, String blurb, String tone, World world, Me me, List<Cast> cast, List<Place> places,
                         List<String> bans, Boolean original, List<Folk> folks) {
         public boolean fromOriginal() { return Boolean.TRUE.equals(original); }
+        /** 주인공(유저)을 중심으로 짠 이야기인가. 아니면 누구든 들어오는 이야기다(원작을 옮긴 작품, 옛 이야기). */
+        boolean ofHero() { return me != null && Boolean.TRUE.equals(me.hero()); }
         Setup with(List<Folk> more) { return new Setup(line, blurb, tone, world, me, cast, places, bans, original, more); }
+        /** 설계하며 정한 주인공과의 사이를 인물표에 적는다 — 장마다, 장면마다 이것을 본다. */
+        Setup tied(List<Arc> arcs) {
+            List<Cast> l = cast.stream().map(c -> c.tied(NovelBook.nn(arcs).stream().filter(a -> c.name().equals(a.who()) && !NovelBook.blank(a.tie())).map(Arc::tie).findFirst().orElse("처음 만나는 사이"))).toList();
+            return new Setup(line, blurb, tone, world, me, l, places, bans, original, folks);
+        }
     }
 
     /** 이야기를 설계하며 세운 조연 — 캐릭터가 아니라 그림도 근황도 없다. 장면을 쓰는 쪽이 같은 이름·속셈으로 부르게 여기 적어 둔다. */
@@ -27,9 +34,15 @@ public final class NovelDocs {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record World(String kind, String ref, String name, String brief, List<String> rules) {}
 
-    /** 주인공(유저). */
+    /**
+     * 주인공(유저). 옛 이야기에는 name·role·brief만 있다.
+     *
+     * @param want  무엇을 바라는가
+     * @param hero  이야기가 이 사람을 중심으로 짜였는가
+     * @param minor 19세 미만인가. 비면 소개글로 가린다
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Me(String name, String role, String brief) {}
+    public record Me(String name, String role, String brief, String want, Boolean hero, Boolean minor) {}
 
     /**
      * @param toMe  이야기가 시작될 때 주인공과의 사이
@@ -42,6 +55,10 @@ public final class NovelDocs {
                        Long characterId, String slug, String img, String thumb, String part) {
         public static final String LEAD = "LEAD";
         public static final String SUPPORT = "SUPPORT";
+
+        Cast tied(String with) {
+            return new Cast(key, name, seal, role, age, look, personality, speech, lines, want, secret, with, start, characterId, slug, img, thumb, part);
+        }
     }
 
     /**
@@ -77,15 +94,15 @@ public final class NovelDocs {
         /** 유저가 정한 비중은 AI가 다르게 적거나 그 사람을 빠뜨려도 남는다. 부를 나누어 쓰는 쪽은 여기 적힌 비중만 본다. */
         Outline keep(Setup s) {
             List<Arc> l = new java.util.ArrayList<>(NovelBook.nn(arcs).stream().map(a -> s.cast().stream().filter(c -> c.part() != null && a.who() != null && (a.who().trim().equals(c.name()) || a.who().trim().equals(c.key()))).findFirst()
-                .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text())).orElse(a)).toList());
-            for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want()));
+                .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text(), a.tie())).orElse(a)).toList());
+            for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want(), ""));
             return new Outline(title, question, truth, force, spine, folks, l, threads, chapters);
         }
     }
 
-    /** part = 주연 | 조연 */
+    /** part = 주연 | 조연. tie = 이야기가 시작될 때 주인공과의 사이 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Arc(String who, String part, String text) {}
+    record Arc(String who, String part, String text, String tie) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Clue(String what, int plant, int pay) {}
@@ -175,7 +192,7 @@ public final class NovelDocs {
         public static final String EXTRA = "EXTRA";
 
         static Role of(Me me) {
-            boolean minor = NovelService.young(me.role()) || NovelService.young(me.brief());
+            boolean minor = me.minor() != null ? me.minor() : NovelService.young(me.role()) || NovelService.young(me.brief());
             return new Role(key(me.name(), minor), me.name(), me.role(), me.brief(), MAIN, "", minor);
         }
 

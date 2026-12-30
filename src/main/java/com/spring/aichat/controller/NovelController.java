@@ -17,6 +17,7 @@ import java.util.List;
  *
  * <pre>
  * GET  /worlds                 고를 수 있는 세계관과 인물
+ * POST /draft/heroes           주인공 후보 3명
  * POST /draft/enrich           스토리 라인에 살 붙이기
  * POST /draft/pitches          이야기 3개 제안
  * GET  /                       내 이야기 목록
@@ -46,6 +47,12 @@ public class NovelController {
 
     @GetMapping("/worlds")
     public List<WorldPick> worlds(Authentication a) { return service.worlds(a.getName()); }
+
+    @PostMapping("/draft/heroes")
+    public Heroes heroes(@RequestBody DraftRequest q, Authentication a) {
+        limit("novel_hero", a, 4, 30);
+        return service.heroes(a.getName(), q);
+    }
 
     @PostMapping("/draft/enrich")
     public Enriched enrich(@RequestBody DraftRequest q, Authentication a) {
