@@ -29,6 +29,8 @@ public class HelperGoogleBridge {
 
     private static final int THINKING_TOKENS = 4096;
     private static final int REMEMBER = 500;
+    /** 여기서 만든 도구 호출의 표시 — 이 표시가 없으면 다른 공급자가 시작한 턴이다(서명이 없어 이어받으면 400). */
+    static final String ID = "toolu_g_";
 
     private final GoogleFirst googleFirst;
     private final HelperProperties props;
@@ -48,7 +50,9 @@ public class HelperGoogleBridge {
     Message create(MessageCreateParams params) {
         var p = googleFirst.props();
         JsonNode claude = ObjectMappers.jsonMapper().valueToTree(params._body());
-        JsonNode res = googleFirst.client().generateRaw(p.chatModel(), toGemini(claude, p.chatThinking()), props.callTimeoutMs(), true);
+        for (JsonNode m : claude.path("messages")) for (JsonNode b : m.path("content"))
+            if ("tool_use".equals(b.path("type").asText()) && !b.path("id").asText().startsWith(ID)) throw new GoogleApiException(null, GoogleAiClient.FAIL_SKIPPED, "Claude가 시작한 턴");
+        JsonNode res = googleFirst.client().generateRaw(p.chatModel(), toGemini(claude, p.chatThinking()), props.callTimeoutMs(), false);   // 채팅의 쿨다운을 건드리지 않는다
         try {
             return ObjectMappers.jsonMapper().readValue(om.writeValueAsString(toClaude(res, p.chatModel())), Message.class);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
@@ -131,7 +135,7 @@ public class HelperGoogleBridge {
             JsonNode call = part.path("functionCall");
             if (call.isObject()) {
                 flush(content, text);
-                String id = "toolu_" + UUID.randomUUID().toString().replace("-", "");
+                String id = ID + UUID.randomUUID().toString().replace("-", "");
                 if (part.hasNonNull("thoughtSignature")) signatures.put(id, part.path("thoughtSignature").asText());
                 ObjectNode use = content.addObject().put("type", "tool_use").put("id", id).put("name", call.path("name").asText());
                 use.set("input", call.path("args").isObject() ? call.path("args") : om.createObjectNode());

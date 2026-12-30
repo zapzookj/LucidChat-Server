@@ -2,7 +2,7 @@
 
 > 종원 요청(원문): "현재 앱의 LLM 라우팅 방식은 OpenRouter, Cluade API가 있는데 여기에 Google AI Studio API의 라우팅을 추가했으면 한다. (…) 각 모드나 토글 별 1순위, 2순위(폴백), 3순위(폴백) 경로를 어드민 페이지에서 직접 설정할 수 있었으면 한다."
 >
-> 상태: **백엔드 1차(채팅 8칸)·어드민 화면 구현 완료, 로컬 커밋, 미푸시·미배포.** BE 워크트리 `MuseLab\aichat-llm-routing`, 어드민 워크트리 `LucidChat-Front\LucidChat-Admin-llm-routing` (둘 다 브랜치 `feature/llm-routing`). 목업(종원 컨펌 2026-12-15) `docs/74_assets/llm_routing_admin_mockup.html`.
+> 상태: **2026-12-31 2차 — Google 직결이 기본 1순위(채팅 Helium, 무거운 작업 Neon). 자세한 것은 §8.** 1차(채팅 8칸 라우팅·어드민 화면)는 2026-12-15 구현. BE 워크트리 `MuseLab\aichat-llm-routing`, 어드민 워크트리 `LucidChat-Front\LucidChat-Admin-llm-routing` (둘 다 브랜치 `feature/llm-routing`). 목업(종원 컨펌 2026-12-15) `docs/74_assets/llm_routing_admin_mockup.html`.
 
 ## 1. 현행 실측 (2026-12-15, `origin/master` b263f88 코드 기준)
 
@@ -105,7 +105,7 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 | `service/llmroute/LlmRouteStats` | 호출 지점별 24시간 집계(메모리 — 재시작하면 0) |
 | `service/llmroute/LlmRouteAdminService` + `controller/admin/AdminLlmRouteController` | `/api/v1/admin/llm-routes/{state,versions,validate,ping,live,revert}` |
 | `service/promptlab/ChatModelChain.runRouted` | 저장된 순위대로 시도·폴백 |
-| `db/migration/V45__llm_routing.sql` | `llm_route_versions` |
+| `db/migration/V50__llm_routing.sql`(2026-12-31 V45에서 옮김) | `llm_route_versions` |
 
 **어드민(LucidChat-Admin)**
 
@@ -135,11 +135,11 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 1. 어드민 변경 이력에서 "이 버전으로 되돌리기" 또는 "전부 비우기" — 다음 턴부터.
 2. 어드민이 안 되면: `.env`에 `LLM_ROUTING_ENABLED=false` → app 재생성. 저장된 라우팅을 읽지도 적용하지도 않는다(전 호출 지점 코드 경로).
 3. 키만 빼기: `GOOGLE_AI_STUDIO_API_KEY` 삭제 → 재생성. Google 순위가 든 호출 지점은 로드 검증에서 탈락해 코드 경로로 내려간다(화면에 탈락 표시).
-4. 스키마: **코드를 먼저 되돌린 뒤** `DROP TABLE llm_route_versions;`(참조 없음) + `flyway_schema_history`의 V45 행 삭제. ⚠ 운영은 `ddl-auto: validate`라 이 코드가 떠 있는 채로 테이블만 지우면 엔티티 검증에서 기동이 실패한다.
+4. 스키마: **코드를 먼저 되돌린 뒤** `DROP TABLE llm_route_versions;`(참조 없음) + `flyway_schema_history`의 V50 행 삭제. ⚠ 운영은 `ddl-auto: validate`라 이 코드가 떠 있는 채로 테이블만 지우면 엔티티 검증에서 기동이 실패한다.
 
 **알아둘 것**
 - 라우팅을 탄 턴도 실험실 실행 기록·조기 감시에 그 칸의 실험실 버전 번호로 들어간다. 라우팅을 바꾼 직후의 실패율 변화는 실험실 버전 탓이 아닐 수 있다 — `fallback_reason`이 `route:`로 시작하면 라우팅을 탄 턴이다.
-- 마이그레이션 번호 V45는 술배틀 브랜치(`V45__playground_sessions.sql`)와 겹친다. 먼저 배포하는 쪽이 V45를 갖고 나머지는 번호를 올린다(운영 Flyway는 out-of-order 꺼짐).
+- 마이그레이션 번호는 V50이다(운영 최신 V49, 2026-12-31 확인). 술배틀 브랜치의 V45는 이제 V51 이상으로 올려야 한다(운영 Flyway는 out-of-order 꺼짐).
 
 **env**
 
@@ -152,13 +152,13 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 
 ## 6. 범위 밖·열린 항목 (종원 결정 필요)
 
-1. **극장 배치·보조 호출 라우팅(목업의 아래 두 묶음)** — 1차 구현에 없다. 이 호출들은 스트리밍이 아니라 Claude 비스트림 경로가 따로 필요하고(없음), 호출부 25곳을 공용 진입점으로 모아야 한다. 권고: 2차로 OpenRouter ↔ AI Studio 두 경로만 먼저.
-2. **도우미 노아** — Claude SDK 도구 호출에 묶여 있어 라우팅 대상에서 뺐다.
+1. **극장 배치·보조 호출 라우팅(목업의 아래 두 묶음)** — 극장 배치·엔딩은 §8에서 기본 1순위만 붙었다(어드민에서 순위를 고르는 칸은 아직 없다). 아래는 1차 때의 메모. 이 호출들은 스트리밍이 아니라 Claude 비스트림 경로가 따로 필요하고(없음), 호출부 25곳을 공용 진입점으로 모아야 한다. 권고: 2차로 OpenRouter ↔ AI Studio 두 경로만 먼저.
+2. **도우미 노아** — §8에서 Google → Claude 순서가 됐다. 어드민에서 고르는 칸은 없다.
 3. **술배틀·스토리 시뮬레이터** — master 합류 때 `ChatModelChain`을 쓰면 자동으로 라우팅을 탄다. 별도 클라이언트를 쓰면 대상 아님.
-4. **마이그레이션 번호** — 이 브랜치 V45. 술배틀 브랜치도 V45, 스토리 시뮬레이터는 V46을 쓴다. 운영 Flyway는 out-of-order가 꺼져 있어 **먼저 배포되는 쪽이 낮은 번호**여야 한다 → 배포 순서가 정해지면 뒤에 나가는 브랜치가 번호를 올린다.
+4. **마이그레이션 번호** — V50으로 정리(§5).
 5. **OSIV** — 저장 시 연결 시험(최대 수십 초) 동안 요청 스레드가 DB 커넥션을 쥘 수 있다(open-in-view 기본). 관리자 1명의 드문 저장이라 그대로 뒀다.
 6. **폴백 집계는 메모리** — 재시작하면 0. 채팅 턴은 `prompt_lab_runs.fallback_reason`에 `route:claude=…>google=…`로도 남는다(14일).
-7. 시크릿 칸의 직결 경로 약관: Gemini API 이용 정책의 성인 콘텐츠 조항은 이번에 다시 읽지 않았다(docs/60 부록 A의 "필터가 안 막는다 ≠ 약관이 허용한다" 그대로 유효).
+7. 시크릿 칸의 직결 경로 약관: 2026-12-31에 읽었다 → §8-5.
 
 ## 7. 검증 기록
 
@@ -176,3 +176,91 @@ Claude 순위의 사고·effort·maxTokens는 그 칸의 Claude 모델과 **같�
 | 별도 컨텍스트 검토 | Opus 검토 1회 — 지적 13건 중 11건 코드 반영(극장 턴 제외·비Google OpenRouter 고정 해제·스트림 누수·연결 시험 권한/검증·사고 수준 재시험·실패 결과의 프로바이더 표기·TTFT 재시도 사유 보존·강등 뒤 409 등), 2건은 문서화(조기 감시 귀속, 시크릿 칸 Google 직결 약관 — §6). 미설정 경로·서킷·트랜잭션·키 노출에서는 지적 없음 |
 | 어드민 화면 별도 검토 | Opus 검토 1회 — 높음 2건(새로 고침 뒤 남의 저장을 되돌릴 수 있음, 프로바이더를 바꾸면 뒤 순위가 지워짐)·중간 7건 전부 반영, 낮음 8건 중 6건 반영. 안 한 것: 탈락한 저장 순위를 칸에 미리 표시(배너와 "적용 안 됨" 칩으로만 보인다), 뒤로 가기 버튼에 대한 미저장 경고(앱이 BrowserRouter라 링크 클릭만 잡는다). 읽기 전용·킬 스위치·강등 화면 중 킬 스위치·강등은 **미측정**(코드만) |
 | Google 시간 초과·쿨다운(429·5xx) | **미측정** — 테스트 없음(실응답 미관측) |
+
+## 8. 2차 (2026-12-31) — Google 직결을 기본 1순위로
+
+> 종원 결정(원문): "급한대로 Google AI Studio 루트를 1순위로 설정하자(채팅 모델은 Gemini Helium, 무거운 작업은 Neon으로)"
+>
+> 까닭: Anthropic 콘솔 크레딧이 바닥나 Claude 직결만 쓰던 기능(작품 모드·노아·만약에)이 멈췄다.
+
+### 8-1. 모델 (공식 문서와 실제 호출로 확인, 2026-12-31)
+
+| | Helium | Neon |
+|---|---|---|
+| ID | `gemini-helium` | `gemini-4-neon` |
+| 문맥 / 출력 한도 | 1,048,576 / 65,536 (출력 한도에 사고 토큰 포함) | 같음 |
+| 사고 수준 | minimal·low·medium·high·xhigh | low·medium·high·xhigh (minimal은 400) |
+| 구조화 출력(`responseJsonSchema`) | 됨 | 됨 |
+| 100만 토큰당 입력 / 출력 / 캐시 읽기 | $1.50 / $7.50 / $0.075 | $3.00 / $15.00 / $0.15 |
+| 무료 등급 | 있음 | **없음** — 결제가 켜진 키여야 한다 |
+
+`gemini-4-helium`도 응답하지만 문서에는 없고 응답의 모델 이름이 `gemini-helium`이다. temperature·top_p는 받아도 무시된다. 2027-01-12부터 Gemini 4의 캐시 쓰기가 1.25배가 된다.
+
+### 8-2. 순서가 정해지는 법
+
+1. 어드민에 저장된 순위(채팅 8칸) — 있으면 그대로.
+2. 프롬프트 실험실에서 그 칸의 **모델을 직접 골랐으면** 그 모델(온도·길이·프롬프트만 바꾼 설정은 해당 없음).
+3. **기본 1순위 = Google**(`service/llmroute/GoogleFirst`). 실패하면 원래 경로(Claude → OpenRouter, 또는 OpenRouter)를 그대로 탄다.
+
+키가 없거나 스위치가 꺼져 있으면 3이 통째로 없다 — 원래 경로의 요청은 바이트까지 예전과 같다. 시크릿 턴은 3을 타지 않는다(8-5).
+
+### 8-3. 호출 지점 전수표
+
+| 묶음 | 호출 지점 | 1순위 | 다음 |
+|---|---|---|---|
+| 채팅 | 자유·스토리 일반 | Helium, 사고 low | Claude Sonnet 5.5 → OpenRouter |
+| 채팅 | 자유·스토리 부스트 | Helium, 사고 medium | OpenRouter(부스트 모델) |
+| 채팅 | 작품 모드 장면·주인공 후보·들어가는 까닭·장면 끝 | Helium | Claude |
+| 채팅 | 만약에(시뮬레이터) 보조 호출 6종 | Helium | Claude → 정적 폴백 |
+| 채팅 | 도우미 노아 | Helium(도구 호출 변환 `HelperGoogleBridge`) | Claude |
+| 무거운 작업 | 작품 모드 제안·살 붙이기·설계도·장 쓰기·결말·다시 쓰기 | Neon | Claude |
+| 무거운 작업 | 극장 배치·극장 엔딩 | Neon, 사고 low, 60초 | OpenRouter |
+| 무거운 작업 | UGC 캐릭터·세계관 구조화, 루틴 | Neon | OpenRouter |
+| 그대로 | **시크릿 턴 전부**(채팅·극장·만약에) | OpenRouter(만약에는 Claude) | — |
+| 그대로 | 극장 방 난입 턴, 극장 분기 선택지·명령 분류 | 원래 경로 | — |
+| 그대로 | 기억 요약·히로인 기억·스토리 이월·디렉터·속마음·V1 엔딩, 씬 일러 디렉터, UGC 심사·그림 판독, TTS 대본, 검열 게이트 | OpenRouter | — |
+
+"그대로"에 둔 까닭: Claude를 쓰지 않아 지금도 돌고 있고, 기억 요약 묶음은 시크릿 대화가 섞일 수 있다. 부스트의 사고 수준을 medium으로 둔 것은 일반과 모델이 같아졌기 때문이다(유료 기능의 차이를 남기려고 — 작업자 판단).
+
+알아둘 것: 시크릿을 켰다가 끈 방은 지난 시크릿 대화가 맥락에 남은 채 일반 칸으로 나간다. Claude 직결 때부터 같던 동작이고 이번에 바꾸지 않았다.
+
+### 8-4. 끊겼을 때
+
+- 채팅: 1순위가 첫 장면을 내보낸 뒤 끊겨도 원래 경로가 이어받고, 첫 장면은 다시 나가지 않는다. 실행 기록 `fallback_reason = route:google=<까닭>>…`.
+- 작품 모드: 글이 이미 나간 뒤에는 그 호출 안에서 공급자를 바꾸지 않는다(문장이 섞이므로). 다시 부르면 60초 동안 Claude부터. 429·5xx·연결 오류는 2번까지 다시 부르되, 장면은 15초가 지났으면 바로 다음 경로로.
+- 작품 모드의 "거절"은 내용 때문에 막힌 것(SAFETY·PROHIBITED_CONTENT·BLOCKLIST·SPII)만이다. 그 밖의 중단은 잘림으로 보고 다시 시도한다.
+- 노아: 채팅과 쿨다운을 나눠 갖지 않는다. 한 번 실패하면 60초 동안 Claude부터, Claude가 시작한 턴은 끝까지 Claude.
+- 무거운 JSON: 오류·시간 초과·잘림·JSON 아님·장면 0개면 원래 경로.
+
+### 8-5. 안전 설정과 약관
+
+- **안전 설정**: 조절할 수 있는 4가지(괴롭힘·혐오·성적·위험)를 모두 `OFF`로 보낸다. 우리가 더 막는 것은 없다. 아동 안전 같은 내장 보호는 끌 수 없고, 거기 걸리면 "차단"으로 오고 다음 경로로 넘어간다.
+- **시크릿**: Google의 생성형 AI 금지 사용 정책은 노골적 성적 내용 생성을 금지한다. 성인 인증이나 픽션이라는 예외가 없다(2027-01-05 개정판도 같다). 그래서 **시크릿은 직결로 보내지 않는다.** 기존 시크릿 경로(OpenRouter가 부르는 Gemini)도 같은 정책이 걸릴 수 있다 — 종원 판단 대기.
+- **나이**: Gemini API 약관은 18세 미만이 대상이거나 접근할 가능성이 큰 서비스에서의 사용을 금지한다. 우리 서비스는 성인 전용이 아니다 — 종원 판단 대기.
+- **키 종류**: 결제가 꺼진 키로 보낸 글은 학습과 사람 검토에 쓰일 수 있다. 결제가 켜진 키는 아니다.
+
+### 8-6. 스위치
+
+| env | 기본 | 뜻 |
+|---|---|---|
+| `LLM_GOOGLE_FIRST_CHAT` / `LLM_GOOGLE_FIRST_HEAVY` | true | false면 그 묶음은 예전 순서 |
+| `LLM_GOOGLE_CHAT_MODEL` / `LLM_GOOGLE_HEAVY_MODEL` | gemini-helium / gemini-4-neon | |
+| `LLM_GOOGLE_CHAT_THINKING` / `LLM_GOOGLE_BOOST_THINKING` / `LLM_GOOGLE_HEAVY_THINKING` | low / medium / low | 작품 모드는 자기 설정(`novel.*-effort`)을 쓴다 |
+| `LLM_ROUTING_ENABLED` | true | false면 저장된 순위도 기본 1순위도 없음 |
+
+Claude 크레딧을 채운 뒤 예전 순서로 돌아가려면 위 두 줄을 `false`로 넣고 app을 다시 만든다. 채팅만이라면 어드민에서 순위를 저장해도 된다.
+
+### 8-7. 확인한 것 (2026-12-31, 개발기 키)
+
+| 항목 | 결과 |
+|---|---|
+| 앱 기동 | 통과 — 격리 DB 복제본(V42)에 V43~V50이 Flyway로 적용되고 기동. 로그 `[GOOGLE-FIRST] 채팅 1순위 (gemini-helium) · 무거운 작업 1순위 (gemini-4-neon)` |
+| 실제 채팅 한 턴(앱 전체) | 통과 — 첫 장면 5.9초, 끝까지 7.6초, 입력 9,143 / 출력 679(사고 473). 다른 키는 전부 가짜여서 Google이 답한 것이 확실하다 |
+| 작품 모드 20장 설계도(인물 6명) | 통과 — Neon 270초, 출력 34,688(사고 21,317), 약 $0.52. 인물 15명은 **미측정**(출력 한도 65,536에 더 가까워진다) |
+| 작품 모드 장 쓰기 / 주인공 후보 | 통과 — Neon 55.7초 / Helium 10.8초 |
+| 극장 크기 JSON(장면 7개) | 통과 — Neon low 23~25초 |
+| 노아 도구 왕복 | 통과 — Helium 2라운드 |
+| 전체 시험 | 1136건 중 실패 3 — 환경 2건(DB 없는 컨텍스트 시험, CRLF 픽스처)과 부하로 흔들린 1건(`ChatModelChainTest.killSwitch…`, 단독 통과). 검토 반영 뒤에는 관련 묶음만 다시 돌려 통과 |
+| 별도 검토(Opus) | 6건 지적, 모두 반영 — 만약에의 시크릿 누출(높음), 일시적 중단을 거절로 본 것, 노아가 채팅 쿨다운을 건드린 것, 실험실 모델 무시, 짧은 호출의 사고 여유, 장면 재시도 시간 |
+| 실제 429·5xx에서 넘어가기 | **미측정**(모의 시험만) |
+| 글의 품질(Sonnet·Opus와 비교) | **미측정** — 사람이 읽어 봐야 한다 |

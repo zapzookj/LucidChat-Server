@@ -65,6 +65,9 @@ class NovelLlmRoutingTest {
         stream(null, new GoogleApiException(200, GoogleAiClient.FAIL_BLOCKED + ":SAFETY", ""));
         assertEquals("REFUSED", assertThrows(NovelLlmException.class, () -> client().json("설계", props.planModel(), "high", 100, "s", "u", Map.of(), Map.class, null)).code());
         reset(google);
+        stream(null, new GoogleApiException(200, GoogleAiClient.FAIL_BLOCKED + ":OTHER", ""));   // 내용 때문이 아닌 중단은 다시 해 볼 수 있다
+        assertEquals("CUT", assertThrows(NovelLlmException.class, () -> client().json("결말", props.planModel(), "high", 100, "s", "u", Map.of(), Map.class, null)).code());
+        reset(google);
         stream("{", null);
         assertEquals("STOPPED", assertThrows(NovelLlmException.class, () -> client().json("쓰기", props.planModel(), "low", 100, "s", "u", Map.of(), Map.class,
             t -> { throw new NovelLlmException("STOPPED", "", null); })).code());

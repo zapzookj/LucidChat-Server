@@ -37,7 +37,7 @@ class HeavyJsonClientTest {
     @Test
     void neonFirst() {
         answers("{\"from\":\"google\"}");
-        JsonCompletion c = client(true).completeJsonDetailed("m", "s", "u", 4000, 0.9, false);
+        JsonCompletion c = client(true).completeJsonDetailed("m", "s", "u", 4000, 0.9, false, null);
         assertThat(c.content()).contains("google");
         assertThat(c.provider()).isEqualTo("google");
         verify(google).generate(argThat(k -> k.model().equals("gemini-4-neon") && k.json()), any(), eq(60_000L), eq(true));
@@ -51,6 +51,15 @@ class HeavyJsonClientTest {
         reset(google);
         answers("미안하지만 쓸 수 없어요");
         assertThat(client(true).completeJson("m", "s", "u", 4000, 0.9)).contains("or");
+    }
+
+    /** 형식은 맞는데 알맹이가 빈 응답(장면 0개)도 원래 경로로 간다. */
+    @Test
+    void fallsBackWhenListIsEmpty() {
+        answers("{\"scenes\":[]}");
+        assertThat(client(true).completeJsonDetailed("m", "s", "u", 4000, 0.9, false, "scenes").provider()).isEqualTo("openrouter");
+        answers("{\"scenes\":[{}]}");
+        assertThat(client(true).completeJsonDetailed("m", "s", "u", 4000, 0.9, false, "scenes").provider()).isEqualTo("google");
     }
 
     @Test

@@ -187,7 +187,8 @@ public class ChatModelChain {
         }
 
         // [docs/74 §8] 저장된 순위가 없으면 기본 1순위(Google Helium)를 먼저 시도하고, 실패하면 아래 원래 흐름을 그대로 탄다.
-        com.spring.aichat.service.llmroute.LlmRouteConfig.Step first = !routable || routeRuntime == null || googleClient == null ? null
+        //   프롬프트 실험실에서 이 칸의 모델을 직접 골랐으면 그 선택이 이긴다.
+        com.spring.aichat.service.llmroute.LlmRouteConfig.Step first = !routable || routeRuntime == null || googleClient == null || !sameModels(eff, codeDefaults.forMode(mode).get(slot)) ? null
             : routeRuntime.defaultFirst(secret, boost);
         if (first == null) return runCode(mode, slot, versionNo, eff, secret, messages, onFirstScene, onEventStatus, roomId, logTag, start);
         String point = com.spring.aichat.service.llmroute.LlmRouteCatalog.key(mode, slot);
@@ -205,6 +206,11 @@ public class ChatModelChain {
             g.eventStatusEmitted() ? s -> { } : onEventStatus, roomId, logTag, start);
         if (routeStats != null) routeStats.record(point, o.ok() ? 2 : 0);
         return o.after("route:google=" + why);
+    }
+
+    private static boolean sameModels(EffectiveSlot a, EffectiveSlot b) {
+        return java.util.Objects.equals(a.openrouter().model(), b.openrouter().model())
+            && java.util.Objects.equals(a.claude() == null ? null : a.claude().model(), b.claude() == null ? null : b.claude().model());
     }
 
     private com.spring.aichat.external.GoogleAiClient.Attempt googleStep(com.spring.aichat.service.llmroute.LlmRouteConfig.Step step,

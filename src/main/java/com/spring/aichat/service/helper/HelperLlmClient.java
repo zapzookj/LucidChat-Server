@@ -23,9 +23,13 @@ import java.time.Duration;
 @Component
 public class HelperLlmClient {
 
+    /** Google이 실패한 뒤 Claude부터 부르는 시간 — 채팅의 쿨다운과 따로 둔다. */
+    private static final long GOOGLE_REST_MS = 60_000;
+
     private final AnthropicClient client;
     private final HelperGoogleBridge google;
     private final com.spring.aichat.service.llmroute.GoogleFirst googleFirst;
+    private volatile long googleRestUntil;
 
     public HelperLlmClient(ClaudeConsoleProperties claudeProps, HelperProperties props, HelperGoogleBridge google,
                            com.spring.aichat.service.llmroute.GoogleFirst googleFirst) {
@@ -51,10 +55,11 @@ public class HelperLlmClient {
 
     /** 1순위 Google 직결(docs/74 §8), 실패하면 Claude. 둘 다 안 되면 예외. */
     public Message create(MessageCreateParams params) {
-        if (googleFirst.chat()) {
+        if (googleFirst.chat() && (client == null || System.currentTimeMillis() >= googleRestUntil)) {
             try {
                 return google.create(params);
             } catch (RuntimeException e) {
+                googleRestUntil = System.currentTimeMillis() + GOOGLE_REST_MS;
                 log.warn("🧭 [HELPER] google 실패 — {} | {}", client != null ? "Claude로" : "남은 경로 없음", e.toString());
                 if (client == null) throw e;
             }

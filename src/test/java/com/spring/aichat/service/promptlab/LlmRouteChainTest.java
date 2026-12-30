@@ -134,6 +134,23 @@ class LlmRouteChainTest {
         }
     }
 
+    /** 실험실에서 모델을 직접 골랐으면 그 선택이 이긴다. 온도만 바꾼 설정은 1순위를 건드리지 않는다. */
+    @Test
+    void googleFirst_yieldsToLabModel() throws Exception {
+        try (LocalSseServer server = new LocalSseServer()) {
+            OpenAiProperties oprops = props(server.baseUrl());
+            GoogleAiClient g = google(GOOGLE_OK);
+            ChatModelChain chain = new ChatModelChain(failingClaude(ClaudeChatStreamClient.FAIL_CREDIT), new OpenRouterStreamClient(oprops, MAPPER),
+                new LlmCircuitBreaker(), defaults(CLAUDE_PROD, oprops));
+            chain.routing(googleFirst(null, g), g, new LlmRouteStats());
+            assertThat(chain.run(PromptLabCatalog.FREE, ChatModelChainTest.live(PromptLabCatalog.FREE,
+                "{\"slots\":{\"NORMAL\":{\"openrouter\":{\"model\":\"x/y\"}}}}"), false, false, MESSAGES, s -> { }, s -> { }, 1L, "T").provider()).isEqualTo("openrouter");
+            verify(g, never()).tryStream(any(), any(), any(), any());
+            assertThat(chain.run(PromptLabCatalog.FREE, ChatModelChainTest.live(PromptLabCatalog.FREE,
+                "{\"slots\":{\"NORMAL\":{\"openrouter\":{\"temperature\":0.5}}}}"), false, false, MESSAGES, s -> { }, s -> { }, 1L, "T").provider()).isEqualTo("google");
+        }
+    }
+
     /** 1순위가 첫 장면을 내보낸 뒤 끊겨도 원래 경로가 예전 바이트로 이어받고, 첫 장면은 다시 나가지 않는다. */
     @Test
     void googleFirst_failure_runsOriginalPath() throws Exception {

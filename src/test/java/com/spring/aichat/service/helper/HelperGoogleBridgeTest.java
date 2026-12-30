@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -60,6 +61,17 @@ class HelperGoogleBridgeTest {
         assertThat(result.path("name").asText()).isEqualTo(HelperPrompt.T_SEARCH);
         assertThat(result.at("/response/result").asText()).isEqualTo("없음");
         assertThat(next.at("/toolConfig/functionCallingConfig/allowedFunctionNames/0").asText()).isEqualTo(HelperPrompt.T_SEARCH);
+    }
+
+    /** Claude가 시작한 턴은 서명이 없어 이어받지 않는다(부르지도 않는다). */
+    @Test
+    void 다른_공급자가_시작한_턴은_건너뛴다() {
+        GoogleAiClient g = mock(GoogleAiClient.class);
+        when(g.enabled()).thenReturn(true);
+        MessageCreateParams p = params().addAssistantMessageOfContentBlockParams(List.of(ContentBlockParam.ofToolUse(ToolUseBlockParam.builder()
+            .id("toolu_01abc").name(HelperPrompt.T_SEARCH).input(com.anthropic.core.JsonValue.from(java.util.Map.of("query", "다정"))).build()))).build();
+        assertThatThrownBy(() -> bridge(g).create(p)).isInstanceOf(GoogleAiClient.GoogleApiException.class);
+        verify(g, never()).generateRaw(any(), any(), anyLong(), anyBoolean());
     }
 
     /** 실제 호출(GOOGLE_AI_LIVE_TEST=1): 강제 검색 → 결과 돌려주기 → 다음 응답. */

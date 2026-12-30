@@ -247,7 +247,7 @@ public class TheaterBatchGenerator {
             generated = batchLab.generate(new com.spring.aichat.service.promptlab.TheaterBatchLab.Request(
                     room.getId(), state.getCurrentAct().getNumber(), state.getCurrentChapter(), state.getCurrentBatchId(),
                     boostOf(room), promptCtx, recentScenesMemory, systemPrompt, codeModel),
-                call -> invokeLlm(call, params.effectiveSecretMode() || room.isSecretModeActive()), out -> validateBatch(out, speaker, targetSize));
+                call -> invokeLlm(call, params.effectiveSecretMode() || room.isSecretModeActive() || !call.model().equals(codeModel)), out -> validateBatch(out, speaker, targetSize));
         } catch (com.spring.aichat.service.promptlab.TheaterBatchLab.ValidationFailed v) {
             throw v.original();
         } catch (Exception e) {
@@ -770,9 +770,9 @@ public class TheaterBatchGenerator {
      * 파싱 실패는 종전 문구 "배치 JSON 파싱 실패: …"의 {@code ParseFailed}(ExternalApiException 하위)로 던진다.
      */
     private com.spring.aichat.service.promptlab.TheaterBatchLab.Invocation invokeLlm(
-            com.spring.aichat.service.promptlab.TheaterBatchLab.Call call, boolean secret) {
+            com.spring.aichat.service.promptlab.TheaterBatchLab.Call call, boolean original) {
         OpenRouterClient.JsonCompletion completion = heavyJsonClient.completeJsonDetailed(
-            call.model(), call.system(), call.user(), call.maxTokens(), call.temperature(), secret);
+            call.model(), call.system(), call.user(), call.maxTokens(), call.temperature(), original, "scenes");
         String responseText = completion.content();
 
         String cleanJson = extractJson(responseText);

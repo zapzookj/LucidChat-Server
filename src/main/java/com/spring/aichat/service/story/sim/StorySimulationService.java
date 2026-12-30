@@ -153,7 +153,7 @@ public class StorySimulationService {
     private record ParentSnap(
         Long roomId, Long userId, String worldName, Long heroineId, String heroineName,
         String hereKey, String hereLabel, Map<String, String> declaredPlaceKeys, Map<String, Integer> dials,
-        boolean canonUsedToday, SimView openSimView, long logCount, List<CastRef> cast
+        boolean canonUsedToday, SimView openSimView, long logCount, List<CastRef> cast, boolean secret
     ) {
         /** 지금 장소를 뺀 선언 장소 이름(화면 이름 → 키 맵의 키). */
         List<String> declaredPlaces() { return List.copyOf(declaredPlaceKeys.keySet()); }
@@ -232,7 +232,7 @@ public class StorySimulationService {
         return new ParentSnap(room.getId(), room.getUser().getId(),
             view != null ? view.displayName() : "", h.getCharacter().getId(), h.getCharacter().getName(),
             hereKey, hereLabel, declared, dials, canonUsedToday(room), open != null ? toView(open) : null,
-            logRepo.countByRoomId(roomId), cast);
+            logRepo.countByRoomId(roomId), cast, room.isSecretModeActive());
     }
 
     private Optional<LlmMaterials> callMaterials(ParentSnap p, List<String> recent) {
@@ -265,7 +265,7 @@ public class StorySimulationService {
         return llm.callJson("재료", system, user, "materials",
                 Map.of("storyPlaces", Map.of("type", "array", "items", placeItem),
                        "questions", Map.of("type", "array", "items", qItem)),
-                List.of("storyPlaces", "questions"))
+                List.of("storyPlaces", "questions"), p.secret())
             .map(out -> {
                 List<StoryPlace> places = new ArrayList<>();
                 for (Map<String, Object> m : listOfMaps(out.get("storyPlaces"))) {
@@ -459,8 +459,8 @@ public class StorySimulationService {
                 // '전제 읽기' — 장소 이름(12자 이내 명사구) + 선택 시간대.
                 //   [0단계 실험] "로제타와 함께 있는 공"(서버가 중간 절단)·"눈보라 갇힌 산장" 사례 → 서버는 자르지 않는다.
                 //   12자를 넘으면 한 번 더 묻고, 그래도 넘거나 장소가 없으면 본편 장소 그대로(imagined=false).
-                StageRead sr = readStage(premiseText, false);
-                if (sr != null && sr.placeName() != null && sr.placeName().length() > STAGE_PLACE_MAX) sr = readStage(premiseText, true);
+                StageRead sr = readStage(premiseText, false, p.secret());
+                if (sr != null && sr.placeName() != null && sr.placeName().length() > STAGE_PLACE_MAX) sr = readStage(premiseText, true, p.secret());
                 if (sr != null && sr.placeName() != null && !sr.placeName().isEmpty()
                         && sr.placeName().length() <= STAGE_PLACE_MAX) {
                     placeName = sr.placeName();
@@ -474,7 +474,7 @@ public class StorySimulationService {
                 // [2026-12-17] '이어서'여도 전제가 지금과 다른 자리를 말하면 무대를 그곳으로 옮긴다.
                 //   운영 기록: 제왕성에서 이어서 시작한 "연무장을 지나가는데 시비" 전제가 직전 장면(제왕성·그 자리의 인물)에 끌려 실행되지 않았다.
                 //   지시문만으로는 로컬 재실험에서도 직전 장면을 이어 썼다 — 방의 장소·그 자리의 인물이 바뀌어야 한다.
-                StageRead sr = readStage(premiseText, false);
+                StageRead sr = readStage(premiseText, false, p.secret());
                 String pn = sr != null ? sr.placeName() : null;
                 String here = p.hereLabel() == null ? "" : p.hereLabel();
                 if (pn != null && !pn.isEmpty() && pn.length() <= STAGE_PLACE_MAX
@@ -529,7 +529,7 @@ public class StorySimulationService {
         Optional<Map<String, Object>> out = llm.callJson("인물", system,
             "<인물목록>\n" + String.join(", ", byName.keySet()) + "\n</인물목록>\n<상황>\n" + premiseText + "\n</상황>", "cast",
             Map.of("present", Map.of("type", "array", "items", Map.of("type", "string")), "lead", Map.of("type", "string")),
-            List.of("present", "lead"));
+            List.of("present", "lead"), p.secret());
         if (out.isPresent()) {
             Object arr = out.get().get("present");
             if (arr instanceof List<?> l) for (Object o : l) { Long id = byName.get(str(o).trim()); if (id != null) present.add(id); }
@@ -549,7 +549,7 @@ public class StorySimulationService {
     private record StageRead(String placeName, DayPart dayPart) {}
 
     /** '전제 읽기' 한 번. 실패하면 null. placeName은 자르지 않고 그대로(호출부가 길이로 판정). 장소가 없으면 placeName=null. */
-    private StageRead readStage(String premiseText, boolean strict) {
+    private StageRead readStage(String premiseText, boolean strict, boolean secret) {
         String system = """
             너는 유저가 쓴 '만약에' 상황 문장에서 장면의 무대(장소)만 뽑는다.
             - placeName: 장소만 가리키는 자연스러운 짧은 명사구, 공백 포함 12자 이내. 예: "눈 덮인 산장", "밤바다 방파제", "도서관 옥상".
@@ -560,7 +560,7 @@ public class StorySimulationService {
             """ + (strict ? "\n주의: 직전 답이 12자를 넘었다. 이번에는 반드시 12자 이내로 줄인 장소 이름만 쓴다." : "");
         return llm.callJson("전제", system, "<상황>\n" + premiseText + "\n</상황>", "stage",
                 Map.of("placeName", Map.of("type", "string"), "dayPart", Map.of("type", "string")),
-                List.of("placeName"))
+                List.of("placeName"), secret)
             .map(m -> {
                 String pn = SimulationPrompt.normalize(str(m.get("placeName")));
                 if (pn.isEmpty() || "null".equalsIgnoreCase(pn)) pn = null;
@@ -791,7 +791,7 @@ public class StorySimulationService {
 
     private record StandInCtx(Long userId, Long simRoomId, String persona, String nickname, String premise,
                               String tone, List<String> userVoice, List<String> simLines,
-                              List<String> ownLines, boolean firstHereLine) {}
+                              List<String> ownLines, boolean firstHereLine, boolean secret) {}
 
     public StandInResponse standIn(Long simId, String username, String toneRaw) {
         requireEnabled();
@@ -812,7 +812,7 @@ public class StorySimulationService {
             boolean firstHere = "HERE".equals(sim.getWhereKind()) && sim.getTurn() == 0;
             String nick = SimulationPrompt.normalize(room.getEffectiveNickname(user), 30);
             return new StandInCtx(user.getId(), sim.getSimRoomId(), SimulationPrompt.normalize(room.getEffectivePersona(user), 600),
-                nick.isEmpty() ? "유저" : nick, sim.getPremiseForPrompt(), tone, voice, simLines, own, firstHere);
+                nick.isEmpty() ? "유저" : nick, sim.getPremiseForPrompt(), tone, voice, simLines, own, firstHere, room.isSecretModeActive());
         }));
 
         String toneDesc = switch (c.tone()) {
@@ -844,7 +844,7 @@ public class StorySimulationService {
                     + "\n\n<유저가 평소 쓴 말>\n" + String.join("\n", c.userVoice()) + "\n</유저가 평소 쓴 말>"
                     + "\n\n<이미 한 말>\n" + (c.ownLines().isEmpty() ? "(없음)" : String.join("\n", c.ownLines())) + "\n</이미 한 말>"
                     + "\n\n<지금 장면>\n" + String.join("\n", c.simLines()) + "\n</지금 장면>",
-                "say", Map.of("line", Map.of("type", "string")), List.of("line"))
+                "say", Map.of("line", Map.of("type", "string")), List.of("line"), c.secret())
             .map(m -> cleanLine(str(m.get("line"))))
             .filter(s -> !s.isEmpty())
             .orElseGet(() -> fallbackStandIn(c.tone()));
@@ -881,13 +881,14 @@ public class StorySimulationService {
 
     public SimView check(Long simId, String username) {
         requireEnabled();
-        record Ctx(String question, String answersJson, List<String> lines) {}
+        record Ctx(String question, String answersJson, List<String> lines, boolean secret) {}
         Ctx c = worker.call(() -> tx.execute(s -> {
             StorySimulation sim = loadOwnedSim(simId, username);
             if (!sim.isActive()) throw new BusinessException(ErrorCode.SIM_FINISHED, "이 가정은 이미 끝났어요.");
             if (!sim.hasQuestion()) throw new BadRequestException("물음이 없는 가정이에요.");
             if (sim.getTurn() < 4) throw new BadRequestException("아직 판정하기엔 일러요.");
-            return new Ctx(sim.getQuestion(), sim.getAnswersJson(), simLinesSince(sim, 30));
+            return new Ctx(sim.getQuestion(), sim.getAnswersJson(), simLinesSince(sim, 30),
+                roomRepo.findById(sim.getSimRoomId()).map(ChatRoom::isSecretModeActive).orElse(true));
         }));
         if (c.question() == null) return get(simId, username);
 
@@ -900,7 +901,7 @@ public class StorySimulationService {
             "물음: " + c.question() + "\n답 후보: " + String.join(", ", parseStrings(c.answersJson()))
                 + "\n\n<기록>\n" + String.join("\n", c.lines()) + "\n</기록>",
             "verdict", Map.of("answered", Map.of("type", "boolean"), "answer", Map.of("type", "string")),
-            List.of("answered", "answer"));
+            List.of("answered", "answer"), c.secret());
         if (out.isPresent() && Boolean.TRUE.equals(out.get().get("answered"))) {
             String ans = SimulationPrompt.normalize(str(out.get().get("answer")), 80);
             worker.call(() -> tx.execute(s -> {
@@ -920,7 +921,7 @@ public class StorySimulationService {
         requireEnabled();
         record Ctx(boolean active, String premise, String question, List<String> answers, String bet,
                    String heroineName, String provisional, SceneText scene, List<String> heroVoice,
-                   String userName, long ordinal) {}
+                   String userName, long ordinal, boolean secret) {}
         Ctx c = worker.call(() -> tx.execute(s -> {
             StorySimulation sim = loadOwnedSim(simId, username);
             ChatRoom simRoom = roomRepo.findWithMemberAndWorldById(sim.getSimRoomId()).orElse(null);
@@ -932,7 +933,8 @@ public class StorySimulationService {
             return new Ctx(sim.isActive(), sim.getPremiseText(), sim.getQuestion(), parseStrings(sim.getAnswersJson()),
                 sim.getBet(), sim.getHeroineName(), sim.getResultAnswer(), scene,
                 voice.subList(Math.max(0, voice.size() - 10), voice.size()),
-                nick.isEmpty() ? "유저" : nick, simRepo.countByParentRoomId(sim.getParentRoomId()));
+                nick.isEmpty() ? "유저" : nick, simRepo.countByParentRoomId(sim.getParentRoomId()),
+                simRoom == null || simRoom.isSecretModeActive());
         }));
         if (!c.active()) return get(simId, username);   // 멱등 — 이미 끝났으면 그 결과
 
@@ -970,7 +972,7 @@ public class StorySimulationService {
                 "title", Map.of("type", "string"), "answer", Map.of("type", "string"),
                 "evidence", Map.of("type", "string"), "dreamLine", Map.of("type", "string"),
                 "matchedAnswer", Map.of("type", "string")),
-            List.of("title", "answer", "evidence", "dreamLine"));
+            List.of("title", "answer", "evidence", "dreamLine"), c.secret());
         if (out.isPresent()) {
             Map<String, Object> m = out.get();
             String t = SimulationPrompt.normalize(str(m.get("title")), 30);

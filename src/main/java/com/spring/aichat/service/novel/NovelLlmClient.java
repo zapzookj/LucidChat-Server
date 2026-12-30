@@ -53,6 +53,12 @@ public class NovelLlmClient {
 
     /** Google이 받는 출력 한도(사고 포함). 설계도의 9만 6천은 여기서 잘린다. */
     private static final int GOOGLE_MAX_OUTPUT = 65_536;
+    /** 사고도 한도를 같이 쓴다 — 짧은 호출이 사고만 하다 잘리지 않게 더해 준다. */
+    private static final int THINKING_ROOM = 4096;
+    /** 장면은 화면이 기다린다(SSE 130초) — 이만큼 지났으면 다시 부르지 않고 다음 경로로. */
+    private static final long SCENE_RETRY_MS = 15_000;
+    /** 내용 때문에 막힌 것 — 다시 해도 같다. 그 밖의 중단(OTHER·RECITATION…)은 잘림으로 본다. */
+    private static final java.util.Set<String> REFUSALS = java.util.Set.of("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII");
     /** 글을 내보내다 끊긴 뒤, 다시 부를 때 다른 공급자부터 시작하는 시간. */
     private static final long GOOGLE_REST_MS = 60_000;
 
@@ -119,9 +125,10 @@ public class NovelLlmClient {
                         List<String> system, List<Turn> turns, Consumer<String> onDelta, boolean[] sent) {
         var p = googleFirst.props();
         String model = heavy ? p.heavyModel() : p.chatModel();
-        var call = new GoogleAiClient.TextCall(model, effort, Math.min(maxTokens, GOOGLE_MAX_OUTPUT), schema,
-            longCall ? 600_000 : 40_000, longCall ? 90_000 : 30_000, longCall ? 1_080_000 : 100_000);
+        var call = new GoogleAiClient.TextCall(model, effort, Math.min(maxTokens + THINKING_ROOM, GOOGLE_MAX_OUTPUT), schema,
+            longCall ? 600_000 : 25_000, longCall ? 90_000 : 30_000, longCall ? 1_080_000 : 100_000);
         List<OpenAiMessage> messages = turns.stream().map(t -> t.me() ? OpenAiMessage.user(t.text()) : OpenAiMessage.assistant(t.text())).toList();
+        long began = System.currentTimeMillis();
         for (int left = 2; ; left--) {
             long start = System.currentTimeMillis();
             long[] first = new long[1];
@@ -136,10 +143,11 @@ public class NovelLlmClient {
             } catch (GoogleAiClient.GoogleApiException e) {
                 log.warn("📖 [NOVEL] {} 실패 | {} | {}ms | {} {}", purpose, model, System.currentTimeMillis() - start, e.kind(), e.getMessage());
                 boolean busy = List.of(GoogleAiClient.FAIL_RATE, GoogleAiClient.FAIL_5XX, GoogleAiClient.FAIL_NETWORK).contains(e.kind());
-                if (busy && left > 0 && !sent[0] && pause((3 - left) * 2000L)) continue;
+                if (busy && left > 0 && !sent[0] && (longCall || System.currentTimeMillis() - began < SCENE_RETRY_MS) && pause((3 - left) * 2000L)) continue;
                 if (sent[0]) googleRestUntil = System.currentTimeMillis() + GOOGLE_REST_MS;
-                throw new NovelLlmException(e.kind().startsWith(GoogleAiClient.FAIL_BLOCKED) ? "REFUSED"
-                    : GoogleAiClient.FAIL_MAX_TOKENS.equals(e.kind()) ? "CUT" : "DOWN", purpose + " 실패(google " + e.kind() + ")", e);
+                boolean blocked = e.kind().startsWith(GoogleAiClient.FAIL_BLOCKED);
+                throw new NovelLlmException(blocked && REFUSALS.contains(e.kind().substring(e.kind().indexOf(':') + 1)) ? "REFUSED"
+                    : blocked || GoogleAiClient.FAIL_MAX_TOKENS.equals(e.kind()) ? "CUT" : "DOWN", purpose + " 실패(google " + e.kind() + ")", e);
             } catch (NovelLlmException e) {
                 throw e;
             } catch (RuntimeException e) {   // 받는 쪽에서 난 오류 — 전과 같이 감싼다

@@ -73,10 +73,11 @@ public class StorySimLlmClient {
      * @param toolName   도구 이름
      * @param properties JSON 스키마 properties
      * @param required   필수 키
+     * @param secret     시크릿 방에서 나온 기록이면 true — Google 직결을 건너뛴다(정책, docs/74 §8)
      */
     public Optional<Map<String, Object>> callJson(String purpose, String system, String user, String toolName,
-                                                  Map<String, Object> properties, List<String> required) {
-        if (googleFirst.chat()) {
+                                                  Map<String, Object> properties, List<String> required, boolean secret) {
+        if (!secret && googleFirst.chat()) {
             Optional<Map<String, Object>> g = google(purpose, system, user, properties, required);
             if (g.isPresent()) return g;
         }

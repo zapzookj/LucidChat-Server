@@ -35,18 +35,23 @@ public class HeavyJsonClient {
     }
 
     public String completeJson(String model, String system, String user, int maxTokens, double temperature, boolean secret) {
-        return completeJsonDetailed(model, system, user, maxTokens, temperature, secret).content();
+        return completeJsonDetailed(model, system, user, maxTokens, temperature, secret, null).content();
     }
 
-    /** @param secret 시크릿 방이면 true — Google 직결을 건너뛴다(정책, {@link GoogleFirst#chatStep}). model·temperature는 원래 경로에만 쓰인다 */
-    public JsonCompletion completeJsonDetailed(String model, String system, String user, int maxTokens, double temperature, boolean secret) {
-        if (!secret && googleFirst != null && googleFirst.heavy()) {
+    /**
+     * model·temperature는 원래 경로에만 쓰인다.
+     *
+     * @param original true면 Google 직결을 건너뛴다 — 시크릿 방(정책, {@link GoogleFirst#chatStep})이거나 모델을 관리자가 직접 골랐을 때
+     * @param list     비어 있으면 안 되는 배열의 이름(null = 보지 않음). 비었으면 못 쓰는 응답으로 보고 원래 경로로 간다
+     */
+    public JsonCompletion completeJsonDetailed(String model, String system, String user, int maxTokens, double temperature, boolean original, String list) {
+        if (!original && googleFirst != null && googleFirst.heavy()) {
             var p = googleFirst.props();
             try {
                 GoogleAiClient.Completion c = googleFirst.client().generate(
                     new GoogleCall(p.heavyModel(), p.heavyThinking(), maxTokens + EXTRA_TOKENS, true),
                     List.of(OpenAiMessage.system(system), OpenAiMessage.user(user)), p.heavyTimeoutMs(), true);
-                if (!isObject(c.text())) throw new GoogleApiException(200, GoogleAiClient.FAIL_NON_JSON, "JSON 객체가 아닙니다");
+                if (!usable(c.text(), list)) throw new GoogleApiException(200, GoogleAiClient.FAIL_NON_JSON, "JSON 객체가 아니거나 비었습니다");
                 log.info("🧭 [HEAVY] google {} | {}ms | in={} out={}(사고 {})", c.responseModel(), c.latencyMs(), c.inputTokens(),
                     c.outputTokens(), c.thoughtTokens());
                 return new JsonCompletion(c.text(), "stop", c.responseModel(), c.inputTokens(), c.outputTokens(), c.cachedTokens(),
@@ -58,9 +63,10 @@ public class HeavyJsonClient {
         return openRouter.completeJsonDetailed(model, system, user, maxTokens, temperature);
     }
 
-    private boolean isObject(String text) {
+    private boolean usable(String text, String list) {
         try {
-            return om.readTree(LlmOutputParser.extractJson(text)).isObject();
+            var n = om.readTree(LlmOutputParser.extractJson(text));
+            return n.isObject() && (list == null || n.path(list).isArray() && !n.path(list).isEmpty());
         } catch (Exception e) {
             return false;
         }
