@@ -116,7 +116,7 @@ final class NovelSchemas {
     static Map<String, Object> enrich(List<String> cast) {
         return obj("title", str("작품 제목"), "blurb", str("독자가 읽을 첫머리, 3~4문장. 결말은 숨긴다"),
             "parts", arr(obj("text", str("이 부의 줄거리, 5~7문장. 누가 무엇을 왜 하고 그래서 어떻게 됐는지. 마지막 부는 결말까지"),
-                "teaser", str("독자에게 보일 한 문장, 40자 안팎. 이 부에서 판이 어떻게 바뀌는지 궁금하게. 뒤에 밝혀질 진상과 결말은 말하지 않는다"), "name", str("부 제목, 10자 안팎")), "정확히 4개, 1부부터 차례로"), "meRole", str("이 이야기에서 플레이어의 처지, 14자 안팎"),
+                "teaser", str("독자에게 보일 한 문장, 40자 안팎. 이 부에서 판이 어떻게 바뀌는지 궁금하게. 뒤에 밝혀질 진상과 결말은 말하지 않는다"), "name", str("부 제목, 10자 안팎")), "정확히 4개, 1부부터 차례로"), "meRole", str("이 이야기에서 플레이어의 처지, 14자 안팎. 나이는 적지 않는다"),
             "wants", arr(obj("who", en(cast), "want", str("이 이야기에서 바라는 것 한 문장")), "모든 인물"));
     }
 

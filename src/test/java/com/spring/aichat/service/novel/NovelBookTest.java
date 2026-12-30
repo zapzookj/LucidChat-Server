@@ -31,7 +31,7 @@ class NovelBookTest {
         return new Rec((long) c, false, c, key, "a", true, new Result("내가 바꿨다", "", moved, List.of(new Status("a", "내가 바꾼 가")), List.of("약속"), ""), null);
     }
 
-    static Role who(String key, String name, String weight) { return new Role(key, name, "떠돌이", "", weight, ""); }
+    static Role who(String key, String name, String weight) { return new Role(key, name, "떠돌이", "", weight, "", null); }
 
     static Rec by(int c, Role r, boolean moved) {
         Rec x = rec(c, "c" + c + "e1", moved);
@@ -240,8 +240,35 @@ class NovelBookTest {
 
     @Test
     void 나이_칸이_없는_소개에서_어린_사람을_가려낸다() {
-        for (String t : List.of("열일곱 살 학생", "17세 견습생", "마을의 여고생", "열 살 꼬마")) assertTrue(NovelService.young(t), t);
-        for (String t : List.of("스물다섯 살 약사", "25세 용병", "중학생들을 가르치는 교사", "열일곱 살 때 집을 나온 검사", "500살 마녀", "이야기의 끝을 정하는 자")) assertFalse(NovelService.young(t), t);
+        for (String t : List.of("열일곱 살 학생", "17세 견습생", "마을의 여고생", "열 살 꼬마", "17세의 견습 마법사", "17살 아이돌 연습생", "백작가의 17살 아들", "17세 에스퍼")) assertTrue(NovelService.young(t), t);
+        for (String t : List.of("스물다섯 살 약사", "25세 용병", "중학생들을 가르치는 교사", "열일곱 살 때 집을 나온 검사", "500살 마녀", "고등학생 딸을 둔 아버지", "17살 동생을 찾는 용병", "고3 담임 교사", "중2병이 심한 화가",
+            "어린이집 교사", "1세대 헌터", "15세기 기사", "재벌 3세", "이야기의 끝을 정하는 자")) assertFalse(NovelService.young(t), t);
+    }
+
+    @Test
+    void 나이가_성인인_페르소나는_소개에_스친_낱말로_미성년이_되지_않는다() {
+        for (String t : List.of("17세 여고생이다.", "평범한 고등학생이다. 검을 든다", "나는 열일곱 살 소녀", "17살, 학생")) assertTrue(NovelService.saysYoung(t), t);
+        for (String t : List.of("재벌 3세.", "3세 경영인", "루이 14세", "재일교포 2세이다.", "고등학생인 딸을 둔 아버지", "17살인 동생을 찾는 용병", "딸(7살)을 혼자 키우는 요리사", "열 살 소녀를 구한 기사", "여동생은 열 살이다.",
+            "중학생, 고등학생을 가르치는 과외 교사", "15살, 부모를 잃었다. 지금은 스물셋.", "어린이집 교사", "고3 담임", "스물다섯 살이다", "118세 엘프.", "")) assertFalse(NovelService.saysYoung(t), t);
+    }
+
+    @Test
+    void 미성년_페르소나는_들어가되_어른과의_연애만_막는다() {
+        Role kid = new Role(Role.key("하린", true), "하린", "견습 기사", "17세, 여성.", Role.MAIN, "", true), grown = who("p:하린", "하린", Role.MAIN);
+        Episode e = PLAN.chapters().get(0).episodes().get(0);
+        NovelBook k = new NovelBook(SETUP, PLAN, null, List.of(), 1);
+        for (Role r : List.of(kid, grown)) {
+            String sys = NovelPrompts.sceneSystem(SETUP, r), ctx = NovelPrompts.sceneContext(k, by(1, r, false), e, null, SETUP.places().get(0), "day", null);
+            assertEquals(r == kid, sys.contains("미성년"), "성인 페르소나의 지시문은 그대로다");
+            assertEquals(r == kid, ctx.trim().endsWith("나이 이야기를 되풀이하지 않는다."));
+            assertEquals(r == kid, NovelPrompts.judgeSystem(r, false).contains("미성년"));
+            assertEquals(r == kid, NovelPrompts.hintSystem(r).contains("미성년"));
+        }
+        assertFalse(kid.same(grown), "나이를 고쳐도 어른으로 쌓은 사이를 물려받지 않는다");
+        assertTrue(new NovelBook(SETUP, PLAN, null, List.of(by(1, kid, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"), "다른 사람으로 들어와도 하린이 미성년인 것은 안다");
+        assertFalse(new NovelBook(SETUP, PLAN, null, List.of(by(1, grown, true)), 2).canon(1, who("c:a", "가람", Role.MAIN)).contains("미성년자"));
+        assertTrue(Role.of(new Me("하린", "열일곱 살 견습생", "")).underage());
+        assertFalse(Role.of(new Me("하린", "떠돌이 약사", "")).underage());
     }
 
     @Test
@@ -250,7 +277,7 @@ class NovelBookTest {
         Role r = who("c:a", "가람", Role.MAIN);
         String j = om.writeValueAsString(r);
         assertEquals(r, om.readValue(j, Role.class));
-        assertEquals(java.util.Set.of("key", "name", "role", "brief", "weight", "reason"), om.readValue(j, Map.class).keySet());
+        assertEquals(java.util.Set.of("key", "name", "role", "brief", "weight", "reason", "minor"), om.readValue(j, Map.class).keySet());
         assertNull(om.readValue("{\"sum\":\"s\",\"moved\":true}", Result.class).left(), "옛 장면의 결과도 읽힌다");
     }
 

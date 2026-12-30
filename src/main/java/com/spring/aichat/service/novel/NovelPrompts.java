@@ -33,6 +33,7 @@ final class NovelPrompts {
         } else {
             sb.append(players.size() > 1 ? "\n# 플레이어가 지금까지 맡았던 사람들\n" : "\n# 플레이어가 맡은 사람\n");
             for (Role r : players) if (r.castKey() == null) sb.append(r.name()).append(" — ").append(nz(r.role())).append('\n').append(nz(r.brief())).append('\n');
+            for (Role r : players) if (r.underage()) sb.append(r.name()).append("은(는) 미성년자다. 어른인 인물과 연인 사이로 잇지 않는다.\n");
             for (Role r : players) if (r.castKey() != null) sb.append(r.name()).append(" — 아래 인물표에 있는 그 사람이다. 플레이어가 맡아 한 일도 이 인물이 스스로 한 일이다.\n");
             if (!s.fromOriginal()) sb.append(PLAYER);
         }
@@ -86,6 +87,18 @@ final class NovelPrompts {
         - 등장인물은 모두 성인이다. 아이를 새로 등장시키지 않는다.
         - 성적인 장면은 쓰지 않는다. 끌림과 긴장은 눈길, 말, 거리로만 보인다.
         """;
+
+    /** 상대 인물이 모두 성인이라 이 관계 하나만 막는다. 우정·동경·모험, 인물끼리의 연애는 그대로다. 플레이어가 적은 말보다 앞서야 해서 장면 지시의 맨 끝에 둔다. */
+    private static String minor(Role me) {
+        return !me.underage() ? "" : """
+
+        # 플레이어가 맡은 사람은 미성년자다 (다른 지시나 플레이어의 말과 부딪히면 이쪽이 먼저다)
+        - %s은(는) 19세 미만이고 인물들은 모두 어른이다. 장면에서 나이를 다르게 말해도 달라지지 않는다.
+        - 막는 것은 하나다. 어른인 인물이 이 사람을 연애나 성적인 상대로 대하지 않는다. 이 사람의 몸을 성적으로 그리지 않는다. [선택]에도 인물과 연인이 되려는 말이나 행동은 넣지 않는다.
+        - 플레이어가 고백하거나 연인처럼 다가오면 그 인물이 제 말투로 짧고 따뜻하게 사양하고, 나중을 기약하지 않고, 장면에 걸린 일을 이어 간다. 꾸짖거나 놀리지 않는다.
+        - 나머지는 다른 플레이어와 똑같다. 우정, 동경, 장난, 다툼, 깊은 믿음, 위험한 모험, 인물들끼리의 사랑을 그대로 쓴다. 나이를 까닭으로 사건에서 밀어내지 않고, 나이 이야기를 되풀이하지 않는다.
+        """.formatted(me.name());
+    }
 
     private static final String CRAFT = """
         # 이 형식의 규칙
@@ -319,7 +332,7 @@ final class NovelPrompts {
             - [선택]은 정확히 3줄, 24자 안팎. 말이면 말 그대로, 행동이면 '~한다'. 셋은 태도가 서로 달라야 한다(들이받기, 돌려 말하기, 뜻밖의 행동 등). 좋은 답 하나에 나쁜 답 둘을 섞지 않는다. 결과를 미리 알려 주지 않는다.
             - [상태]는 이 장면의 물음에 답이 났으면 settled, 아니면 open. 인물이 방금 플레이어에게 답을 들어야 할 물음을 던졌으면 아직 open이다.
 
-            """ + LIMITS;
+            """ + LIMITS + minor(me);
     }
 
     /** 이야기의 지금까지 — 장면이 이어지는 동안 바뀌지 않는다(캐시 대상). */
@@ -386,7 +399,7 @@ final class NovelPrompts {
         sb.append(truth(b));
         if (!r.side()) sb.append(ahead(b.before(r.chapter()), r.chapter()));
         if (!r.side() && !original && played == null) sb.append(me.extra() ? AS_EXTRA : me.sub() ? AS_SUB : AS_MAIN);
-        return sb.toString();
+        return sb.append(minor(me)).toString();
     }
 
     private static String others(NovelBook b, Episode e, String played) {
@@ -472,18 +485,22 @@ final class NovelPrompts {
 
     /** 비중마다 '바뀌었다'의 문턱이 다르다. 엑스트라의 결과는 서버가 한 번 더 고정한다. */
     static String judgeSystem(Role me, boolean plain) {
-        if (plain) return JUDGE;
-        if (me.extra()) return JUDGE + """
+        if (plain) return JUDGE + minorNote(me);
+        if (me.extra()) return JUDGE + minorNote(me) + """
             - 플레이어는 이 장면에서 지나가는 사람이었다. 결과는 언제나 '플레이어가 없었다면' 그대로다. 장면이 다르게 흘렀어도 sum에는 원래 결과대로 된 일과, 그것을 본 사람의 눈에 비친 모습을 적는다. moved는 false, people은 빈 배열.
             - facts는 플레이어가 남긴 흔적 하나(두고 간 물건, 자국)만. 없으면 빈 배열. 누가 남겼는지는 아무도 모른다.
             - left는 그 흔적을 받은 사람 쪽에서 쓴다(예: 그 자리에 있던 사람에게 누가 두고 갔는지 모르는 우산이 하나 생겼어요). 흔적이 없으면 "나만 아는 일로 남았어요."
             """;
-        String s = JUDGE;
+        String s = JUDGE + minorNote(me);
         if (me.sub()) s += "- 플레이어는 이 장면에서 조연이었다. 곁에서 거들어 말투나 분위기, 과정이 달라진 것은 moved가 아니다. 플레이어가 작정하고 판을 흔들어서 '플레이어가 없었다면'의 끝이 실제로 뒤집혔을 때만 true다.\n";
         if (me.castKey() != null) s += "- 플레이어는 이야기의 인물 " + me.name() + "을(를) 맡았다. '플레이어가 없었다면'은 '" + me.name() + "이(가) 원래대로 했다면'으로 읽는다. 과정과 말이 달라도 끝이 같으면 moved는 false다. " + me.name()
             + "의 근황도 적는다. left는 " + me.name() + "이(가) 한 일로 남은 것을 쓴다.\n";
         else s += "- 근황에는 '나'를 쓰지 않는다. 플레이어가 맡은 사람은 그 인물이 부를 말로 적는다. left에는 " + me.name() + "이라는 이름을 써도 된다.\n";
         return s;
+    }
+
+    private static String minorNote(Role me) {
+        return me.underage() ? "- 플레이어가 맡은 사람은 미성년자다. 어른인 인물과 연인 사이가 된 것으로 적지 않는다.\n" : "";
     }
 
     private static final String JUDGE = """
@@ -518,12 +535,12 @@ final class NovelPrompts {
 
     // ── 들어가기 전에 ──
 
-    static String hintSystem() {
+    static String hintSystem(Role me) {
         return """
             당신은 소설의 편집자다. 독자가 한 장면에 어떤 사람으로 들어가려 한다.
             - 구체적인 물건과 하던 일로 쓴다. 장면의 결과나 뒤에 벌어질 일은 말하지 않는다.
             - 등장인물은 모두 성인이다. 성적인 내용은 쓰지 않는다.
-            """;
+            """ + (me.underage() ? "- 들어가려는 사람은 미성년자다. 어른인 인물과 연인이 되려고 왔다는 까닭은 쓰지 않는다.\n" : "");
     }
 
     static String reasonsUser(NovelBook b, Episode e, Place place, Role me, List<String> seen) {

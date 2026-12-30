@@ -217,7 +217,7 @@ public class NovelBook {
         }
         sb.append(mine || now == null ? "- ★[" : "- ☆[").append(title).append("] ");
         if (!setup.fromOriginal() && !mine) {
-            sb.append("(여기서 '나'는 ").append(by.name()).append(by.castKey() != null ? "이다. 이 인물이 스스로 한 일이다" : "이다").append(") ");
+            sb.append("(여기서 '나'는 ").append(by.name()).append(by.castKey() != null ? "이다. 이 인물이 스스로 한 일이다" : by.underage() ? "이다. 미성년자라 어른과 연인 사이로 잇지 않는다" : "이다").append(") ");
         }
         sb.append(r.result().sum()).append('\n');
         for (String f : nn(r.result().facts())) sb.append("    · ").append(f).append('\n');

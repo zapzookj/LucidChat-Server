@@ -38,7 +38,7 @@ public final class NovelDtos {
     public record Pitches(List<Pitch> pitches) {}
 
     // ── 들어가기 ──
-    /** block: null이면 들어갈 수 있다. NO_AGE(나이가 비었다) | MINOR(19세 미만) | SAME_NAME(등장인물과 이름이 같다) */
+    /** block: null이면 들어갈 수 있다. NO_AGE(나이가 비었다) | SAME_NAME(등장인물과 이름이 같다) */
     public record RolePick(String ref, String key, String name, String line, String block, Long personaId) {}
     public record RolesView(List<RolePick> roles, int slotLimit, int slotUsed) {}
     /** 페르소나면 reasons, 등장인물이면 want·secret. */

@@ -149,20 +149,28 @@ public final class NovelDocs {
      * @param role   한 줄 소개(화면에 보인다)
      * @param brief  프롬프트에 넣는 소개
      * @param reason 왜 거기 있나(유저가 적음). 비면 AI가 정한다
+     * @param minor  19세 미만인가. 그러면 인물들과의 사이가 연애로 흐르지 않는다. 옛 장면에는 없다(모두 성인이었다)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Role(String key, String name, String role, String brief, String weight, String reason) {
+    public record Role(String key, String name, String role, String brief, String weight, String reason, Boolean minor) {
         /** 내 행동으로 결과가 갈린다 / 곁에서 거든다, 크게 흔들 때만 바뀐다 / 지켜본다, 결과는 그대로다. */
         public static final String MAIN = "MAIN";
         public static final String SUB = "SUB";
         public static final String EXTRA = "EXTRA";
 
-        static Role of(Me me) { return new Role("p:" + me.name(), me.name(), me.role(), me.brief(), MAIN, ""); }
+        static Role of(Me me) {
+            boolean minor = NovelService.young(me.role()) || NovelService.young(me.brief());
+            return new Role(key(me.name(), minor), me.name(), me.role(), me.brief(), MAIN, "", minor);
+        }
+
+        /** 나이를 고쳐 성인과 미성년을 오가면 다른 사람이다 — 어른으로 쌓은 사이를 미성년이 물려받지 않는다. */
+        static String key(String name, boolean minor) { return "p:" + name + (minor ? "|minor" : ""); }
 
         // is·get으로 시작하면 JSON에 섞여 저장된다
         public String castKey() { return key.startsWith("c:") ? key.substring(2) : null; }
         public boolean extra() { return EXTRA.equals(weight); }
         public boolean sub() { return SUB.equals(weight); }
+        public boolean underage() { return Boolean.TRUE.equals(minor); }
         boolean same(Role o) { return o != null && key.equals(o.key()); }
     }
 }
