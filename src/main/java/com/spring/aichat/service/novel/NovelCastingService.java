@@ -117,7 +117,7 @@ public class NovelCastingService {
             cut(join(c.getPersonality(), c.getCoreValues(), c.getFlaws()), 1200), cut(join(c.getTone(), c.getSpeechQuirks()), 700),
             c.getOocExample() == null ? List.of() : List.of(cut(c.getOocExample(), 400)), cut(first(want, c.getTagline()), 200),
             cut(c.getBackstory(), 1000), "", cut(first(c.getTagline(), c.getRole()), 40), c.getId(), c.getSlug(),
-            standing(c), c.getThumbnailUrl(), Cast.LEAD.equals(part) || Cast.SUPPORT.equals(part) ? part : null);
+            standing(c), c.getThumbnailUrl(), Cast.LEAD.equals(part) || Cast.SUPPORT.equals(part) ? part : null, null);
     }
 
     /** 공식 캐릭터의 전신 그림은 열에 없고 복장 이름으로 된 파일이다(SceneReferenceResolver와 같은 규칙). */

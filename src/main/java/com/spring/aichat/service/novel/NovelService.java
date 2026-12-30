@@ -883,7 +883,7 @@ public class NovelService {
             busyScenes.contains(s.getId()));
     }
 
-    private record TurnIn(List<Cast> cast, Set<String> me, List<String> system, List<Turn> turns, List<Msg> before, boolean opening, int turn, EnergySplit charge) {}
+    private record TurnIn(List<Cast> cast, Set<String> me, List<String> system, List<Turn> turns, List<Msg> before, boolean opening, int turn, EnergySplit charge, List<Bond> bonds) {}
 
     /** 한 턴. text가 비어 있고 대화가 아직 없으면 첫 장면을 연다(무과금). 이벤트: beat* → done | error */
     public void turn(String username, Long sceneId, String text, Integer known, SseEmitter out) {
@@ -937,7 +937,7 @@ public class NovelService {
         }
         // 플레이어가 맡은 인물은 대본에서 말하지 않는다
         List<Cast> cast = b.setup().cast().stream().filter(c -> !c.key().equals(me.castKey())).toList();
-        return new TurnIn(cast, b.setup().fromOriginal() ? Set.of() : NovelScript.names(me.name(), me.castKey()), system, ts, before, opening, turn, charge);
+        return new TurnIn(cast, b.setup().fromOriginal() ? Set.of() : NovelScript.names(me.name(), me.castKey()), system, ts, before, opening, turn, charge, NovelViews.bonds(b, rec(s), before));
     }
 
     private static String player(String said) { return "<player>" + said + "</player>"; }
@@ -949,13 +949,21 @@ public class NovelService {
             script.end();
             if (script.beats().isEmpty()) throw new NovelLlmException("CUT", "빈 장면", null);
             List<Msg> all = new ArrayList<>(in.before());
-            if (!in.opening()) all.add(new Msg("me", said, null, null));
-            all.add(new Msg("ai", script.raw(), script.beats(), script.choices()));
+            if (!in.opening()) all.add(new Msg("me", said, null, null, null));
+            // 첫 장면에서는 플레이어가 아직 아무것도 하지 않았다
+            List<Bond> change = in.bonds() == null || in.opening() ? List.of() : script.bonds();
+            Map<String, Bond> was = new LinkedHashMap<>(), now = new LinkedHashMap<>();
+            NovelBook.add(was, in.bonds());
+            NovelBook.add(now, in.bonds());
+            NovelBook.add(now, change);
+            List<Bond> gains = change.stream().map(d -> now.get(d.who()).minus(was.getOrDefault(d.who(), Bond.ZERO))).toList();
+            // 끝(±100)에 닿아 덜 움직였으면 덜 움직인 만큼을 남긴다 — 나중에 장면끼리 더해도 화면에서 본 값과 같다
+            all.add(new Msg("ai", script.raw(), script.beats(), script.choices(), gains));
             TurnDone done = db.call(() -> {
                 NovelScene s = scenes.findById(sceneId).orElseThrow(() -> new NotFoundException("지워진 장면이에요."));
                 boolean settled = s.isSettled() || script.settled() || in.turn() >= props.maxTurns();
                 s.append(write(all), !in.opening(), settled);
-                return new TurnDone(script.choices(), s.getTurn(), props.maxTurns(), settled);
+                return new TurnDone(script.choices(), s.getTurn(), props.maxTurns(), settled, gains, in.bonds() == null ? null : List.copyOf(now.values()));
             });
             busyScenes.remove(sceneId);   // 화면이 done을 받자마자 다음 말을 보낼 수 있게 먼저 푼다
             send(out, "done", done);
@@ -1014,26 +1022,28 @@ public class NovelService {
     }
 
     private void judge(String username, Long sceneId) {
-        record In(NovelBook b, Rec r, Episode e, String log, boolean ready) {}
+        record In(NovelBook b, Rec r, Episode e, List<Msg> log, boolean ready) {}
         In in = db.call(() -> {
             NovelScene s = mineScene(username, sceneId);
             if (s.isKept()) throw conflict("이미 남긴 장면이에요.");
             if (s.getTurn() < 1) throw bad("아직 아무 일도 없었어요.");
             NovelBook b = book(novels.findById(s.getNovelId()).orElseThrow(), scenes.findByNovelIdOrderByIdAsc(s.getNovelId()));
             Episode e = s.isEpisode() ? NovelBook.episode(b.chapter(s.getChapterNo()), s.getEpisodeKey()) : null;
-            return new In(b, rec(s), e, NovelPrompts.log(b.setup(), msgs(s)), s.getResultJson() != null);
+            return new In(b, rec(s), e, msgs(s), s.getResultJson() != null);
         });
         if (!in.ready()) {
             Role me = in.b().role(in.r());
             List<String> rest = NovelPrompts.rest(in.b(), in.r()).stream().map(Episode::key).toList();
             Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 8000, NovelPrompts.judgeSystem(me, in.b().setup()),
-                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), in.log()), NovelSchemas.judge(in.b().castKeys(), rest), Result.class, null));
+                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), NovelPrompts.log(in.b().setup(), in.log())), NovelSchemas.judge(in.b().castKeys(), rest), Result.class, null));
             if (NovelBook.blank(r.sum())) throw external();
             List<String> facts = NovelBook.nn(r.facts());
+            Map<String, Bond> bonds = new LinkedHashMap<>();
+            for (Msg m : in.log()) NovelBook.add(bonds, m.bonds());
             // 엑스트라는 결과를 못 바꾸고 기억되지 않는다. 가벼운 장면은 다음 장을 바꾸지 않는다 — 모델이 뭐라고 판정하든 여기서 정한다
             Result fixed = new Result(r.sum().trim(), r.answer(), r.moved() && !in.r().side() && !me.extra() && !(in.e() != null && in.e().small()), me.extra() ? List.of() : NovelBook.nn(r.people()),
                 me.extra() ? facts.stream().limit(1).toList() : facts, cut(r.left(), 120),
-                NovelBook.nn(r.later()).stream().filter(x -> rest.contains(x.key())).toList());
+                NovelBook.nn(r.later()).stream().filter(x -> rest.contains(x.key())).toList(), List.copyOf(bonds.values()));
             db.run(() -> scenes.findById(sceneId).orElseThrow(() -> new NotFoundException("지워진 장면이에요.")).result(write(fixed)));
         }
     }

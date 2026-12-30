@@ -273,6 +273,27 @@ public class NovelBook {
         for (Status s : nn(list)) if (m.containsKey(s.who()) && s.text() != null && !s.text().isBlank()) m.put(s.who(), s.text());
     }
 
+    // ── 사이 ──
+
+    /** 사이가 쌓이는 사람인가. 엑스트라는 아무도 기억하지 못하고, 등장인물을 맡으면 그 인물의 사이지 플레이어의 것이 아니다. */
+    static boolean bonded(Role r) { return !r.extra() && r.castKey() == null; }
+
+    /** no장의 이 때까지 쌓인 사이. 작품에 적힌 사람(주인공)은 '처음의 사이'에서, 다른 사람은 0에서 시작한다. 움직인 적 없는 인물은 없다. */
+    public Map<String, Bond> bonds(Role me, int no, double before) {
+        Map<String, Bond> m = new LinkedHashMap<>();
+        if (!bonded(me)) return m;
+        if (me.same(Role.of(setup.me()))) for (Cast c : setup.cast()) if (c.bond() != null) m.put(c.key(), c.bond());
+        for (int i = 1; i <= Math.min(no, written()); i++) for (Rec r : kept(i)) {
+            if (i == no && pos(i, r.episodeKey()) >= before || r.result() == null || !me.same(role(r)) || role(r).extra()) continue;
+            add(m, r.result().bonds());
+        }
+        return m;
+    }
+
+    static void add(Map<String, Bond> m, List<Bond> change) {
+        for (Bond d : nn(change)) m.merge(d.who(), Bond.ZERO.plus(d), (a, b) -> a.plus(d));
+    }
+
     // ── 프롬프트용 줄거리 ──
 
     /**

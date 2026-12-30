@@ -106,14 +106,15 @@ public final class NovelDtos {
 
     // ── 장면 ──
     // busy: 이 장면의 턴이 지금 돌고 있다. 화면은 끝날 때까지 기다렸다 다시 읽는다.
-    public record MsgView(String role, String text, List<Beat> beats) {}
+    /** bonds: 이 턴에 움직인 사이(변화량) */
+    public record MsgView(String role, String text, List<Beat> beats, List<Bond> bonds) {}
     public record ResultView(String sum, boolean moved, String without, List<PersonView> people, String left) {}
     public record SceneView(Long id, Long novelId, String kind, int chapter, String episodeKey, String title, String who, String place,
                             String time, String tag, List<MsgView> messages, List<String> choices, int turn, int maxTurns,
-                            boolean settled, boolean kept, ResultView result, boolean busy, RoleView by, String spot) {}
+                            boolean settled, boolean kept, ResultView result, boolean busy, RoleView by, String spot, List<Bond> bonds) {}
 
-    /** 턴 SSE의 마지막 이벤트. */
-    public record TurnDone(List<String> choices, int turn, int maxTurns, boolean settled) {}
+    /** 턴 SSE의 마지막 이벤트. gains = 이 턴에 실제로 움직인 만큼, bonds = 그래서 지금. 사이가 쌓이지 않는 자리면 bonds가 null이다. */
+    public record TurnDone(List<String> choices, int turn, int maxTurns, boolean settled, List<Bond> gains, List<Bond> bonds) {}
     public record TurnError(String code, String message) {}
     public record Created(Long id) {}
 

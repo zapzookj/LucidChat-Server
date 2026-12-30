@@ -104,6 +104,15 @@ final class NovelViews {
         return now.entrySet().stream().map(e -> new PersonView(e.getKey(), e.getValue(), mine.contains(e.getKey()))).toList();
     }
 
+    /** 지금 이 장면에서 인물들이 나를 어떻게 여기는가. 사이가 쌓이지 않는 자리면 null. */
+    static List<Bond> bonds(NovelBook b, Rec rec, List<Msg> msgs) {
+        Role me = b.role(rec);
+        if (!NovelBook.bonded(me)) return null;
+        Map<String, Bond> m = b.bonds(me, rec.chapter(), rec.side() ? Double.POSITIVE_INFINITY : b.pos(rec.chapter(), rec.episodeKey()));
+        for (Msg x : msgs) NovelBook.add(m, x.bonds());
+        return List.copyOf(m.values());
+    }
+
     static SceneView scene(NovelScene s, NovelBook b, Rec rec, List<Msg> msgs, Result result, int maxTurns, boolean busy) {
         Episode e = s.isEpisode() ? NovelBook.episode(b.chapter(s.getChapterNo()), s.getEpisodeKey()) : null;
         Msg last = msgs.isEmpty() ? null : msgs.get(msgs.size() - 1);
@@ -112,7 +121,7 @@ final class NovelViews {
         return new SceneView(s.getId(), s.getNovelId(), s.getKind(), s.getChapterNo(), s.getEpisodeKey(),
             e != null ? e.title() : b.name(s.getWhoKey()) + ", 단둘이", s.getWhoKey(), s.getPlaceKey(), s.getTimeKey(),
             e != null ? NovelBook.blank(e.hint()) ? null : e.hint() : s.getWish(),
-            msgs.stream().map(m -> new MsgView(m.role(), m.text() != null && "me".equals(m.role()) ? m.text() : null, m.beats())).toList(),
-            last == null || last.choices() == null ? List.of() : last.choices(), s.getTurn(), maxTurns, s.isSettled(), s.isKept(), rv, busy, role(b, rec), e == null ? null : e.spot());
+            msgs.stream().map(m -> new MsgView(m.role(), m.text() != null && "me".equals(m.role()) ? m.text() : null, m.beats(), m.bonds())).toList(),
+            last == null || last.choices() == null ? List.of() : last.choices(), s.getTurn(), maxTurns, s.isSettled(), s.isKept(), rv, busy, role(b, rec), e == null ? null : e.spot(), bonds(b, rec, msgs));
     }
 }

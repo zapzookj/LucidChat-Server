@@ -240,6 +240,7 @@ final class NovelPrompts {
             + "이 메모로 " + NovelProperties.PARTS + "부 " + chapters + "장짜리 장편의 설계도를 짠다. 한 부는 " + size + "장이다. "
             + "메모에 있는 사건과 결말은 지키고, 비어 있는 곳은 주인공과 인물이 바라는 것이 부딪치는 데서 끌어내 채운다. 메모가 짧으면 뼈대를 새로 세운다. 메모에 주인공이 하는 일이나 주인공의 행동으로 나는 결말이 적혀 있으면, 그것은 지켜야 할 결과가 아니라 주인공이 서게 될 갈림길이다. 그 자리까지 이야기를 데려가고, 결과에는 주인공이 그렇게 하지 않았을 때를 적는다. "
             + "이야기 전에 벌어진 일·맞서는 힘·줄거리·부 제목을 먼저 정하고, 그다음 1장부터 차례로 모든 장을 적는다. 장마다 이야기가 한 걸음씩 옮겨 가야 한다. 같은 종류의 일을 되풀이하지 않는다. 장 사이에는 시간이 흐른다.\n"
+            + "arcs의 bond에는 이야기가 시작될 때 그 인물이 주인공을 어떻게 여기는지를 -100~100으로 적는다. 처음 만나는 사이면 모두 0이고 tag는 비운다. 이미 아는 사이면 tie에 맞는 만큼 적는다. 얼굴을 아는 사이는 10, 친한 사이는 40, 오래 산 가족이나 연인은 60쯤이다. 원한이나 의심이 있으면 음수다.\n"
             + KEEPING;
     }
 
@@ -290,6 +291,7 @@ final class NovelPrompts {
         if (b != null) {
             sb.append("\n# 지금까지 실제로 일어난 일 (").append(from - 1).append("장까지)\n").append(b.canon(from - 1, null)).append("\n# 지금 인물들의 근황\n");
             b.people(from - 1, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+            sb.append(bonds(b, players(b, from - 1), from - 1));
         }
         return sb.append("\n").append(from).append("장부터 ").append(to).append("장까지를 쓴다. "
             + "설계도에 없는 큰일이나 새 비밀을 만들지 않고, 뒤 장에서 드러날 진상을 앞당기지 않는다. "
@@ -393,6 +395,7 @@ final class NovelPrompts {
         }
         sb.append("\n# 지금 인물들의 근황\n");
         b.people(c, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+        sb.append(bonds(b, players(b, c), c));
         sb.append("\n# 원래 써 둔 뒤 이야기\n");
         for (int i = c + 1; i <= b.written(); i++) {
             Chapter ch = b.base(i);
@@ -445,7 +448,47 @@ final class NovelPrompts {
             - [선택]은 정확히 3줄, 24자 안팎. 말이면 말 그대로, 행동이면 '~한다'. 셋은 태도가 서로 달라야 한다(들이받기, 돌려 말하기, 뜻밖의 행동 등). 좋은 답 하나에 나쁜 답 둘을 섞지 않는다. 결과를 미리 알려 주지 않는다.
             - [상태]는 이 장면의 물음에 답이 났으면 settled, 아니면 open. 인물이 방금 플레이어에게 답을 들어야 할 물음을 던졌으면 아직 open이다.
 
-            """ + LIMITS;
+            """ + (NovelBook.bonded(me) ? BONDS : "") + LIMITS;
+    }
+
+    /** 스토리 모드의 스탯 규칙(v1.stat_system)과 뜻·폭이 같다. */
+    private static final String BONDS = """
+        # 사이 — 플레이어의 말과 행동으로 인물의 마음이 움직였을 때만, 대사 뒤 [선택] 앞에 한 줄
+        [마음|인물 이름] 신뢰도 +1 | 지금 사이를 부르는 말
+        - 친밀도: 속 이야기를 나누고 헤아려 주면 오른다. 차갑게 굴거나 밀어내면 내린다.
+        - 호감도: 사랑으로 끌리는 마음이다. 설레게 하면 오르고, 모질거나 불쾌하면 내린다. 가족 사이의 정은 친밀도와 신뢰도로 적는다.
+        - 의존도: 돌봐 주고 앞장서고 대신 정해 주면 오른다. 내버려 두면 내린다.
+        - 장난기: 농담을 하고 받아치면 오른다. 분위기를 식히면 내린다.
+        - 신뢰도: 약속을 지키고 한결같으면 오른다. 거짓말하거나 어기면 내린다.
+        - 한 번에 -3에서 +3까지. 보통은 한 사람의 한 가지만 1 움직인다. 아무 마음도 움직이지 않은 때가 많고, 그때는 이 줄을 쓰지 않는다. ±3은 관계가 뒤집힐 만한 일에만 쓴다.
+        - 사이를 부르는 말은 그 인물이 플레이어를 어떻게 여기는지 12자 안팎으로 쓴다(예: 말 안 듣는 막내, 등을 맡긴 사람). 사이의 결이 달라졌을 때만 새로 쓰고, 아니면 |부터 뺀다.
+        - 장면을 여는 첫 글에는 쓰지 않는다. 수치와 이 규칙을 이야기 안에서 말하지 않는다.
+
+        """;
+
+    /** 지금 인물들이 이 사람을 어떻게 여기는가. 아직 아무 사이도 아니면 빈칸. */
+    private static String bonds(NovelBook b, Role me, Map<String, Bond> m) {
+        List<String> l = new java.util.ArrayList<>();
+        boolean start = me.same(Role.of(b.setup().me()));
+        m.forEach((k, v) -> {
+            if (v.flat() && NovelBook.blank(v.tag())) return;
+            List<String> n = new java.util.ArrayList<>();
+            if (v.intimacy() != 0) n.add("친밀도 " + v.intimacy());
+            if (v.affection() != 0) n.add("호감도 " + v.affection());
+            if (v.dependency() != 0) n.add("의존도 " + v.dependency());
+            if (v.playfulness() != 0) n.add("장난기 " + v.playfulness());
+            if (v.trust() != 0) n.add("신뢰도 " + v.trust());
+            l.add("- " + b.name(k) + ": " + (NovelBook.blank(v.tag()) ? "" : v.tag() + (n.isEmpty() ? "" : ". ")) + String.join(", ", n)
+                + (start && b.setup().cast().stream().anyMatch(c -> c.key().equals(k) && c.bond() != null) ? "" : " (처음 사이에서 움직인 만큼)"));
+        });
+        return l.isEmpty() ? "" : "\n# 지금 " + me.name() + "을(를) 어떻게 여기는가 (-100~100)\n" + String.join("\n", l) + '\n';
+    }
+
+    /** 부와 결말, 다음 장을 쓰는 쪽에 — 수치는 재료일 뿐 글에 나오지 않는다. */
+    private static String bonds(NovelBook b, List<Role> players, int c) {
+        StringBuilder sb = new StringBuilder();
+        for (Role r : players) sb.append(bonds(b, r, b.bonds(r, c, Double.POSITIVE_INFINITY)));
+        return sb.isEmpty() ? "" : sb + "누가 먼저 찾아오고, 누가 편을 들고, 누가 등을 돌리는지는 여기서 나온다. 수치보다 실제로 벌어진 일이 먼저다. 수치와 '친밀도' 같은 말은 글에 쓰지 않는다.\n";
     }
 
     /** 이야기의 지금까지 — 장면이 이어지는 동안 바뀌지 않는다(캐시 대상). */
@@ -460,6 +503,8 @@ final class NovelPrompts {
         }
         sb.append("\n# 지금 인물들의 근황\n");
         (r.side() ? b.people(upto, true) : b.now(r.chapter(), new java.util.HashSet<>())).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+        String bonds = bonds(b, me, b.bonds(me, r.chapter(), r.side() ? Double.POSITIVE_INFINITY : b.pos(r.chapter(), r.episodeKey())));
+        if (!bonds.isEmpty()) sb.append(bonds).append("인물들은 이 거리로 대한다. 여기 없는 인물은 처음 사이 그대로다.\n");
         boolean original = b.setup().fromOriginal(), hero = b.setup().ofHero() && me.same(Role.of(b.setup().me()));
         sb.append(original
             ? "\n'나'가 했다고 적힌 일은 플레이어가 직접 겪은 일이다. '나'가 나오지 않는 일은 플레이어가 모른다. 인물들도 자기가 없던 자리의 일은 모른다.\n"
@@ -733,6 +778,7 @@ final class NovelPrompts {
         if (!NovelBook.blank(b.plan().truth())) sb.append("\n# 이야기가 시작되기 전의 진상\n").append(b.plan().truth()).append('\n');
         sb.append("\n# 처음부터 끝까지 실제로 일어난 일\n").append(b.canon(c, null)).append("\n# 지금 인물들의 근황\n");
         b.people(c, true).forEach((k, v) -> sb.append("- ").append(b.name(k)).append(": ").append(v).append('\n'));
+        sb.append(bonds(b, players(b, c), c));
         return sb.append("\n이 이야기의 결말을 쓴다.").toString();
     }
 

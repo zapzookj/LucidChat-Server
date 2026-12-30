@@ -22,7 +22,7 @@ public final class NovelDocs {
         Setup with(List<Folk> more) { return new Setup(line, blurb, tone, world, me, cast, places, bans, original, more); }
         /** 설계하며 정한 주인공과의 사이를 인물표에 적는다 — 장마다, 장면마다 이것을 본다. */
         Setup tied(List<Arc> arcs) {
-            List<Cast> l = cast.stream().map(c -> c.tied(NovelBook.nn(arcs).stream().filter(a -> c.name().equals(a.who()) && !NovelBook.blank(a.tie())).map(Arc::tie).findFirst().orElse("처음 만나는 사이"))).toList();
+            List<Cast> l = cast.stream().map(c -> c.tied(NovelBook.nn(arcs).stream().filter(a -> c.name().equals(a.who()) && !NovelBook.blank(a.tie())).findFirst().orElse(null))).toList();
             return new Setup(line, blurb, tone, world, me, l, places, bans, original, folks);
         }
     }
@@ -47,17 +47,39 @@ public final class NovelDocs {
      * @param toMe  이야기가 시작될 때 주인공과의 사이
      * @param start 이야기가 시작될 때 근황(화면에 보인다)
      * @param part  이야기에서의 비중. 유저가 정하지 않았으면 null — 설계도를 짤 때 AI가 정한다. 옛 이야기에는 없다
+     * @param bond  이야기가 시작될 때 주인공을 어떻게 여기는가. 처음 만나거나 옛 이야기면 null(모두 0)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Cast(String key, String name, String seal, String role, String age, String look, String personality,
                        String speech, List<String> lines, String want, String secret, String toMe, String start,
-                       Long characterId, String slug, String img, String thumb, String part) {
+                       Long characterId, String slug, String img, String thumb, String part, Bond bond) {
         public static final String LEAD = "LEAD";
         public static final String SUPPORT = "SUPPORT";
 
-        Cast tied(String with) {
-            return new Cast(key, name, seal, role, age, look, personality, speech, lines, want, secret, with, start, characterId, slug, img, thumb, part);
+        Cast tied(Arc a) {
+            return new Cast(key, name, seal, role, age, look, personality, speech, lines, want, secret, a == null ? "처음 만나는 사이" : a.tie(), start, characterId, slug, img, thumb, part,
+                a == null || a.bond() == null || a.bond().flat() && NovelBook.blank(a.bond().tag()) ? null : Bond.ZERO.plus(a.bond()).of(key));
         }
+    }
+
+    /**
+     * 인물이 플레이어를 어떻게 여기는가 — 스토리 모드의 5종과 같은 수치(각 -100~100)다. 한 턴이나 한 장면의 변화량도 이 모양으로 담는다.
+     * 단계 이름도, 100에 닿으면 끝나는 규칙도 없다. 사이는 tag로 부르고, 부와 결말을 쓸 때의 재료가 된다.
+     *
+     * @param tag 지금 사이를 부르는 짧은 말. 아직 없으면 null
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Bond(String who, int intimacy, int affection, int dependency, int playfulness, int trust, String tag) {
+        static final Bond ZERO = new Bond(null, 0, 0, 0, 0, 0, null);
+        private static int at(int v) { return Math.max(-100, Math.min(100, v)); }
+        Bond of(String key) { return new Bond(key, intimacy, affection, dependency, playfulness, trust, NovelBook.blank(tag) ? null : NovelScript.cut(tag.trim(), 24)); }
+        Bond plus(Bond d) {
+            return new Bond(who == null ? d.who : who, at(intimacy + d.intimacy), at(affection + d.affection), at(dependency + d.dependency), at(playfulness + d.playfulness), at(trust + d.trust),
+                NovelBook.blank(d.tag) ? tag : d.tag);
+        }
+        /** 실제로 움직인 만큼. */
+        Bond minus(Bond o) { return new Bond(who, intimacy - o.intimacy, affection - o.affection, dependency - o.dependency, playfulness - o.playfulness, trust - o.trust, tag); }
+        boolean flat() { return intimacy == 0 && affection == 0 && dependency == 0 && playfulness == 0 && trust == 0; }
     }
 
     /**
@@ -106,15 +128,15 @@ public final class NovelDocs {
         /** 유저가 정한 비중은 AI가 다르게 적거나 그 사람을 빠뜨려도 남는다. 부를 나누어 쓰는 쪽은 여기 적힌 비중만 본다. */
         Outline keep(Setup s) {
             List<Arc> l = new java.util.ArrayList<>(NovelBook.nn(arcs).stream().map(a -> s.cast().stream().filter(c -> c.part() != null && a.who() != null && (a.who().trim().equals(c.name()) || a.who().trim().equals(c.key()))).findFirst()
-                .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text(), a.tie())).orElse(a)).toList());
-            for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want(), ""));
+                .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text(), a.tie(), a.bond())).orElse(a)).toList());
+            for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want(), "", null));
             return new Outline(title, question, truth, force, spine, folks, l, threads, chapters, parts);
         }
     }
 
-    /** part = 주연 | 조연. tie = 이야기가 시작될 때 주인공과의 사이 */
+    /** part = 주연 | 조연. tie = 이야기가 시작될 때 주인공과의 사이, bond = 그 사이의 수치 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Arc(String who, String part, String text, String tie) {}
+    public record Arc(String who, String part, String text, String tie, Bond bond) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Clue(String what, int plant, int pay) {}
@@ -238,16 +260,17 @@ public final class NovelDocs {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Beat(String k, String who, String name, String emo, String t) {}
 
-    /** me면 text, ai면 beats·choices·text(모델 원문)를 쓴다. */
+    /** me면 text, ai면 beats·choices·text(모델 원문)를 쓴다. bonds = 이 턴에 움직인 사이(변화량). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Msg(String role, String text, List<Beat> beats, List<String> choices) {}
+    public record Msg(String role, String text, List<Beat> beats, List<String> choices, List<Bond> bonds) {}
 
     /**
      * @param left  뒤에 남은 것 한 문장(화면에 보인다). 옛 장면에는 없다
      * @param later 이 일 때문에 글이 달라진, 같은 장의 뒤 장면
+     * @param bonds 이 장면에서 움직인 사이(변화량의 합)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Result(String sum, String answer, boolean moved, List<Status> people, List<String> facts, String left, List<Later> later) {}
+    public record Result(String sum, String answer, boolean moved, List<Status> people, List<String> facts, String left, List<Later> later, List<Bond> bonds) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Later(String key, String pre, String def) {}
