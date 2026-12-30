@@ -2,7 +2,7 @@
 
 > 종원 요청(원문): "현재 앱의 LLM 라우팅 방식은 OpenRouter, Cluade API가 있는데 여기에 Google AI Studio API의 라우팅을 추가했으면 한다. (…) 각 모드나 토글 별 1순위, 2순위(폴백), 3순위(폴백) 경로를 어드민 페이지에서 직접 설정할 수 있었으면 한다."
 >
-> 상태: **2026-12-31 2차 — Google 직결이 기본 1순위(채팅 Helium, 무거운 작업 Neon). 자세한 것은 §8.** 1차(채팅 8칸 라우팅·어드민 화면)는 2026-12-15 구현. BE 워크트리 `MuseLab\aichat-llm-routing`, 어드민 워크트리 `LucidChat-Front\LucidChat-Admin-llm-routing` (둘 다 브랜치 `feature/llm-routing`). 목업(종원 컨펌 2026-12-15) `docs/74_assets/llm_routing_admin_mockup.html`.
+> 상태: **2026-12-31 2차 — Google 직결이 기본 1순위(채팅 Helium, 무거운 작업 Neon), 운영 반영됨. 자세한 것은 §8.** 1차(채팅 8칸 라우팅·어드민 화면)는 2026-12-15 구현. BE 워크트리 `MuseLab\aichat-llm-routing`, 어드민 워크트리 `LucidChat-Front\LucidChat-Admin-llm-routing` (둘 다 브랜치 `feature/llm-routing`). 목업(종원 컨펌 2026-12-15) `docs/74_assets/llm_routing_admin_mockup.html`.
 
 ## 1. 현행 실측 (2026-12-15, `origin/master` b263f88 코드 기준)
 
@@ -262,5 +262,8 @@ Claude 크레딧을 채운 뒤 예전 순서로 돌아가려면 위 두 줄을 `
 | 노아 도구 왕복 | 통과 — Helium 2라운드 |
 | 전체 시험 | 검토 반영 뒤 1140건 중 실패 2 — 둘 다 전부터 있던 이 PC 환경 문제(로컬 DB의 V42 체크섬 때문에 못 뜨는 컨텍스트 시험, CRLF 픽스처) |
 | 별도 검토(Opus) | 6건 지적, 모두 반영 — 만약에의 시크릿 누출(높음), 일시적 중단을 거절로 본 것, 노아가 채팅 쿨다운을 건드린 것, 실험실 모델 무시, 짧은 호출의 사고 여유, 장면 재시도 시간 |
+| 운영 반영(2026-12-31 04:25 KST) | `f672cfe`(라우팅 커밋 `820dbf9` 포함)가 운영에서 돈다. GitHub이 실행 서버를 배정하지 않아 다른 세션이 같은 커밋의 이미지를 서버에서 만들어 올렸다. V50 적용, 기동 로그 `[GOOGLE-FIRST]` 확인, 오류 로그 0건(기동 뒤 6분) |
+| 운영 키로 실제 응답 | 통과 — 운영 서버에서 운영 키로 짧은 호출 1회씩: `gemini-helium` 200(1.5초), `gemini-4-neon` 200(3.1초) |
+| 운영 앱을 거친 실제 턴 | **미확인** — 배포 뒤 아직 아무도 대화하지 않았다. 한 턴 뒤 로그 `[GOOGLE-AI] Complete`와 `prompt_lab_runs.provider = google`로 본다 |
 | 실제 429·5xx에서 넘어가기 | **미측정**(모의 시험만) |
 | 글의 품질(Sonnet·Opus와 비교) | **미측정** — 사람이 읽어 봐야 한다 |
