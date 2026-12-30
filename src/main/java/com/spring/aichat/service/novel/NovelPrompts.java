@@ -132,7 +132,7 @@ final class NovelPrompts {
         3. 맞서는 힘이 있다. 제 나름의 옳은 까닭을 가진 사람이나 집단이고, 인물들이 움직이는 동안 그쪽도 제 계획대로 움직이며 이기기도 한다.
         4. 이야기가 시작되기 전에 이미 벌어진 일이 있고 그 진상은 감춰져 있다. 여러 번에 나뉘어 드러나고, 드러날 때마다 앞에서 본 일의 뜻이 바뀐다.
         5. 부가 바뀔 때마다 목표, 무대, 같은 편 가운데 둘 넘게 바뀌고 되돌아갈 수 없다. 앞 부의 결과 때문에 다음 부가 시작된다. '그리고'가 아니라 '그래서'와 '그런데'로 이어진다. 3부 끝이 가장 낮은 곳이다.
-        6. 모든 인물에게 제 줄기가 있다. 바라는 것, 그것 때문에 저지르는 잘못, 잃는 것, 끝에 달라진 모습. 인물들 사이도 처음과 끝이 다르다. 한 사람이라도 빼면 이야기가 무너져야 한다.
+        6. 주연에게는 처음부터 끝까지 이어지는 제 줄기가 있다. 바라는 것, 그것 때문에 저지르는 잘못, 잃는 것, 끝에 달라진 모습. 조연도 제가 바라는 것 때문에 움직이고, 그 사람이 아니면 안 되는 일을 하나는 맡는다. 인물들 사이도 처음과 끝이 다르다. 한 사람이라도 빼면 이야기가 무너져야 한다.
         7. 세계 설정이 짧으면 거기 어울리게 채운다: 누가 힘을 쥐고 있는지, 사람들이 무엇으로 먹고사는지, 무엇이 금지돼 있는지, 지난날 무슨 일이 있었는지. 적힌 설정과 인물의 내력에 어긋나지 않게 한다. 인물표에 없는 조연은 이름을 지어 세운다.
         8. 규모는 세계에 맞춘다. 왕국의 이야기면 왕국의 앞날이, 동네의 이야기면 그 동네 사람들의 집과 생계와 이름과 오래 지켜 온 사이가 걸린다. 평범한 세계에 난데없는 음모 조직이나 초자연을 들이지 않는다. 그 대신 시간을 길게 쓴다. 몇 달, 몇 해가 흐른다.
         """;
@@ -169,9 +169,29 @@ final class NovelPrompts {
             + SAGA + "\n" + SYNOPSIS + STYLE_ANY + "\n" + CRAFT + "\n" + LIMITS;
     }
 
+    /** 인물의 비중. 이야기를 짤 때만 쓴다 — 장면에서 말하는 '비중'은 플레이어의 것이라 섞이면 안 된다. */
+    static String parts(Setup s) {
+        List<String> lead = names(s, Cast.LEAD), support = names(s, Cast.SUPPORT), free = names(s, null);
+        StringBuilder sb = new StringBuilder("\n# 인물의 비중\n");
+        if (!lead.isEmpty()) sb.append("- 주연(독자가 정했다): ").append(String.join(", ", lead)).append('\n');
+        if (!support.isEmpty()) sb.append("- 조연(독자가 정했다): ").append(String.join(", ", support)).append('\n');
+        if (!free.isEmpty()) {
+            sb.append("- 작가가 줄거리에 맞춰 주연이나 조연으로 정한다: ").append(String.join(", ", free)).append('\n');
+            int most = lead.size() + free.size();   // 주연이 될 수 있는 사람. 이보다 많이 바라면 독자가 정한 조연을 끌어올리게 된다
+            sb.append(lead.size() >= 6 ? "  주연이 이미 많다. 꼭 필요할 때만 주연을 더한다.\n"
+                : most > 6 ? "  주연은 독자가 정한 사람까지 합쳐 4~6명으로 한다.\n" : "  이 사람들은 모두 주연이어도 된다.\n");
+        } else if (lead.isEmpty()) sb.append("  주연이 따로 없다. 여럿이 돌아가며 이야기를 끌고 가되, 끌고 가는 질문은 하나다.\n");
+        if (!lead.isEmpty() || !support.isEmpty()) sb.append("독자가 정한 비중은 바꾸지 않는다. 메모의 줄거리와 어긋나면 그 인물이 맡는 일의 크기를 비중에 맞춘다.\n");
+        return sb.toString();
+    }
+
+    private static List<String> names(Setup s, String part) {
+        return s.cast().stream().filter(c -> java.util.Objects.equals(c.part(), part)).map(Cast::name).toList();
+    }
+
     static String outlineUser(Setup s, int chapters) {
         int size = (chapters + NovelProperties.PARTS - 1) / NovelProperties.PARTS;
-        return bible(s) + "\n# 이야기의 줄거리(작가의 메모)\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
+        return bible(s) + parts(s) + "\n# 이야기의 줄거리(작가의 메모)\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
             + "이 메모로 " + NovelProperties.PARTS + "부 " + chapters + "장짜리 장편의 설계도를 짠다. 한 부는 " + size + "장이다. "
             + "메모에 있는 사건과 결말은 지키고, 비어 있는 곳은 인물이 바라는 것에서 끌어내 채운다. 메모가 짧으면 뼈대를 새로 세운다. "
             + "진상·맞서는 힘·줄거리를 먼저 정하고, 그다음 1장부터 차례로 모든 장을 적는다. 장마다 이야기가 한 걸음씩 옮겨 가야 한다. 같은 종류의 일을 되풀이하지 않는다. 장 사이에는 시간이 흐른다.\n"
@@ -190,6 +210,7 @@ final class NovelPrompts {
         - 심기: 인물이 뒤에서 뉘우치거나 책임질 일은 앞의 한두 장에서 독자가 눈으로 본다. 뒤에 와서 '사실은 그때'로 처음 알리지 않는다.
         - 상대: 맞서는 쪽도 영리하다. 제게 불리한 서류나 물건을 까닭 없이 내주지 않고, 죄가 드러난 사람을 아무도 고발하거나 불러 묻지 않는 일도 없다.
         - 제목: 장과 에피소드의 제목은 그 일이 시작되기 전에 이미 거기 있는 물건·장소·행사의 이름이다. 거기서 하게 될 일이나 결과를 꾸밈말로 붙이지 않는다. '끄지 않은 카메라', '돌아온 각서', '팔린 집', '새 대표'는 답을 말한다. '천막의 카메라', '윤 씨의 각서', '경매 법정', '강당 앞 투표함'으로 쓴다.
+        - 비중: 주연은 모든 부에 나온다. 조연은 제 일이 벌어지는 장에서 가운데 서고, 나머지 장에서는 소식이나 곁의 사람으로 산다. 인물마다 나오는 에피소드를 세어 본다. 한 번도 안 나오는 인물이 없고, 조연이 주연보다 많이 나오지 않는다. 한 자리에는 두세 사람, 많아야 네 사람이다.
         - 뺄 장: 빼도 이야기가 이어지는 장이 있으면 버리고, 판을 옮기는 일로 바꾼다.
         """;
 
@@ -218,18 +239,18 @@ final class NovelPrompts {
     /** 이야기의 큰 줄기 — 뒤 장을 다시 쓸 때도 이것을 본다. */
     static String spine(Outline o) {
         StringBuilder sb = new StringBuilder("끌고 가는 질문: ").append(nz(o.question())).append("\n맞서는 힘: ").append(nz(o.force())).append("\n줄거리: ").append(nz(o.spine())).append("\n인물의 줄기:\n");
-        for (Status a : NovelBook.nn(o.arcs())) sb.append("- ").append(a.who()).append(": ").append(a.text()).append('\n');
+        for (NovelDocs.Arc a : NovelBook.nn(o.arcs())) sb.append("- ").append(a.who()).append(NovelBook.blank(a.part()) ? "" : " (" + a.part() + ")").append(": ").append(a.text()).append('\n');
         return sb.toString();
     }
 
     static String enrichUser(Setup s) {
-        return bible(s) + "\n# 독자가 적은 메모\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
+        return bible(s) + parts(s) + "\n# 독자가 적은 메모\n<story>\n" + nz(s.line()) + "\n</story>\n\n"
             + "이 메모를 4부짜리 장편의 줄거리로 키운다. 메모에 적힌 것은 하나도 버리거나 뒤집지 않는다. 메모가 사건 하나뿐이면 그것이 더 큰 일의 시작이나 고비가 되게 판을 넓힌다. "
             + "비어 있는 원인·맞서는 힘·대가·반전을 세계와 인물의 내력에서 끌어낸다. 메모에 부 구성이 있으면 그대로 따르고 속을 채운다.";
     }
 
     static String pitchUser(Setup s) {
-        return bible(s) + "\n이 세계와 인물로 쓸 장편 소설 기획 3개를 내놓는다. 셋은 맞서는 힘도, 걸린 것도, 이야기의 맛도 서로 다르다. "
+        return bible(s) + parts(s) + "\n이 세계와 인물로 쓸 장편 소설 기획 3개를 내놓는다. 셋은 맞서는 힘도, 걸린 것도, 이야기의 맛도 서로 다르다. "
             + "온도도 다르게 한다. 하나는 웃음과 설렘이 끌고 가는 밝은 이야기, 하나는 인물들 사이의 마음(사랑, 우정, 가족)이 한가운데 있는 이야기로 하되, 걸린 것이 작아지면 안 된다. "
             + "인물표의 인물이 모두 제 몫을 한다. 내놓기 전에 하나씩 따져 본다: 스무 장을 채울 큰 사건이 있는가, 부마다 판이 바뀌는가, 결말까지 버틸 질문인가. 아니면 버리고 다시 짠다.";
     }

@@ -34,7 +34,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class NovelCastingService {
 
-    static final int MAX_CAST = 6;
+    static final int MAX_CAST = 15;
     /** 이야기에는 성인 인물만 나온다(프롬프트의 전제와 같게). 나이가 비어 있으면 원래 서비스 기준을 따른다. */
     static final int ADULT = 19;
 
@@ -79,7 +79,7 @@ public class NovelCastingService {
             first(c.getThumbnailUrl(), c.getDefaultImageUrl()))).toList();
     }
 
-    Setup setup(User u, String kind, String ref, List<Long> ids, String line, String blurb, String meName, String meRole, List<Want> wants) {
+    Setup setup(User u, String kind, String ref, List<Long> ids, Map<Long, String> parts, String line, String blurb, String meName, String meRole, List<Want> wants) {
         NovelDocs.World world;
         List<Character> pool;
         List<Place> places = new ArrayList<>();
@@ -105,12 +105,12 @@ public class NovelCastingService {
         if (places.isEmpty()) throw new BusinessException(ErrorCode.BAD_REQUEST, "이 세계관에는 아직 장소가 없어요.");
         List<Character> picked = ids == null || ids.isEmpty() ? pool : pool.stream().filter(c -> ids.contains(c.getId())).toList();
         if (picked.isEmpty()) throw new BusinessException(ErrorCode.BAD_REQUEST, "함께할 인물을 골라 주세요.");
-        List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants)).toList();
+        List<Cast> cast = picked.stream().limit(MAX_CAST).map(c -> cast(c, wants, parts == null ? null : parts.get(c.getId()))).toList();
         String name = first(meName, u.getNickname());
         return new Setup(line, blurb, "", world, new Me(name, first(meRole, "이 세계에 막 발을 들인 사람"), ""), cast, places, List.of(), null, null);
     }
 
-    private static Cast cast(Character c, List<Want> wants) {
+    private static Cast cast(Character c, List<Want> wants, String part) {
         String key = "c" + c.getId();
         String want = wants == null ? null : wants.stream().filter(w -> key.equals(w.who())).map(Want::want).findFirst().orElse(null);
         return new Cast(key, c.getName(), c.getName().substring(0, 1), cut(first(c.getRole(), c.getTagline()), 60),
@@ -118,7 +118,7 @@ public class NovelCastingService {
             cut(join(c.getPersonality(), c.getCoreValues(), c.getFlaws()), 1200), cut(join(c.getTone(), c.getSpeechQuirks()), 700),
             c.getOocExample() == null ? List.of() : List.of(cut(c.getOocExample(), 400)), cut(first(want, c.getTagline()), 200),
             cut(c.getBackstory(), 1000), "처음 만나는 사이", cut(first(c.getTagline(), c.getRole()), 40), c.getId(), c.getSlug(),
-            standing(c), c.getThumbnailUrl());
+            standing(c), c.getThumbnailUrl(), Cast.LEAD.equals(part) || Cast.SUPPORT.equals(part) ? part : null);
     }
 
     /** 공식 캐릭터의 전신 그림은 열에 없고 복장 이름으로 된 파일이다(SceneReferenceResolver와 같은 규칙). */

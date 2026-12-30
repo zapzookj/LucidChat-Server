@@ -170,7 +170,7 @@ public class NovelService {
 
     private Setup draft(String username, DraftRequest q) {
         requireOn();
-        return db.call(() -> casting.setup(user(username), q.worldKind(), q.worldRef(), q.characterIds(), cut(q.line(), MAX_LINE), "",
+        return db.call(() -> casting.setup(user(username), q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), "",
             cut(q.meName(), 30), "", List.of()));
     }
 
@@ -191,7 +191,7 @@ public class NovelService {
                 if (novels.countByUserId(u.getId()) >= props.maxNovels()) throw conflict("이야기는 " + props.maxNovels() + "편까지 둘 수 있어요.");
                 if (novels.findByUserIdOrderByUpdatedAtDesc(u.getId()).stream().filter(x -> Novel.MAKING.equals(x.getStatus()) && live.contains(String.valueOf(x.getJobId()))).count() >= 2)
                     throw conflict("지금 쓰고 있는 이야기가 끝난 뒤에 새로 만들 수 있어요.");
-                Setup s = casting.setup(u, q.worldKind(), q.worldRef(), q.characterIds(), cut(q.line(), MAX_LINE), cut(q.blurb(), 1000),
+                Setup s = casting.setup(u, q.worldKind(), q.worldRef(), q.characterIds(), q.parts(), cut(q.line(), MAX_LINE), cut(q.blurb(), 1000),
                     plain(q.meName(), 30), plain(q.meRole(), 60), q.wants());
                 EnergySplit charge = u.consumeEnergy(props.makeEnergy());
                 Novel n = Novel.create(u.getId(), NovelBook.blank(q.title()) ? "새 이야기" : cut(q.title().trim(), 60), props.chapters(), write(s));
@@ -253,10 +253,14 @@ public class NovelService {
 
     private Outline outline(Setup s, int total) {
         Outline o = llm.json("이야기 설계", props.planModel(), props.planEffort(), 96000, NovelPrompts.outlineSystem(),
-            NovelPrompts.outlineUser(s, total), NovelSchemas.outline(total), Outline.class, null);
+            NovelPrompts.outlineUser(s, total), NovelSchemas.outline(total, s.cast().stream().map(Cast::name).distinct().toList()), Outline.class, null);
         if (NovelBook.nn(o.chapters()).size() != total) throw new IllegalArgumentException("설계도의 장이 " + NovelBook.nn(o.chapters()).size() + "개입니다");
         for (Step c : o.chapters()) if (NovelBook.nn(c.episodes()).size() < 2) throw new IllegalArgumentException("설계도 " + c.no() + "장에 고를 장면이 모자랍니다");
-        return o;
+        List<String> absent = s.cast().stream().map(Cast::name).filter(n -> o.chapters().stream().noneMatch(c -> c.episodes().stream().anyMatch(e -> NovelBook.nn(e.who()).stream().anyMatch(w -> w.contains(n) || n.contains(w))))).toList();
+        if (!absent.isEmpty()) log.warn("📖 [NOVEL] 설계도에 나오지 않는 인물 | {}", absent);
+        List<String> lost = s.cast().stream().filter(c -> Cast.LEAD.equals(c.part()) && absent.contains(c.name())).map(Cast::name).toList();
+        if (!lost.isEmpty()) throw new IllegalArgumentException("독자가 정한 주연이 설계도에 없습니다 " + lost);
+        return o.keep(s);
     }
 
     /** 설계도 하나로 부마다 나란히 쓴다. 한 부가 끝내 안 되면 이야기 전체를 실패로 돌린다. */

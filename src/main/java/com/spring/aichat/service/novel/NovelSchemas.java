@@ -55,7 +55,7 @@ final class NovelSchemas {
         Map<String, Object> ep = obj(
             "title", str("에피소드 제목, 12자 안팎"), "place", en(places), "time", en(List.of("day", "sunset", "night")),
             "lead", en(cast), "emo", en(List.of("neutral", "joy", "sad", "angry", "shy", "surprise", "relax", "panic")),
-            "who", arr(en(cast), "그 자리에 있는 인물"),
+            "who", arr(en(cast), "그 자리에 있는 인물, 많아야 4명"),
             "pre", str("지금 벌어지려는 일, 2~3문장. 결과는 쓰지 않는다"),
             "hint", str("눈에 띄는 이상한 점 한 문장. 거기서 무엇이 밝혀지는지, 누가 어떻게 하는지는 말하지 않는다"),
             "def", str("플레이어가 없으면 실제로 이렇게 된다, 2~3문장, 과거형"),
@@ -68,7 +68,7 @@ final class NovelSchemas {
             "away", arr(away(cast), "이 장이 끝난 뒤 한동안 만날 수 없는 인물. 없으면 빈 배열"));
     }
 
-    static Map<String, Object> outline(int chapters) {
+    static Map<String, Object> outline(int chapters, List<String> cast) {
         Map<String, Object> scene = obj("who", arr(str("이름"), "그 자리에 있는 사람. 인물표의 인물이 한 명은 있다"),
             "run", str("누가 무엇을 하려다 어떻게 끝나는가, 2~3문장. 결과를 분명히 적는다"), "title", str("에피소드 제목, 12자 안팎. 일이 시작되기 전에 이미 거기 있는 물건이나 장소의 이름. 하게 될 일과 결과는 드러내지 않는다"));
         Map<String, Object> step = obj("no", num("장 번호"), "name", str("장 제목, 8자 안팎. 이 장에서 무엇이 결정나는지 드러내지 않는다"), "date", str("날짜나 계절, 10자 안팎"),
@@ -78,8 +78,8 @@ final class NovelSchemas {
             "truth", str("이야기가 시작되기 전에 벌어진 일의 진상. 누가 무엇을 왜 했고 누가 어디까지 아는가, 4~6문장"),
             "force", str("맞서는 힘이 누구고, 무엇을 옳다고 믿으며, 부마다 어떤 차례로 움직이는가, 4~6문장"),
             "spine", str("처음부터 결말까지의 줄거리. 부마다 3~4문장. 결말은 질문에 어떤 답이 났고 무엇을 치렀는지까지"),
-            "folks", arr(obj("name", str("이름"), "who", str("어떤 사람인가, 한 문장. 성인"), "want", str("무엇을 바라는가, 한 문장")), "인물표에 없는 조연 2~6명"),
-            "arcs", arr(obj("who", str("인물 이름"), "text", str("처음에 바라는 것 → 저지르는 잘못 → 잃는 것 → 끝에 달라진 모습, 두세 문장")), "인물표의 모든 인물"),
+            "folks", arr(obj("name", str("이름"), "who", str("어떤 사람인가, 한 문장. 성인"), "want", str("무엇을 바라는가, 한 문장")), "인물표에 없는 사람 " + (cast.size() > 8 ? "0~3명. 인물표의 인물이 맡을 수 있는 몫이면 새로 만들지 않는다" : "2~6명")),
+            "arcs", arr(obj("who", en(cast), "text", str("주연은 처음에 바라는 것 → 저지르는 잘못 → 잃는 것 → 끝에 달라진 모습, 두세 문장. 조연은 바라는 것과 그 사람이 아니면 안 되는 일이 몇 장에서 벌어지는지, 한두 문장"), "part", en(List.of("주연", "조연"))), "인물표의 모든 인물, 한 사람에 하나씩 " + cast.size() + "개"),
             "threads", arr(obj("what", str("물건·말·의문 하나와, 거둘 때 뜻이 어떻게 바뀌는가"), "plant", num("심는 장"), "pay", num("거두는 장")), "6~10개. 부를 건너가는 것이 절반을 넘는다"),
             "chapters", arr(step, "정확히 " + chapters + "개, 1장부터 차례로"));
     }

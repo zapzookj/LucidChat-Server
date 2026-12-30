@@ -11,8 +11,9 @@ public final class NovelDtos {
 
     // ── 요청 ──
     /** ticket: 누를 때마다 새로 만드는 번호. 끊겨서 다시 물을 때 같은 번호를 보내면 쓰던 것을 이어받는다. */
-    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, String line, String meName, String ticket) {}
-    public record MakeRequest(String worldKind, String worldRef, List<Long> characterIds, String title, String line, String blurb,
+    /** parts: 캐릭터 id → LEAD(주연) | SUPPORT(조연). 없는 인물은 AI가 정한다. */
+    public record DraftRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String line, String meName, String ticket) {}
+    public record MakeRequest(String worldKind, String worldRef, List<Long> characterIds, java.util.Map<Long, String> parts, String title, String line, String blurb,
                               String meName, String meRole, List<Want> wants) {}
     /** as: 누구로("p:페르소나 id" | "s" 작품에 적힌 사람 | "c:인물 key"). 비면 작품에 적힌 사람이 주연으로 들어간다. weight: MAIN|SUB|EXTRA */
     public record SceneRequest(String episodeKey, Integer door, String who, String place, String time, String wish, String as, String weight,

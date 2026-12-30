@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class NovelBookTest {
 
-    static Cast cast(String k, String n) { return new Cast(k, n, n.substring(0, 1), "", "성인", "", "", "", List.of(), "", "", "", n + " 처음", null, null, null, null); }
+    static Cast cast(String k, String n) { return new Cast(k, n, n.substring(0, 1), "", "성인", "", "", "", List.of(), "", "", "", n + " 처음", null, null, null, null, null); }
 
     static Episode ep(String key, String title) {
         return new Episode(key, title, "p", "day", "a", "neutral", List.of("a"), title + " 직전", title + " 조짐", title + " 원래 결과", "?",
@@ -173,9 +173,10 @@ class NovelBookTest {
         List<Step> steps = java.util.stream.IntStream.rangeClosed(1, 8).mapToObj(i -> new Step(i, i + "장 이름", "봄", "판이 바뀐다",
             List.of(new Scene("일 " + i, List.of("가람", "오 집사"), i + "의 끝")), "열쇠는 " + i + "번 서랍")).toList();
         Outline o = new Outline("큰 이야기", "누가 지키는가", "불을 지른 것은 나래다", "상단이 다리를 산다", "처음부터 끝까지", List.of(new Folk("오 집사", "집을 지킨다.", "빚을 갚고 싶다.")),
-            List.of(new Status("가람", "지키려다 잃는다")), List.of(new Clue("부러진 열쇠", 1, 8)), steps);
+            List.of(new Arc("가람", "주연", "지키려다 잃는다")), List.of(new Clue("부러진 열쇠", 1, 8)), steps);
         String t = NovelPrompts.partUser(SETUP, o, 3, 4);
         for (int i = 1; i <= 8; i++) assertTrue(t.contains("■ " + i + "장") && t.contains(i + "의 끝") && t.contains("이 장이 끝난 때: 열쇠는 " + i + "번 서랍"));
+        assertTrue(t.contains("가람 (주연): 지키려다 잃는다"), "나누어 쓰는 작가도 비중을 안다");
         assertTrue(t.contains("3장부터 4장까지") && t.contains("1장에 심고 8장에 거둔다: 부러진 열쇠") && t.contains("불을 지른 것은 나래다"));
 
         // 진상과 조연은 장면을 쓰는 쪽까지 이어지고, 원래 자료에는 흔적이 없다
@@ -187,6 +188,33 @@ class NovelBookTest {
         int end = PLAN.chapters().size();   // 마지막 장에서도 진상을 알아야 다른 답을 지어내지 않는다
         assertTrue(NovelPrompts.sceneContext(k, by(end, me, false), PLAN.chapters().get(end - 1).episodes().get(0), null, SETUP.places().get(0), "day", null).contains("불을 지른 것은 나래다"));
         assertTrue(NovelPrompts.flowUser(k, 1).contains("누가 지키는가") && NovelPrompts.flowUser(k, 1).contains("불을 지른 것은 나래다"));
+    }
+
+    static Setup with(String... parts) {
+        List<Cast> l = new java.util.ArrayList<>();
+        for (int i = 0; i < parts.length; i++) {
+            Cast c = cast("k" + i, "인물" + i);
+            l.add(new Cast(c.key(), c.name(), c.seal(), "", "성인", "", "", "", List.of(), "", "", "", "", null, null, null, null, parts[i]));
+        }
+        return new Setup("", "", "", SETUP.world(), SETUP.me(), l, SETUP.places(), List.of(), null, null);
+    }
+
+    @Test
+    void 유저가_정한_주연과_조연은_그대로_나머지는_작가가_정한다() throws Exception {
+        Setup s = with(Cast.LEAD, Cast.SUPPORT, null);
+        for (String t : List.of(NovelPrompts.pitchUser(s), NovelPrompts.enrichUser(s), NovelPrompts.outlineUser(s, 20))) {
+            assertTrue(t.contains("주연(독자가 정했다): 인물0\n") && t.contains("조연(독자가 정했다): 인물1\n") && t.contains("주연이나 조연으로 정한다: 인물2\n") && t.contains("바꾸지 않는다"));
+        }
+        assertFalse(NovelPrompts.parts(with(null, null)).contains("독자가 정했다"));
+        assertFalse(NovelPrompts.parts(with(Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, Cast.SUPPORT, null)).contains("4~6명"), "맡긴 사람이 적으면 조연을 끌어올리게 하지 않는다");
+        assertTrue(NovelPrompts.parts(with(Cast.LEAD, null, null, null, null, null, null)).contains("4~6명"));
+        assertTrue(NovelPrompts.parts(with(Cast.SUPPORT, Cast.SUPPORT)).contains("주연이 따로 없다"));
+        assertFalse(NovelPrompts.sceneSystem(s, who("p:하린", "하린", Role.MAIN)).contains("독자가 정했다"), "장면의 비중은 플레이어의 것이다");
+        Outline o = new Outline("", "", "", "", "", List.of(), List.of(new Arc("인물0", "조연", "가"), new Arc("인물2", "조연", "나")), List.of(), List.of()).keep(s);
+        assertEquals(List.of("인물0 주연", "인물2 조연", "인물1 조연"), o.arcs().stream().map(a -> a.who() + " " + a.part()).toList(), "AI가 바꿔 적거나 빠뜨려도 유저가 정한 비중이 남는다");
+        var om = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertNull(om.readValue("{\"key\":\"a\",\"name\":\"가람\"}", Cast.class).part(), "옛 이야기도 읽힌다");
+        assertEquals("LEAD", om.readValue("{\"parts\":{\"12\":\"LEAD\"}}", com.spring.aichat.dto.novel.NovelDtos.MakeRequest.class).parts().get(12L));
     }
 
     @Test

@@ -34,11 +34,15 @@ public final class NovelDocs {
     /**
      * @param toMe  이야기가 시작될 때 주인공과의 사이
      * @param start 이야기가 시작될 때 근황(화면에 보인다)
+     * @param part  이야기에서의 비중. 유저가 정하지 않았으면 null — 설계도를 짤 때 AI가 정한다. 옛 이야기에는 없다
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Cast(String key, String name, String seal, String role, String age, String look, String personality,
                        String speech, List<String> lines, String want, String secret, String toMe, String start,
-                       Long characterId, String slug, String img, String thumb) {}
+                       Long characterId, String slug, String img, String thumb, String part) {
+        public static final String LEAD = "LEAD";
+        public static final String SUPPORT = "SUPPORT";
+    }
 
     /**
      * img = 시간대(day/sunset/night) → 그림 주소. 없으면 화면이 대체 배경을 쓴다.
@@ -68,8 +72,20 @@ public final class NovelDocs {
      * @param chapters 장마다 벌어지는 일. keep = 그 장이 끝난 때의 시간·물건·아는 것(부끼리 어긋나지 않게)
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Outline(String title, String question, String truth, String force, String spine, List<Folk> folks, List<Status> arcs,
-                   List<Clue> threads, List<Step> chapters) {}
+    record Outline(String title, String question, String truth, String force, String spine, List<Folk> folks, List<Arc> arcs,
+                   List<Clue> threads, List<Step> chapters) {
+        /** 유저가 정한 비중은 AI가 다르게 적거나 그 사람을 빠뜨려도 남는다. 부를 나누어 쓰는 쪽은 여기 적힌 비중만 본다. */
+        Outline keep(Setup s) {
+            List<Arc> l = new java.util.ArrayList<>(NovelBook.nn(arcs).stream().map(a -> s.cast().stream().filter(c -> c.part() != null && a.who() != null && (a.who().trim().equals(c.name()) || a.who().trim().equals(c.key()))).findFirst()
+                .map(c -> new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", a.text())).orElse(a)).toList());
+            for (Cast c : s.cast()) if (c.part() != null && l.stream().noneMatch(a -> c.name().equals(a.who()))) l.add(new Arc(c.name(), Cast.LEAD.equals(c.part()) ? "주연" : "조연", c.want()));
+            return new Outline(title, question, truth, force, spine, folks, l, threads, chapters);
+        }
+    }
+
+    /** part = 주연 | 조연 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Arc(String who, String part, String text) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Clue(String what, int plant, int pay) {}
