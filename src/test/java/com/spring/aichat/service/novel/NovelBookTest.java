@@ -540,4 +540,36 @@ class NovelBookTest {
             assertEquals(l.startsWith("[나래") ? 2 : 1, s.beats().size(), l);
         }
     }
+
+    /** 2026-12-31 운영에서 새어 나온 그대로 — 혼잣말과 다시 쓴 줄은 버리고 이야기만 남긴다. */
+    @Test
+    void musingIsDropped() {
+        List<NovelDocs.Beat> live = new java.util.ArrayList<>();
+        NovelScript s = new NovelScript(List.of(), java.util.Set.of(), live::add);
+        s.feed("""
+            [지문] 서재의 무거운 문이 열리자, 사절이 헛기침을 삼킨다.
+            [왕의 사절|angry] 아스트레아 경. 왕실에서 가만있을 것 같습니까.
+            잠깐, [선택] 내용을 채워야 한다.
+            1. 들이받기/단도직입: "길을 비켜라."
+            좋아, 글자 수와 형식을 맞춰 출력하자.[지문] 서재의 무거운 문이 열리자, 사절이 헛기침을 삼킨다.
+            [왕의 사절|angry] 아스트레아 경. 왕실에서 가만있을 것 같습니까.
+            꼬리표 없이 쓴 지문은 그대로 남는다.
+            [선택] 말없이 문서를 본다
+            [상태] open
+            """);
+        s.end();
+        assertEquals(3, live.size());
+        assertEquals(live, s.beats());
+        assertEquals(List.of("말없이 문서를 본다"), s.choices());
+        assertFalse(s.raw().contains("출력하자") || s.raw().contains("들이받기"));
+        assertEquals(2, NovelScript.tidy(List.of(new NovelDocs.Beat("n", "", "", "", "문이 열린다."), new NovelDocs.Beat("n", "", "", "", "1. 들이받기: 비켜라"),
+            new NovelDocs.Beat("n", "", "", "", "좋아, 출력하자.[지문] 창가의 노기사가 돌아선다."))).size());
+    }
+
+    @Test
+    void selfIsCalledByName() {
+        assertEquals("레이드의 말에 소월이 레이드를 본다. 레이드는 웃었고, 쇳내 나는 숨이 걸어 나와 내려간다. “내 검이다.”",
+            NovelBook.named("내 말에 소월이 나를 본다. 나는 웃었고, 쇳내 나는 숨이 걸어 나와 내려간다. “내 검이다.”", "레이드 반 아스트레아"));
+        assertEquals("하린이 묻자 하린에게 답했다", NovelBook.named("내가 묻자 내게 답했다", "하린"));
+    }
 }

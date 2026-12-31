@@ -352,6 +352,42 @@ public class NovelBook {
         for (String f : nn(r.result().facts())) sb.append("    · ").append(f).append('\n');
     }
 
+    /** 지문에서 부르는 짧은 이름(레이드 반 아스트레아 → 레이드). */
+    static String called(String name) {
+        String first = nz(name).trim().split("\\s+")[0];
+        return first.length() > 1 ? first : nz(name).trim();
+    }
+
+    private static final java.util.regex.Pattern SELF = java.util.regex.Pattern.compile("(?<![가-힣A-Za-z0-9])(나를|나에게서|나에게|나의|내가|내게|내)(?=[\\s,.!?…]|$)|(?<=^|[.!?,…]\\s)(나는)(?=[\\s,]|$)");
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("“[^”]*”|\"[^\"]*\"|‘[^’]*’|'[^']*'");
+
+    /** 전에는 지문과 줄거리가 주인공을 '나'로 불렀다. 그 글을 이름으로 바꿔 읽는다. 따옴표 안의 말은 둔다. */
+    static String named(String text, String name) {
+        if (blank(text) || blank(name)) return text;
+        String me = called(name);
+        StringBuilder sb = new StringBuilder();
+        java.util.regex.Matcher q = QUOTED.matcher(text);
+        int at = 0;
+        while (q.find()) {
+            sb.append(self(text.substring(at, q.start()), me)).append(q.group());
+            at = q.end();
+        }
+        return sb.append(self(text.substring(at), me)).toString();
+    }
+
+    private static String self(String s, String me) {
+        char z = me.charAt(me.length() - 1);
+        boolean end = z >= '가' && z <= '힣' && (z - '가') % 28 != 0;
+        return SELF.matcher(s).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(me + switch (m.group()) {
+            case "나를" -> end ? "을" : "를";
+            case "나는" -> end ? "은" : "는";
+            case "내가" -> end ? "이" : "가";
+            case "나에게서" -> "에게서";
+            case "나에게", "내게" -> "에게";
+            default -> "의";
+        }));
+    }
+
     /** c장까지 플레이어가 맡았던 사람들(사람들이 기억하지 못하는 엑스트라는 뺀다). 같은 사람은 마지막 모습 하나만. */
     public List<Role> players(int c) {
         Map<String, Role> m = new LinkedHashMap<>();
@@ -359,7 +395,7 @@ public class NovelBook {
         return List.copyOf(m.values());
     }
 
-    private static String nz(String s) { return s == null ? "" : s; }
+    static String nz(String s) { return s == null ? "" : s; }
 
     public String name(String key) {
         return setup.cast().stream().filter(c -> c.key().equals(key)).map(Cast::name).findFirst().orElse(key);

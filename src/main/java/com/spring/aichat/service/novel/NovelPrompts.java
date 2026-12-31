@@ -85,7 +85,7 @@ final class NovelPrompts {
 
     private static final String PLAYED = """
 
-        - 이 장면에서 이 인물은 플레이어가 움직인다. 서술자는 이 인물의 말·행동·생각·표정을 쓰지 않고, 이 인물 이름이 붙은 대사 줄도 내지 않는다. 지문에서는 '나'로 부른다.
+        - 이 장면에서 이 인물은 플레이어가 움직인다. 서술자는 이 인물의 말·행동·생각·표정을 쓰지 않고, 이 인물 이름이 붙은 대사 줄도 내지 않는다. 지문에서는 이름으로 부른다.
         - 다른 인물은 이 사람을 전부터 알던 그대로 대한다. '숨기는 것'은 플레이어도 알지만 다른 인물은 모른다.
         - 플레이어는 이 인물이 원래 할 법한 일과 다르게 행동해도 된다. 막거나 고쳐 주지 않는다. 평소와 다르면 곁의 인물이 알아채고 이상하게 여긴다.
         """;
@@ -285,6 +285,8 @@ final class NovelPrompts {
     /** 다음 장을 다시 쓸 때와 다음 부를 쓸 때가 함께 지키는 것. */
     private static final String KEPT = """
         - 플레이어가 막은 일, 고친 몸, 없앤 것은 그대로 둔다. 원래 이야기로 돌아가려고 같은 피해를 다른 까닭으로 다시 입히지 않는다. 지켜 낸 눈을 다치게 하거나, 다 나은 사람을 다시 앓게 하거나, 사라진 사람을 되돌리지 않는다. 새 어려움은 바뀐 결과 자체에서 나온다: 빈자리, 의심, 욕심, 뜻밖에 얻은 자유, 전에는 미뤄 둔 선택.
+        - 장이 바뀌면 시간과 자리도 건너뛴다. 장마다 맨 앞에 놓는 에피소드의 pre에, 앞 장이 끝난 뒤 얼마나 지났고 플레이어가 맡은 사람이 무슨 까닭으로 지금 그곳에 와 있으며 누가 따라왔는지를 한 문장으로 적는다. 나라나 도시가 바뀌었으면 절대 빠뜨리지 않는다. 붙들려 있었거나 문이 닫혀 있었으면 어떻게 풀렸는지도 적는다. 설계도에 그 까닭이 적혀 있으면 살린다. 에피소드의 순서를 바꾸면 그 문장도 새로 맨 앞에 온 에피소드로 옮긴다. 같은 장 안에서도 먼 곳으로 옮기면 왜 옮겼는지 한마디 적는다.
+        - 플레이어가 장면에서 스스로 밝힌 뜻(다짐, 의심, 바라는 것, 달라져 보려는 시도)은 다음 장에서 누군가 알아채고 건드린다. 기대거나, 비웃거나, 시험하거나, 그 때문에 부른다. 뜻이 달라졌는데 전과 똑같은 사람으로만 대하지 않는다.
         """;
 
     /** @param b 지금까지의 이야기. 첫 부를 쓸 때는 null */
@@ -437,6 +439,10 @@ final class NovelPrompts {
                 sb.append(e.def()).append('\n');
             }
         }
+        if (b.plan().outline() != null) {
+            sb.append("\n# 설계도에서 ").append(c + 1).append("장은 이랬다(왜 그 자리에 있는지는 여기서 찾는다)\n");
+            step(sb, b.plan().outline(), c + 1);
+        }
         if (b.written() < b.total()) {
             sb.append("\n# 아직 쓰지 않은 뒤 이야기(설계도)\n");
             for (int i = b.written() + 1; i <= b.total(); i++) step(sb, b.plan().outline(), i);
@@ -453,7 +459,8 @@ final class NovelPrompts {
 
             # 장면을 쓰는 법
             1. 한 번에 지문 1~3줄, 대사 1~3줄. 모두 합쳐 150~350자, 크게 부딪치는 순간에는 500자까지. 대사 하나는 한두 문장이다. 끝은 플레이어가 받아칠 수 있는 자리에서 멈춘다.
-            2. 플레이어의 말·행동·생각·표정을 대신 쓰지 않는다. 플레이어가 적은 행동의 결과만 쓴다. 지문에서 플레이어는 '나'로 부른다.
+            2. 플레이어의 말·행동·생각·표정을 대신 쓰지 않는다. 플레이어가 적은 행동의 결과만 쓴다. """ + " " + self(s, me) + """
+
                플레이어가 적은 행동은 작은 것이라도 장면에 한 번 드러난다. 방금 큰일을 했거나 처음 나타난 플레이어를 인물들이 잊은 듯 자기들끼리만 말하지 않는다. 누군가는 보고, 묻고, 경계하고, 값을 따진다. 플레이어가 물음에 답하지 않으면 인물이 그 침묵을 제 나름대로 읽고 움직인다.
             3. 매번 무언가 달라져야 한다. 새로 알게 된 것, 가까워지거나 멀어진 거리, 닥쳐온 위험, 줄어든 시간 가운데 하나. 같은 자리에서 맴돌지 않는다.
                '갈리는 물음'은 서술자만 보는 메모다. 인물이 그 물음이나 갈림길을 플레이어에게 읊거나 "당신이라면 어떻게 하겠느냐"고 묻지 않는다. 급한 자리의 인물은 묻기보다 움직이고, 도움을 청하거나 막아선다. 누가 어디에 있는지는 앞에 쓴 것과 어긋나지 않게 한다.
@@ -482,6 +489,12 @@ final class NovelPrompts {
             - [상태]는 이 장면의 물음에 답이 났으면 settled, 아니면 open. 인물이 방금 플레이어에게 답을 들어야 할 물음을 던졌으면 아직 open이다.
 
             """ + (NovelBook.bonded(me) ? BONDS : "") + LIMITS;
+    }
+
+    /** 지문에서 플레이어를 부르는 말. 원작을 그대로 옮긴 이야기만 '나'다 — 원작 결과가 '나'로 적혀 있다. */
+    private static String self(Setup s, Role me) {
+        return s.fromOriginal() ? "지문에서 플레이어는 '나'로 부른다."
+            : "지문에서 플레이어는 이름 '" + NovelBook.called(me.name()) + "'(으)로 쓴다. '나', '내', '당신', '플레이어'라고 쓰지 않는다. 한 줄에 이름을 거듭 쓰지 말고, 뜻이 통하면 뺀다. 이름을 모르는 인물은 대사에서 그 이름을 부르지 않는다.";
     }
 
     /** 스토리 모드의 스탯 규칙(v1.stat_system)과 뜻·폭이 같다. */
@@ -704,6 +717,23 @@ final class NovelPrompts {
             """).toString();
     }
 
+    /** 긴 인물표 속의 말투는 흘려듣는다 — 이 자리에서 말할 사람의 말투만 지시 끝에 다시 적는다. */
+    static String voices(Setup s, java.util.Collection<String> who, Role me) {
+        List<String> l = s.cast().stream().filter(c -> who.contains(c.key()) && !c.key().equals(me.castKey()) && !NovelBook.blank(c.speech()))
+            .map(c -> c.name() + " — " + NovelService.cut(c.speech().replace('\n', ' '), 200)).toList();
+        return l.isEmpty() ? "" : "\n\n[말투] 높임말과 반말은 장면이 끝날 때까지 바꾸지 않는다. 앞의 대사에서 어긋나 있으면 여기 적힌 쪽으로 바로잡는다.\n- " + String.join("\n- ", l);
+    }
+
+    /** 바로 앞에 있던 곳에서 이번 장면까지. 장이 바뀌며 나라를 건너뛰면 플레이어도 인물도 왜 여기 있는지 모른다. */
+    static String road(NovelBook b, Role me, int no, String title, String place, int nowNo, String nowPlace) {
+        boolean far = no != nowNo;
+        if (!far && place.equals(nowPlace)) return "";
+        Chapter was = b.chapter(no), now = b.chapter(nowNo);
+        return "\n# 여기까지 온 길\n" + me.name() + "은(는) 바로 앞에 " + no + "장(" + was.date() + ") ‘" + title + "’에서 " + place + "에 있었다. 이번 장면은 " + nowNo + "장(" + now.date() + "), " + nowPlace + "이다.\n"
+            + (far ? "그사이의 걸음을 플레이어는 보지 못했다. 장면을 여는 첫 글에서 얼마나 지났고 왜 여기 와 있는지 한 번 짧게 보이게 한다. 앞에서 가기로 했던 곳과 다르면 그 까닭도 보인다. " : "옮겨 온 까닭이 첫 글에서 한마디로 보이게 한다. ")
+            + "앞 장면에서 끝맺지 못한 일이 있으면 어떻게 됐는지도 한마디 나온다. 까닭은 '상황'과 '지금까지 일어난 일'에서 찾고, 거기 없으면 어긋나지 않는 가장 단순한 까닭으로 한다. 플레이어가 왜 여기 있느냐고 물으면 인물은 얼버무리지 않고 그 까닭을 말한다.\n";
+    }
+
     static String openingCue() {
         return "[연출] 장면을 연다. 첫 줄에서 바로 사람이나 소리가 움직이게 한다. 이 장면에서 걸린 일은 눈앞에 벌어지는 일로 보여 준다. 인물이 상황이나 규칙을 설명하지 않고, 하던 일을 하며 할 법한 말만 한다. 처음 만나거나 오랜만에 만난 사이면 그것이 첫 말과 몸짓에서 보인다. '상황'에 적힌 죽음과 피해가 눈에 보이게 한다. 배경 설명으로 시작하지 않는다.";
     }
@@ -727,7 +757,7 @@ final class NovelPrompts {
 
     /** 비중마다 '바뀌었다'의 문턱이 다르다. 엑스트라의 결과는 서버가 한 번 더 고정한다. */
     static String judgeSystem(Role me, Setup s) {
-        return judgeSystem(me, s.fromOriginal()) + (me.extra() ? "" : LATER) + (s.ofHero() && me.same(Role.of(s.me()))
+        return (s.fromOriginal() ? judgeSystem(me, true) : judgeSystem(me, false).replace("\"나는 ~했다\"를 두 번 넘게 쓰지 않는다", "플레이어는 이름 '" + NovelBook.called(me.name()) + "'(으)로 쓰고 '나'라고 쓰지 않는다")) + (me.extra() ? "" : LATER) + (s.ofHero() && me.same(Role.of(s.me()))
             ? "- " + me.name() + "은(는) 이 작품의 주인공이다. '플레이어가 없었다면'은 주인공이 이 자리에 오지 않았을 때다. 이미 아는 사이인 인물의 근황과 facts에는 이름을 그대로 쓴다.\n" : "");
     }
 
@@ -758,6 +788,7 @@ final class NovelPrompts {
             - moved는 '플레이어가 없었다면'과 이 장면의 끝을 나란히 놓고 판단한다. 누가 살고 죽었는지, 누가 붙잡히거나 풀려났는지, 누가 무엇을 쥐고 잃었는지, 누가 무엇을 말하거나 택했는지 가운데 하나라도 결과가 다르면 true. 과정만 다르고 끝이 같거나, 말을 나누고 조금 친해진 정도면 false. 다만 끝이 같아도 세계의 상식을 넘는 일을 인물이 보았거나 알아챘으면 true다. 본 사람은 다음 장에서 전과 똑같이 굴 수 없다.
             - people의 근황은 28자 안팎 한 줄, 현재형. 이 장면에 직접 나와 처지나 마음이 달라진 인물만 적는다. 장면이 끝난 순간의 동작이 아니라 몇 주 뒤에도 이어질 상태를 쓴다.
             - facts는 뒤 이야기가 잊으면 안 되는 구체적인 사실이다. 플레이어가 고치거나 없애거나 만든 것은 지금 상태를 분명히 적는다(예: 다 나아서 혼자 걷는다). 플레이어가 제 이름이나 정체를 밝혔으면 누구에게 무엇을 밝혔는지 적는다. 새로 알려진 비밀은 누가 알게 됐는지, 인물이 다른 곳으로 옮겨 갔으면 지금 어디 있는지, 플레이어에게 부탁하고 답을 못 들은 일이 있으면 그것도 적는다. 밝힌 적이 없으면 근황에 이름을 쓰지 않는다.
+              플레이어가 스스로 밝힌 뜻(다짐, 의심, 바라는 것, 달라져 보려는 시도)이 있으면 한 줄 적는다. 누군가를 붙잡고 있거나 맞선 채로 장면이 끝났으면, 그 뒤 그 사람이 어떻게 됐는지(풀려났다, 끌려갔다, 달아났다)를 세계가 가려던 방향에 비추어 정해 한 줄 적는다.
             """;
 
     static String judgeUser(NovelBook b, NovelBook.Rec r, Episode e, String log) {
@@ -809,9 +840,9 @@ final class NovelPrompts {
             - 원래 이야기의 큰 줄기에 결말이 여러 갈래로 적혀 있으면, 실제로 일어난 일에 맞는 갈래 하나를 골라 그 결말을 끝까지 쓴다. 좋은 결말이든 나쁜 결말이든 흐리거나 섞지 않는다.
             - 갈래가 적혀 있지 않으면 모두가 행복해지거나 모두가 벌을 받게 만들지 않는다.
             - 교훈이나 감상으로 닫지 않는다. 마지막 문단은 물건이나 몸짓, 날씨처럼 눈에 보이는 것 하나로 끝낸다.
-            - 플레이어는 '나'로 쓴다. 플레이어가 하지 않은 큰 결심이나 고백, 플레이어의 속마음을 지어내지 않는다. 남들이 '나'에게 한 일과 '나'가 이미 한 일로 이야기를 닫는다.
-            - 플레이어가 여러 사람이 되어 한 일이 있으면, 주인공이 있는 이야기에서는 주인공만 '나'다. 주인공이 없는 이야기에서는 가장 많이 함께한 사람이 '나'다. 나머지는 이름이나 남들이 부르던 말로 적는다.
-            """ + "\n" + STYLE + "\n" + LIMITS;
+            - 플레이어가 하지 않은 큰 결심이나 고백, 플레이어의 속마음을 지어내지 않는다. 남들이 플레이어에게 한 일과 플레이어가 이미 한 일로 이야기를 닫는다.
+            """ + (s.fromOriginal() ? "- 플레이어는 '나'로 쓴다. 여러 사람이 되어 한 일이 있으면 가장 많이 함께한 사람이 '나'이고, 나머지는 이름이나 남들이 부르던 말로 적는다.\n"
+                : "- 플레이어가 맡았던 사람은 모두 이름으로 쓴다. '나', '플레이어'라고 쓰지 않는다.\n") + "\n" + STYLE + "\n" + LIMITS;
     }
 
     static String endUser(NovelBook b) {
@@ -874,7 +905,7 @@ final class NovelPrompts {
     private static final int TALKS = 16_000;
 
     /** 지금 자리에 있는 사람이 함께했던 장면의 대화를 가까운 것부터 채워 시간 순서로 싣는다. 넘치면 오래된 쪽을 버린다. */
-    static String talks(NovelBook b, List<Talk> past, java.util.Collection<String> here) {
+    static String talks(NovelBook b, List<Talk> past, java.util.Collection<String> here, String me) {
         java.util.Deque<String> out = new java.util.ArrayDeque<>();
         int left = TALKS;
         for (int i = past.size() - 1; i >= 0 && left > 0; i--) {
@@ -883,7 +914,7 @@ final class NovelPrompts {
             int from = t.log().size();
             String text = "";
             while (from > 0) {
-                String more = log(b.setup(), t.log().subList(from - 1, from)) + text;
+                String more = log(me, t.log().subList(from - 1, from)) + text;
                 if (more.length() > left) break;
                 text = more;
                 from--;
@@ -899,10 +930,11 @@ final class NovelPrompts {
     static final String RECALL = "[기억] 플레이어의 말이나 행동, 괄호 속 글이 지난 일을 가리키는지 먼저 본다. 가리키면 '지금까지 일어난 일'과 '전에 나눈 말'에서 어느 일인지 찾는다. 그 일을 함께 겪은 인물은 바로 알아듣고, 무엇을 두고 하는 말인지 드러나게 받는다. 다른 뜻으로 넘겨짚어 나무라지 않는다. "
         + "괄호 속 생각은 인물에게 들리지 않는다. 다만 거기 적힌 지난 일이 기록에 있으면 지문과 대사가 그 일과 어긋나지 않게 한다. 가리키는 지난 일이 없으면 억지로 꺼내지 않는다.";
 
-    static String log(Setup s, List<Msg> msgs) {
+    /** @param me 플레이어를 부르는 말. 원작을 옮긴 이야기는 '나' */
+    static String log(String me, List<Msg> msgs) {
         StringBuilder sb = new StringBuilder();
         for (Msg m : msgs) {
-            if ("me".equals(m.role())) sb.append("▶ ").append("나(플레이어): ").append(m.text()).append('\n');
+            if ("me".equals(m.role())) sb.append("▶ ").append(me).append("(플레이어): ").append(m.text()).append('\n');
             else for (Beat x : m.beats()) sb.append("n".equals(x.k()) ? "" : x.name() + ": ").append(x.t()).append('\n');
         }
         return sb.toString();

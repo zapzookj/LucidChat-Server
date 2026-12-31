@@ -71,24 +71,51 @@ public class NovelScript {
         if (heart && bond(h.group(1) == null ? h.group(2) : h.group(1), h.group(3))) raw.append(h.group().trim()).append('\n');
     }
 
+    /** 모델이 답 대신 흘린 혼잣말(형식을 되뇌는 줄, 번호 매긴 구상). 꼬리표 없는 줄에서만 본다 */
+    private static final Pattern MUSING = Pattern.compile("^\\d{1,2}[.)]\\s.*|.*\\[(?:선택|상태|마음)[]|].*|.*(?:글자 수|출력하자).*");
+
+    /** 꼬리표 없는 줄에서 이야기만 남긴다. 혼잣말이면 빈칸 */
+    static String story(String s) {
+        if (s.startsWith("[")) return s;
+        int k = s.indexOf("[지문]");
+        // 줄 가운데서 꼬리표가 다시 나온다 — 앞이 혼잣말이면 버리고, 이야기면 이어 붙인다
+        if (k > 0) return MUSING.matcher(s.substring(0, k)).matches() ? s.substring(k) : s.substring(0, k).trim() + " " + s.substring(k + 4).trim();
+        return MUSING.matcher(s).matches() ? "" : s;
+    }
+
+    /** 이미 저장된 장면에 섞인 혼잣말과, 혼잣말 뒤에 처음부터 다시 쓴 줄을 걷어 낸다. */
+    static List<Beat> tidy(List<Beat> beats) {
+        List<Beat> out = new ArrayList<>();
+        for (Beat b : beats == null ? List.<Beat>of() : beats) {
+            String t = "n".equals(b.k()) ? story(b.t()).replaceFirst("^\\[지문]\\s*", "") : b.t();
+            Beat x = new Beat(b.k(), b.who(), b.name(), b.emo(), t);
+            if (!t.isBlank() && !again(out, x)) out.add(x);
+        }
+        return out;
+    }
+
+    /** 한 턴 안에서 같은 줄을 또 쓴 것인가. 짧은 말은 일부러 되풀이할 수 있다 */
+    private static boolean again(List<Beat> l, Beat b) {
+        return b.t().length() >= 12 && l.stream().anyMatch(x -> x.t().equals(b.t()) && x.name().equals(b.name()));
+    }
+
     /** 버린 줄이면 false — 다음 턴에 모델에게도 보여 주지 않는다. 보여 주면 대신 말하는 버릇이 이어진다. */
     private boolean read(String s) {
         if (s.isEmpty() || s.matches("[-*=~`#\\s]+")) return true;
+        s = story(s);
+        if (s.isEmpty()) return false;
         Matcher m = TAG.matcher(s);
-        if (!m.matches()) {
-            add(new Beat("n", "", "", "", s));
-            return true;
-        }
+        if (!m.matches()) return add(new Beat("n", "", "", "", s));
         String tag = m.group(1).trim(), body = m.group(3).trim();
         switch (tag) {
-            case "지문" -> { if (!body.isEmpty()) add(new Beat("n", "", "", "", body)); }
+            case "지문" -> { if (!body.isEmpty()) return add(new Beat("n", "", "", "", body)); }
             case "선택" -> { if (!body.isEmpty() && choices.size() < 4) choices.add(cut(unquoteWhole(body), 80)); }
             case "상태" -> settled = body.toLowerCase().contains("settled");
             default -> {
                 Cast c = find(tag);   // 이름이 겹치면 인물이 먼저다
                 if (body.isEmpty() || c == null && (mute.contains(tag) || tag.equals("나"))) return false;
                 String emo = m.group(2) == null ? "" : m.group(2).trim().toLowerCase();
-                add(new Beat("s", c == null ? "" : c.key(), c == null ? tag : c.name(), EMOTIONS.contains(emo) ? emo : "neutral", unquoteWhole(body)));
+                return add(new Beat("s", c == null ? "" : c.key(), c == null ? tag : c.name(), EMOTIONS.contains(emo) ? emo : "neutral", unquoteWhole(body)));
             }
         }
         return true;
@@ -111,9 +138,11 @@ public class NovelScript {
         return true;
     }
 
-    private void add(Beat b) {
+    private boolean add(Beat b) {
+        if (again(beats, b)) return false;
         beats.add(b);
         if (onBeat != null) onBeat.accept(b);
+        return true;
     }
 
     private Cast find(String name) {

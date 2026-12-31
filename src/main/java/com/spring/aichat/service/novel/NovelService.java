@@ -903,7 +903,8 @@ public class NovelService {
     }
 
     private SceneView sceneView(NovelScene s, NovelBook b) {
-        return NovelViews.scene(s, b, rec(s), msgs(s), s.getResultJson() == null ? null : read(s.getResultJson(), Result.class), props.maxTurns(),
+        Rec r = rec(b.setup(), s);
+        return NovelViews.scene(s, b, r, tidy(b, r, msgs(s)), r.result(), props.maxTurns(),
             busyScenes.contains(s.getId()));
     }
 
@@ -946,39 +947,84 @@ public class NovelService {
         if (!opening) charge = locked(n.getUserId()).consumeEnergy(props.turnEnergy());
 
         Episode e = s.isEpisode() ? NovelBook.episode(b.chapter(s.getChapterNo()), s.getEpisodeKey()) : null;
-        Role me = b.role(rec(s));
+        Role me = b.role(rec(b.setup(), s));
         Door d = e == null || s.getDoor() == null ? null : e.doors().get(Math.min(s.getDoor(), e.doors().size() - 1));
         List<String> system = List.of(NovelPrompts.sceneSystem(b.setup(), me),
-            NovelPrompts.sceneContext(b, rec(s), e, d, place(b.setup(), s.getPlaceKey()), s.getTimeKey(), s.getWish(), talks(b, list, s, e, me)));
+            NovelPrompts.sceneContext(b, rec(b.setup(), s), e, d, place(b.setup(), s.getPlaceKey()), s.getTimeKey(), s.getWish(), talks(b, list, s, e, me)));
         List<Turn> ts = new ArrayList<>();
-        ts.add(new Turn(true, NovelPrompts.openingCue()));
-        for (Msg m : before) ts.add("me".equals(m.role()) ? new Turn(true, player(m.text())) : new Turn(false, m.text()));
+        Set<String> near = near(b, list, s, e, me);
+        ts.add(new Turn(true, NovelPrompts.openingCue() + NovelPrompts.voices(b.setup(), near, me)));
+        for (Msg m : tidy(b, rec(b.setup(), s), before)) ts.add("me".equals(m.role()) ? new Turn(true, player(m.text())) : new Turn(false, m.text()));
         int turn = s.getTurn() + (opening ? 0 : 1);
         if (!opening) {
             boolean small = s.isSide() || e != null && e.small();
             int soft = props.softTurns() + (e != null && Episode.BIG.equals(e.size()) ? 2 : 0);   // 큰 장면은 조금 더 길게 끈다
             String cue = NovelPrompts.turnCue(me, small, turn, soft, props.maxTurns(), s.isSettled());
-            ts.add(new Turn(true, player(said) + (cue.isEmpty() ? "" : "\n\n" + cue) + (me.extra() ? "" : "\n\n" + NovelPrompts.RECALL)));
+            Set<String> here = new java.util.LinkedHashSet<>(e == null ? List.of() : e.who());
+            here.addAll(speakers(before));
+            ts.add(new Turn(true, player(said) + (cue.isEmpty() ? "" : "\n\n" + cue) + (me.extra() ? "" : "\n\n" + NovelPrompts.RECALL) + NovelPrompts.voices(b.setup(), here, me)));
         }
         // 플레이어가 맡은 인물은 대본에서 말하지 않는다
         List<Cast> cast = b.setup().cast().stream().filter(c -> !c.key().equals(me.castKey())).toList();
-        return new TurnIn(cast, b.setup().fromOriginal() ? Set.of() : NovelScript.names(me.name(), me.castKey()), system, ts, before, opening, turn, charge, NovelViews.bonds(b, rec(s), before));
+        return new TurnIn(cast, b.setup().fromOriginal() ? Set.of() : NovelScript.names(me.name(), me.castKey()), system, ts, before, opening, turn, charge, NovelViews.bonds(b, rec(b.setup(), s), before));
     }
 
     /** 같은 사람으로 함께한 앞 장면 가운데, 이 자리의 인물이 말했던 장면의 대화. */
     private String talks(NovelBook b, List<NovelScene> list, NovelScene now, Episode e, Role me) {
-        List<String> here = e != null ? e.who() : now.getWhoKey() == null ? List.of() : List.of(now.getWhoKey());
+        Set<String> here = near(b, list, now, e, me);
+        NovelScene last = null;
         List<NovelPrompts.Talk> past = new ArrayList<>();
         for (NovelScene x : list) {
-            Role by = b.role(rec(x));
-            if (!x.isKept() || x.getId().equals(now.getId()) || by.extra() || !by.same(me)) continue;
-            List<Msg> log = msgs(x);
-            Set<String> who = new java.util.LinkedHashSet<>();
-            for (Msg m : log) for (Beat t : NovelBook.nn(m.beats())) if (!NovelBook.blank(t.who())) who.add(t.who());
+            if (!before(b, x, now, me)) continue;
+            last = x;
+            List<Msg> log = tidy(b, rec(b.setup(), x), msgs(x));
+            Set<String> who = speakers(log);
             Episode was = x.isEpisode() ? NovelBook.episode(b.chapter(x.getChapterNo()), x.getEpisodeKey()) : null;
             past.add(new NovelPrompts.Talk(x.getChapterNo(), was == null ? "막간" : was.title(), who, log));
         }
-        return NovelPrompts.talks(b, past, here);
+        String road = "";
+        if (last != null && e != null) {
+            Episode was = last.isEpisode() ? NovelBook.episode(b.chapter(last.getChapterNo()), last.getEpisodeKey()) : null;
+            road = NovelPrompts.road(b, me, last.getChapterNo(), was == null ? "막간" : was.title(), spot(b, was, last), now.getChapterNo(), spot(b, e, now));
+        }
+        return NovelPrompts.talks(b, past, here, call(b.setup(), me)) + road;
+    }
+
+    private static String spot(NovelBook b, Episode e, NovelScene s) { return e != null && !NovelBook.blank(e.spot()) ? e.spot() : place(b.setup(), s.getPlaceKey()).name(); }
+
+    /** 같은 사람으로 함께하고 남긴, 지금보다 앞의 장면인가. */
+    private boolean before(NovelBook b, NovelScene x, NovelScene now, Role me) {
+        Role by = b.role(rec(b.setup(), x));
+        return x.isKept() && !x.getId().equals(now.getId()) && !by.extra() && by.same(me);
+    }
+
+    /** 이 자리의 인물과, 바로 앞 장면에서 말한 인물(함께 다니는 사람은 '그 자리에 있는 사람'에 안 적혀 있다). */
+    private Set<String> near(NovelBook b, List<NovelScene> list, NovelScene now, Episode e, Role me) {
+        Set<String> s = new java.util.LinkedHashSet<>(e != null ? e.who() : now.getWhoKey() == null ? List.of() : List.of(now.getWhoKey()));
+        list.stream().filter(x -> before(b, x, now, me)).reduce((x, y) -> y).ifPresent(x -> s.addAll(speakers(msgs(x))));
+        return s;
+    }
+
+    private static Set<String> speakers(List<Msg> log) {
+        Set<String> s = new java.util.LinkedHashSet<>();
+        for (Msg m : log) for (Beat t : NovelBook.nn(m.beats())) if (!NovelBook.blank(t.who())) s.add(t.who());
+        return s;
+    }
+
+    /** 글에서 플레이어를 부르는 말. */
+    private static String call(Setup s, Role me) { return s.fromOriginal() ? "나" : NovelBook.called(me.name()); }
+
+    /** 저장된 대화를 지금 규칙대로 읽는다 — 새어 나온 혼잣말을 걷어 내고, '나'를 이름으로 바꾼다. 저장된 것은 고치지 않는다. */
+    private static List<Msg> tidy(NovelBook b, Rec r, List<Msg> msgs) {
+        String me = b.setup().fromOriginal() ? null : b.role(r).name();
+        return msgs.stream().map(m -> {
+            if ("me".equals(m.role())) return m;
+            List<Beat> beats = NovelScript.tidy(m.beats()).stream().map(x -> "n".equals(x.k()) ? new Beat(x.k(), x.who(), x.name(), x.emo(), NovelBook.named(x.t(), me)) : x).toList();
+            Set<String> seen = new java.util.HashSet<>();
+            String text = String.join("\n", NovelBook.nz(m.text()).lines().map(String::trim).map(NovelScript::story).filter(x -> !x.isEmpty() && (x.length() < 12 || seen.add(x)))
+                .map(x -> x.startsWith("[지문]") || !x.startsWith("[") ? NovelBook.named(x, me) : x).toList());
+            return new Msg(m.role(), text, beats, m.choices(), m.bonds());
+        }).toList();
     }
 
     private static String player(String said) { return "<player>" + said + "</player>"; }
@@ -1070,13 +1116,14 @@ public class NovelService {
             if (s.getTurn() < 1) throw bad("아직 아무 일도 없었어요.");
             NovelBook b = book(novels.findById(s.getNovelId()).orElseThrow(), scenes.findByNovelIdOrderByIdAsc(s.getNovelId()));
             Episode e = s.isEpisode() ? NovelBook.episode(b.chapter(s.getChapterNo()), s.getEpisodeKey()) : null;
-            return new In(b, rec(s), e, msgs(s), s.getResultJson() != null);
+            Rec r = rec(b.setup(), s);
+            return new In(b, r, e, tidy(b, r, msgs(s)), s.getResultJson() != null);
         });
         if (!in.ready()) {
             Role me = in.b().role(in.r());
             List<String> rest = NovelPrompts.rest(in.b(), in.r()).stream().map(Episode::key).toList();
             Result r = ask(() -> llm.json("장면 끝", props.judgeModel(), "low", 8000, NovelPrompts.judgeSystem(me, in.b().setup()),
-                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), NovelPrompts.log(in.b().setup(), in.log())), NovelSchemas.judge(in.b().castKeys(), rest), Result.class, null));
+                NovelPrompts.judgeUser(in.b(), in.r(), in.e(), NovelPrompts.log(call(in.b().setup(), me), in.log())), NovelSchemas.judge(in.b().castKeys(), rest, call(in.b().setup(), me)), Result.class, null));
             if (NovelBook.blank(r.sum())) throw external();
             List<String> facts = NovelBook.nn(r.facts());
             Map<String, Bond> bonds = new LinkedHashMap<>();
@@ -1186,13 +1233,18 @@ public class NovelService {
     private State state(Novel n) { return n.getStateJson() == null ? State.NONE : read(n.getStateJson(), State.class); }
 
     private NovelBook book(Novel n, List<NovelScene> list) {
-        return new NovelBook(setup(n), read(n.getPlanJson(), Plan.class), state(n), list.stream().map(this::rec).toList(), n.getOpenNo());
+        Setup st = setup(n);
+        return new NovelBook(st, read(n.getPlanJson(), Plan.class), state(n), list.stream().map(s -> rec(st, s)).toList(), n.getOpenNo());
     }
 
-    private Rec rec(NovelScene s) {
-        return new Rec(s.getId(), s.isSide(), s.getChapterNo(), s.getEpisodeKey(), s.getWhoKey(), s.isKept(),
-            s.getResultJson() == null ? null : read(s.getResultJson(), Result.class),
-            s.getRoleJson() == null ? null : read(s.getRoleJson(), Role.class));
+    private Rec rec(Setup st, NovelScene s) {
+        Role by = s.getRoleJson() == null ? null : read(s.getRoleJson(), Role.class);
+        Result r = s.getResultJson() == null ? null : read(s.getResultJson(), Result.class);
+        if (r != null && !st.fromOriginal()) {
+            String me = by != null ? by.name() : st.me().name();
+            r = new Result(NovelBook.named(r.sum(), me), r.answer(), r.moved(), r.people(), r.facts(), r.left(), r.later(), r.bonds());
+        }
+        return new Rec(s.getId(), s.isSide(), s.getChapterNo(), s.getEpisodeKey(), s.getWhoKey(), s.isKept(), r, by);
     }
 
     private List<Msg> msgs(NovelScene s) {

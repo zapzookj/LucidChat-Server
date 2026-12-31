@@ -122,9 +122,12 @@ final class NovelSchemas {
             "people", arr(obj("who", en(cast), "text", str("그 뒤 어떻게 지내는지 한 문장, 40자 안팎")), "이야기에서 비중 있게 나온 인물만"));
     }
 
-    /** @param rest 같은 장에 아직 남아 있는 장면의 key */
-    static Map<String, Object> judge(List<String> cast, List<String> rest) {
-        Map<String, Object> o = judge(cast);
+    /**
+     * @param rest 같은 장에 아직 남아 있는 장면의 key
+     * @param me   줄거리에서 플레이어를 부르는 말
+     */
+    static Map<String, Object> judge(List<String> cast, List<String> rest, String me) {
+        Map<String, Object> o = judge(cast, me);
         if (rest.isEmpty()) return o;
         @SuppressWarnings("unchecked") Map<String, Object> p = new LinkedHashMap<>((Map<String, Object>) o.get("properties"));
         p.put("later", arr(obj("key", en(rest), "pre", str("고쳐 쓴 상황, 2~3문장. 결과는 쓰지 않는다"), "def", str("플레이어가 그 자리에 가지 않으면 이렇게 된다, 2~3문장, 과거형")),
@@ -132,10 +135,10 @@ final class NovelSchemas {
         return obj(p.entrySet().stream().flatMap(e -> java.util.stream.Stream.of((Object) e.getKey(), e.getValue())).toArray());
     }
 
-    private static Map<String, Object> judge(List<String> cast) {
+    private static Map<String, Object> judge(List<String> cast, String me) {
         return obj("answer", str("물음의 답 한 문장"),
             "moved", bool("이 결과 때문에 원래 이야기의 뒤 장이 그대로는 성립하지 않으면 true"),
-            "sum", str("이 장면에서 일어난 일, 2문장, 과거형. 플레이어는 주어를 생략하거나 '나'로 쓴다"),
+            "sum", str("이 장면에서 일어난 일, 2문장, 과거형. 플레이어는 주어를 생략하거나 '" + me + "'(으)로 쓴다"),
             "people", arr(status(cast), "이 장면으로 처지나 마음이 달라진 인물만"),
             "left", str("이 장면이 뒤에 남긴 것 한 문장, 40자 안팎, 해요체. 누가 무엇을 기억하는지, 누구에게 무엇이 남았는지(예: 문지기가 젖은 손수건을 갖고 있어요)"),
             "facts", arr(str("뒤 이야기가 지켜야 할 사실 한 줄 — 약속, 들킨 비밀, 건넨 물건, 생긴 상처"), "0~6개"));
