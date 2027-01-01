@@ -26,7 +26,7 @@ class NovelLlmRoutingTest {
     NovelLlmClient client() {
         when(google.enabled()).thenReturn(true);
         return new NovelLlmClient(new ClaudeConsoleProperties("", null, null, null, null, null, null, null), props, new ObjectMapper(),
-            new GoogleFirst(new GoogleFirstProperties(true, true, null, null, null, null, null, null), google, true));
+            new GoogleFirst(new GoogleFirstProperties(true, true, null, null, null, "gemini-4-neon", null, null), google, true));
     }
 
     @SuppressWarnings("unchecked")

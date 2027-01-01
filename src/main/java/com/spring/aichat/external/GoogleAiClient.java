@@ -137,6 +137,8 @@ public class GoogleAiClient {
     private final ObjectMapper mapper;
     private final HttpClient http;
     private final ScheduledExecutorService watchdog;
+    /** 켜져 있으면 같은 호출을 OpenRouter로 보낸다(docs/74 §9) — 형식만 {@link OpenRouterGemini}가 옮기고 나머지 동작은 같다. */
+    private final boolean openRouter;
 
     private final AtomicLong keySkipUntil = new AtomicLong(0);
     private final ConcurrentHashMap<String, AtomicLong> modelSkipUntil = new ConcurrentHashMap<>();
@@ -144,6 +146,12 @@ public class GoogleAiClient {
 
     @Autowired
     public GoogleAiClient(GoogleAiStudioProperties props, ObjectMapper mapper) {
+        this(props, mapper, false);
+    }
+
+    /** @param openRouter true면 {@code props}의 키·주소가 OpenRouter 것이다 */
+    public GoogleAiClient(GoogleAiStudioProperties props, ObjectMapper mapper, boolean openRouter) {
+        this.openRouter = openRouter;
         this.props = props;
         this.mapper = mapper;
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -152,7 +160,8 @@ public class GoogleAiClient {
             t.setDaemon(true);
             return t;
         });
-        log.info("🔵 [GOOGLE-AI] {}", props.enabled() ? "직결 경로 활성(GOOGLE_AI_STUDIO_API_KEY 있음)"
+        if (openRouter) log.info("🔵 [GOOGLE-AI] OpenRouter 경유 {}", props.enabled() ? "활성" : "비활성(OPENROUTER_API_KEY 없음)");
+        else log.info("🔵 [GOOGLE-AI] {}", props.enabled() ? "직결 경로 활성(GOOGLE_AI_STUDIO_API_KEY 있음)"
             : "GOOGLE_AI_STUDIO_API_KEY 없음 — 직결 경로 비활성");
     }
 
@@ -210,6 +219,20 @@ public class GoogleAiClient {
     }
 
     private HttpRequest request(String model, boolean stream, String json, long timeoutMs) {
+        if (openRouter) {
+            String body;
+            try {
+                body = OpenRouterGemini.request(model, mapper.readTree(json), stream).toString();
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new IllegalArgumentException("요청 변환 실패", e);
+            }
+            return HttpRequest.newBuilder().uri(URI.create(props.baseUrl() + "/chat/completions"))
+                .header("Authorization", "Bearer " + props.apiKey())
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofMillis(timeoutMs))
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
+        }
         String url = props.baseUrl() + "/models/" + model + (stream ? ":streamGenerateContent?alt=sse" : ":generateContent");
         return HttpRequest.newBuilder().uri(URI.create(url))
             .header("x-goog-api-key", props.apiKey())
@@ -217,6 +240,19 @@ public class GoogleAiClient {
             .timeout(Duration.ofMillis(timeoutMs))
             .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
             .build();
+    }
+
+    /** 받은 JSON을 Gemini 모양으로. OpenRouter는 200 안에도 오류를 담아 보낸다 — HTTP 오류와 같이 다룬다. */
+    private JsonNode shape(JsonNode n, String model, boolean useCooldown) {
+        if (!openRouter) return n;
+        JsonNode err = n.hasNonNull("error") ? n.path("error") : n.path("choices").path(0).path("error");
+        if (err.isObject()) {
+            int code = err.path("code").asInt(502);
+            String body = Map.of("error", err).toString();
+            try { body = mapper.writeValueAsString(Map.of("error", err)); } catch (Exception ignored) { }
+            throw new GoogleApiException(code, classifyHttp(code, body, model, useCooldown), errorMessage(body));
+        }
+        return OpenRouterGemini.response(n);
     }
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -314,6 +350,7 @@ public class GoogleAiClient {
                     } catch (Exception e) {
                         continue;
                     }
+                    chunk = shape(chunk, model, useCooldown);
                     meta.observe(chunk);
                     String token = visibleText(chunk);
                     if (token.isEmpty()) continue;
@@ -362,6 +399,8 @@ public class GoogleAiClient {
             return new Attempt(new StreamResult(text, null, ttft, ttfs, meta.model == null ? model : meta.model,
                 meta.inputTokens, meta.billedOutput(), meta.cachedTokens, meta.finishReason),
                 firstSceneEmitted, eventStatusEmitted, null, 200);
+        } catch (GoogleApiException e) {   // 스트림 안에 담겨 온 오류 — 쿨다운은 분류할 때 걸었다
+            return new Attempt(null, firstSceneEmitted, eventStatusEmitted, ttft >= 0 ? FAIL_PARTIAL : e.kind(), e.status());
         } catch (Exception e) {
             if (timedOut.get()) return timeout(model, useCooldown, ttft >= 0, firstSceneEmitted, eventStatusEmitted);
             if (useCooldown) modelCooldown(model, props.errorCooldownSec());
@@ -502,14 +541,16 @@ public class GoogleAiClient {
             classifyHttp(res.statusCode(), res.body(), model, useCooldown), errorMessage(res.body()));
         if (useCooldown) resetStreak(model);
         try {
-            return mapper.readTree(res.body());
+            return shape(mapper.readTree(res.body()), model, useCooldown);
+        } catch (GoogleApiException e) {
+            throw e;
         } catch (Exception e) {
             throw new GoogleApiException(200, FAIL_ERROR, "응답 해석 실패: " + e);
         }
     }
 
     private void requireOpen(String model, boolean useCooldown) {
-        if (!props.enabled()) throw new GoogleApiException(null, FAIL_SKIPPED, "GOOGLE_AI_STUDIO_API_KEY 없음");
+        if (!props.enabled()) throw new GoogleApiException(null, FAIL_SKIPPED, openRouter ? "OPENROUTER_API_KEY 없음" : "GOOGLE_AI_STUDIO_API_KEY 없음");
         if (!useCooldown) return;
         long now = System.currentTimeMillis();
         if (now < keySkipUntil.get()) throw new GoogleApiException(null, FAIL_KEY_COOLDOWN, "키 문제로 쉬는 중");
@@ -593,7 +634,9 @@ public class GoogleAiClient {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(res.body(), StandardCharsets.UTF_8))) {
                 for (String line; (line = reader.readLine()) != null; ) {
                     if (!line.startsWith("data:")) continue;
-                    JsonNode chunk = mapper.readTree(line.substring(5).trim());
+                    String data = line.substring(5).trim();
+                    if (data.isEmpty() || "[DONE]".equals(data)) continue;
+                    JsonNode chunk = shape(mapper.readTree(data), call.model(), false);
                     meta.observe(chunk);
                     String token = visibleText(chunk);
                     if (token.isEmpty()) continue;

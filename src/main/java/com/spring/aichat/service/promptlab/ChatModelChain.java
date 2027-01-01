@@ -192,20 +192,21 @@ public class ChatModelChain {
             : routeRuntime.defaultFirst(secret, boost);
         if (first == null) return runCode(mode, slot, versionNo, eff, secret, messages, onFirstScene, onEventStatus, roomId, logTag, start);
         String point = com.spring.aichat.service.llmroute.LlmRouteCatalog.key(mode, slot);
-        com.spring.aichat.external.GoogleAiClient.Attempt g = googleStep(first, mode, eff, messages, onFirstScene, onEventStatus);
+        String via = first.provider().toLowerCase(java.util.Locale.ROOT);
+        com.spring.aichat.external.GoogleAiClient.Attempt g = googleStep(routeRuntime.defaultClient(), first, mode, eff, messages, onFirstScene, onEventStatus);
         if (g.succeeded()) {
             if (routeStats != null) routeStats.record(point, 1);
-            return new Outcome(g.result(), Failure.NONE, slot, versionNo, "google", first.model(), false, null, null, null)
+            return new Outcome(g.result(), Failure.NONE, slot, versionNo, via, first.model(), false, null, null, null)
                 .finish(mode, null, System.currentTimeMillis() - start);
         }
         String why = g.failureReason() == null ? "error" : g.failureReason();
         if (routeStats != null) routeStats.failure(point, 1, first.provider(), why);
-        log.warn("🧭 [{}-ROUTE] {} 기본 1순위 google {} 실패({}) — 원래 경로로 | roomId={}", logTag, point, first.model(), why, roomId);
+        log.warn("🧭 [{}-ROUTE] {} 기본 1순위 {} {} 실패({}) — 원래 경로로 | roomId={}", logTag, point, via, first.model(), why, roomId);
         // 이미 나간 first_scene·event_status는 다시 쏘지 않는다
         Outcome o = runCode(mode, slot, versionNo, eff, secret, messages, g.firstSceneEmitted() ? s -> { } : onFirstScene,
             g.eventStatusEmitted() ? s -> { } : onEventStatus, roomId, logTag, start);
         if (routeStats != null) routeStats.record(point, o.ok() ? 2 : 0);
-        return o.after("route:google=" + why);
+        return o.after("route:" + via + "=" + why);
     }
 
     private static boolean sameModels(EffectiveSlot a, EffectiveSlot b) {
@@ -213,11 +214,11 @@ public class ChatModelChain {
             && java.util.Objects.equals(a.claude() == null ? null : a.claude().model(), b.claude() == null ? null : b.claude().model());
     }
 
-    private com.spring.aichat.external.GoogleAiClient.Attempt googleStep(com.spring.aichat.service.llmroute.LlmRouteConfig.Step step,
+    private com.spring.aichat.external.GoogleAiClient.Attempt googleStep(com.spring.aichat.external.GoogleAiClient client, com.spring.aichat.service.llmroute.LlmRouteConfig.Step step,
             String mode, EffectiveSlot eff, List<OpenAiMessage> messages, Consumer<String> onFirstScene, Consumer<String> onEventStatus) {
         OpenRouterStage or = eff.openrouter();
         int maxTokens = or.maxTokens() != null ? or.maxTokens() : SlotCodeDefaults.defaultMaxTokens(mode);
-        return googleClient.tryStream(new com.spring.aichat.external.GoogleAiClient.GoogleCall(step.model(), step.thinking(), maxTokens,
+        return client.tryStream(new com.spring.aichat.external.GoogleAiClient.GoogleCall(step.model(), step.thinking(), maxTokens,
             !SlotCodeDefaults.JSON_NONE.equals(or.jsonMode())), messages, onFirstScene, onEventStatus);
     }
 
@@ -337,7 +338,7 @@ public class ChatModelChain {
                     if (googleClient == null) {
                         failure = "skipped";
                     } else {
-                        com.spring.aichat.external.GoogleAiClient.Attempt a = googleStep(step, mode, eff, messages, fs, es);
+                        com.spring.aichat.external.GoogleAiClient.Attempt a = googleStep(googleClient, step, mode, eff, messages, fs, es);
                         if (a.succeeded())
                             o = new Outcome(a.result(), Failure.NONE, slot, versionNo, provider, step.model(), claudeAttempted,
                                 fallbackReason, null, null);

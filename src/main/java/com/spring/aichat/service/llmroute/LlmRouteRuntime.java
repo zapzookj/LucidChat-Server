@@ -66,6 +66,11 @@ public class LlmRouteRuntime implements SmartInitializingSingleton {
         return googleFirst == null ? null : googleFirst.chatStep(secret, boost);
     }
 
+    /** {@link #defaultFirst}를 부를 클라이언트(OpenRouter 경유 또는 직결). */
+    public GoogleAiClient defaultClient() {
+        return googleFirst == null ? null : googleFirst.client();
+    }
+
     @Autowired
     public LlmRouteRuntime(LlmRouteVersionRepository repository, @Value("${llm-routing.enabled:true}") boolean enabled,
                            ClaudeChatStreamClient claude, GoogleAiClient google, OpenAiProperties openRouter,

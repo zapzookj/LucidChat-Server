@@ -52,12 +52,12 @@ public class HeavyJsonClient {
                     new GoogleCall(p.heavyModel(), p.heavyThinking(), maxTokens + EXTRA_TOKENS, true),
                     List.of(OpenAiMessage.system(system), OpenAiMessage.user(user)), p.heavyTimeoutMs(), true);
                 if (!usable(c.text(), list)) throw new GoogleApiException(200, GoogleAiClient.FAIL_NON_JSON, "JSON 객체가 아니거나 비었습니다");
-                log.info("🧭 [HEAVY] google {} | {}ms | in={} out={}(사고 {})", c.responseModel(), c.latencyMs(), c.inputTokens(),
+                log.info("🧭 [HEAVY] {} {} | {}ms | in={} out={}(사고 {})", googleFirst.provider(), c.responseModel(), c.latencyMs(), c.inputTokens(),
                     c.outputTokens(), c.thoughtTokens());
                 return new JsonCompletion(c.text(), "stop", c.responseModel(), c.inputTokens(), c.outputTokens(), c.cachedTokens(),
-                    false, maxTokens, c.latencyMs(), "google");
+                    false, maxTokens, c.latencyMs(), googleFirst.provider(), p.heavyModel());
             } catch (GoogleApiException e) {
-                log.warn("🧭 [HEAVY] 1순위 google {} 실패({}) — 원래 경로 {}로", p.heavyModel(), e.kind(), model);
+                log.warn("🧭 [HEAVY] 1순위 {} {} 실패({}) — 원래 경로 {}로", googleFirst.provider(), p.heavyModel(), e.kind(), model);
             }
         }
         return openRouter.completeJsonDetailed(model, system, user, maxTokens, temperature);

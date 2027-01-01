@@ -272,7 +272,7 @@ public class TheaterBatchLab {
         try {
             String stop = c == null ? null : c.lengthRetried() ? "length_retried:" + c.finishReason() : c.finishReason();
             recorder.enqueue(new PromptLabRunRecorder.RunRow(LocalDateTime.now(), MODE, slot, versionNo, PromptLabRun.KIND_LIVE,
-                c == null ? "openrouter" : c.provider(), c != null && "google".equals(c.provider()) ? c.responseModel() : call.model(), c == null ? null : c.responseModel(), fallbackReason != null, fallbackReason,
+                c == null ? "openrouter" : c.provider(), c != null && c.requestModel() != null ? c.requestModel() : call.model(), c == null ? null : c.responseModel(), fallbackReason != null, fallbackReason,
                 c == null ? null : c.inputTokens(), c == null ? null : c.outputTokens(), c == null ? null : c.cachedTokens(),
                 System.currentTimeMillis() - start, stop, success, errorKind, null, req.runKey()));
         } catch (Throwable t) {

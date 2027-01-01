@@ -195,13 +195,15 @@ llm-routing:
   enabled: ${LLM_ROUTING_ENABLED:true}
   # [docs/74 §8 · 종원 결정 2026-12-31] Google 직결을 1순위로(채팅 = Helium, 무거운 작업 = Neon). 실패하면 원래 경로(Claude·OpenRouter)로.
   # GOOGLE_AI_STUDIO_API_KEY가 없으면 전부 원래 경로. 시크릿 턴은 대상이 아니다. 채팅 칸은 어드민에 저장한 순위가 우선한다.
+  # [docs/74 §9 · 종원 결정 2027-01-02] 가는 길은 OpenRouter, 1순위는 전부 Helium. 직결로 되돌리기 = LLM_GOOGLE_VIA=google.
   google-first:
+    via: ${LLM_GOOGLE_VIA:openrouter}
     chat: ${LLM_GOOGLE_FIRST_CHAT:true}
     heavy: ${LLM_GOOGLE_FIRST_HEAVY:true}
     chat-model: ${LLM_GOOGLE_CHAT_MODEL:gemini-helium}
     chat-thinking: ${LLM_GOOGLE_CHAT_THINKING:low}
     boost-thinking: ${LLM_GOOGLE_BOOST_THINKING:medium}
-    heavy-model: ${LLM_GOOGLE_HEAVY_MODEL:gemini-4-neon}
+    heavy-model: ${LLM_GOOGLE_HEAVY_MODEL:gemini-helium}
     heavy-thinking: ${LLM_GOOGLE_HEAVY_THINKING:low}
 
 # [docs/69 · decisions_confirmed §O] 로비 도우미(노아) — Claude 직결(키는 위 CLAUDE_API_KEY 공유), 폴백 없음(장애 시 정적 응답).

@@ -34,7 +34,7 @@ public record GoogleFirstProperties(
         chatModel = or(chatModel, "gemini-helium");
         chatThinking = or(chatThinking, "low");
         boostThinking = or(boostThinking, "medium");
-        heavyModel = or(heavyModel, "gemini-4-neon");
+        heavyModel = or(heavyModel, "gemini-helium");
         heavyThinking = or(heavyThinking, "low");
         if (heavyTimeoutMs == null || heavyTimeoutMs <= 0) heavyTimeoutMs = 60_000L;
     }

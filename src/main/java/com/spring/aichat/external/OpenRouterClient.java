@@ -178,7 +178,12 @@ public class OpenRouterClient {
      */
     public record JsonCompletion(String content, String finishReason, String responseModel, Integer inputTokens,
                                  Integer outputTokens, Integer cachedTokens, boolean lengthRetried, int maxTokens,
-                                 long latencyMs, String provider) {}
+                                 long latencyMs, String provider, String requestModel) {
+        public JsonCompletion(String content, String finishReason, String responseModel, Integer inputTokens, Integer outputTokens,
+                              Integer cachedTokens, boolean lengthRetried, int maxTokens, long latencyMs, String provider) {
+            this(content, finishReason, responseModel, inputTokens, outputTokens, cachedTokens, lengthRetried, maxTokens, latencyMs, provider, null);
+        }
+    }
 
     /**
      * [프롬프트 실험실 3단계] HTTP 200이 아닌 응답 — 메시지·예외 계열은 종전({@code ExternalApiException("LLM 호출 실패 (HTTP n)")})
